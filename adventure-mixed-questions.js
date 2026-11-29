@@ -2,7 +2,7 @@ import {questionsFor,studentAccess,taughtReading} from './adventure-learning-acc
 import {createCatalog,normalizeConfig,optionsFor,poolFor,shuffle,spellingChoices,spellingParts} from './core.js';
 import {questionPool} from './hanzi-bank.js';
 import {teacherToneDeck} from './adventure-tone-question.js';
-import {generate,equation,LEVELS} from './arithmetic-core.js';
+import {islandMathQuestions} from './adventure-arithmetic-scope.js';
 import {createQuestionLoader} from './adventure-question-loader.js';
 
 const catalog=createQuestionLoader('data/syllables.json?v=20261128-pou3-off1',createCatalog);
@@ -29,13 +29,8 @@ export function mixedSource(access=studentAccess(),rng=Math.random){
    return {mode,prompt:'「'+q.targetCharacter+'」是第幾聲？',audio:q.audio,label:q.label,targetIndex:q.targetIndex,choices:['一聲','ˊ','ˇ','ˋ','˙'],answer:['一聲','ˊ','ˇ','ˋ','˙'][q.tone-1]};
   }
   if(mode==='math'){
-   if(!(await read('arithmetic/access',signal)).available)return;
-   const {scope}=await read('arithmetic/bootstrap',signal);
-   if(!scope?.enabled)return;
-   const combos=[];
-   for(const max of LEVELS.filter(n=>scope.levels?.includes(n)))for(const operation of (scope.operations||[]))for(const skill of (scope.skills||[]))combos.push({max,operation,skill,count:5});
-   for(const c of shuffle(combos,rng)){try{const q=pick(generate(c,rng));return {mode,q,prompt:equation(q)+' ＝ ？'};}catch(e){if(e.message!=='scope_too_small')throw e;}}
-   return;
+   const [item]=islandMathQuestions(await read('arithmetic/island-scope',signal),rng);
+   return item&&{mode,...item};
   }
   if(mode==='weekly'){
    const cards=(await read('hanzi/weekly-set',signal)).cards||[];

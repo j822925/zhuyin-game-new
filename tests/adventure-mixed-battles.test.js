@@ -37,3 +37,26 @@ test('listening offers only enabled sounds and invalidates results on a login ch
  const changed=mixedSource({current:()=>!valid,async read(){valid=true;return {symbols:['ㄅ']};}},()=>.999);
  await assert.rejects(changed.next(sig),/重新/);
 });
+
+test('mixed encounters read only the class island scope, and skip arithmetic when it is empty',async()=>{
+ const signal=new AbortController().signal;
+ for(const enabled of [false,true]){
+   const reads=[];
+   const access={current:()=>true,async read(route){
+     reads.push(route);
+     if(route==='arithmetic/island-scope')return {rules:enabled?['18:sub:regroup']:[]};
+     if(route==='config')return {symbols:['ㄅ','ㄧ'],compounds:[]};
+     if(route==='hanzi/weekly-set')return {cards:[]};
+     if(route==='hanzi/copy/bootstrap')return {nameReady:false};
+     if(route==='hanzi/bootstrap')return {scope:{},catalog:{lessons:[],items:[]}};
+     assert.fail(route);
+   }};
+   // Bring the last entry (math) to the front, then put listening second.
+   let step=0;const rng=()=>{step++;return step===1?.14:step===7?0:.999;};
+   const source=mixedSource(access,rng);
+   const item=await source.next(signal);
+   assert.equal(reads[0],'arithmetic/island-scope');
+   if(enabled){assert.equal(item.mode,'math');assert.equal(item.max,18);assert.equal(item.q.op,'sub');assert(item.q.regroup);}
+   else assert.notEqual(item.mode,'math');
+ }
+});

@@ -1,7 +1,7 @@
 import {createStudentSession} from './student-session.js';
 import {normalizeConfig} from './core.js';
 import {questionPool,splitBopomofo} from './hanzi-bank.js';
-import {generate,equation} from './arithmetic-core.js';
+import {islandMathQuestions} from './adventure-arithmetic-scope.js';
 import {writingWordParts} from './adventure-writing-prompt.js';
 export function taughtReading(reading,config){
  if(!config)return false;
@@ -15,16 +15,7 @@ export function questionsFor(mode,data,config){
     const group=(data.groups||[]).flatMap(g=>g.items).filter(i=>/^name:\d+$/.test(i.id));
     return group.length&&group.every(i=>i.canWrite&&i.reading)?group.map(i=>({character:i.character,prompt:i.reading})):[];
   }
-  if(mode==='math'){
-    const scope=data.scope;
-    if(!scope?.enabled||!scope.levels?.includes(10))return [];
-    const operation=['mix','add','sub'].find(x=>scope.operations?.includes(x));
-    const skill=['mixed','basic','regroup'].find(x=>scope.skills?.includes(x));
-    if(!operation||!skill)return [];
-    let deck;
-    try{deck=generate({max:10,operation,skill,count:5});}catch(error){if(error.message==='scope_too_small')return [];throw error;}
-    return deck.slice(0,3).map(q=>({prompt:equation(q)+' ＝ ？',q}));
-  }
+  if(mode==='math')return islandMathQuestions(data);
   const writing=mode==='writing';
   const pool=questionPool(data.catalog,data.scope?.lessonIds,mode,{termId:data.scope?.termId})
     .filter(q=>!writing||data.writingReadyItemIds?.includes(q.itemId))
@@ -59,7 +50,7 @@ export function studentAccess(){
     return config?{symbols:data.symbols,compounds:data.compounds,spellingApproved:data.spellingApproved}:data;
   }
   return {current,read,async load(mode,signal){
-    const route=mode==='name'?'hanzi/copy/classroom-choices':mode==='math'?'arithmetic/bootstrap':'hanzi/bootstrap';
+    const route=mode==='name'?'hanzi/copy/classroom-choices':mode==='math'?'arithmetic/island-scope':'hanzi/bootstrap';
     const config=mode==='reading'?normalizeConfig(await read('config',signal)):undefined;
     return questionsFor(mode,await read(route,signal),config);
   }};

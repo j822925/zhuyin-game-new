@@ -5,7 +5,8 @@ import {ISLAND_ENTRY,ISLAND_WORLD,islandWalkable} from '../adventure-exploration
 import {STUDY_BEASTS,beastPosition,hitStudyBeast} from '../adventure-island-actors.js';
 import {questionsFor,studyReward,settleStudy} from '../adventure-island-study.js';
 import {battleRewardLimit} from '../adventure-economy.js';
-import {answer} from '../arithmetic-core.js';
+import {answer,LEVELS,regroup,validQuestion} from '../arithmetic-core.js';
+import {islandMathChoices,islandMathQuestions} from '../adventure-arithmetic-scope.js';
 const item={id:'one',lessonId:'open',enabled:true,character:'一',examples:[{word:'一一',targetIndex:0,readings:['ㄧ','ㄧ']}]};
 const catalog={lessons:[{id:'open',termId:'t'},{id:'closed',termId:'t'}],items:[item,{...item,id:'two',lessonId:'closed'}]};
 test('four original-island encounters have reachable routes and distinct hit targets',()=>{
@@ -42,10 +43,36 @@ test('name questions select only personal writable entries in order',()=>{
  assert.deepEqual(questionsFor('name',wrap([row,{...next,canWrite:false}])),[]);
  assert.deepEqual(questionsFor('name',wrap([])),[]);
 });
-test('math respects teacher scope, stays within ten and permits zero',()=>{
- const scope={enabled:true,levels:[10],operations:['sub'],skills:['basic']};let zero=false;
- for(let i=0;i<100;i++)for(const {q} of questionsFor('math',{scope})){assert.equal(q.op,'sub');assert.ok(answer(q)>=0&&q.a<=10&&q.b<=10);if(q.b===0||answer(q)===0)zero=true;}assert.ok(zero);
- for(const s of [{...scope,enabled:false},{...scope,levels:[18]},{...scope,skills:[]}])assert.deepEqual(questionsFor('math',{scope:s}),[]);
+test('math uses only checked island combinations, and accepts zero',()=>{
+ const rules=['10:sub:basic'];let zero=false;
+ for(let i=0;i<40;i++)for(const {q,max} of questionsFor('math',{rules})){
+   assert.equal(max,10);assert.equal(q.op,'sub');assert.ok(!regroup(q)&&answer(q)>=0&&q.a<=10&&q.b<=10);
+   if(q.b===0||answer(q)===0)zero=true;
+ }
+ assert.ok(zero);
+ for(const data of [{},{rules:[]},{rules:['99:mix:mixed']},{scope:{enabled:true,levels:[10],operations:['sub'],skills:['basic']}}])
+   assert.deepEqual(questionsFor('math',data),[]);
+});
+
+test('every taught cell produces answerable math without widening its range',()=>{
+ let state=3917;const rng=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+ for(const max of LEVELS)for(const operation of ['add','sub'])for(const skill of ['basic','regroup']){
+   const config={max,operation,skill,shape:'any'};
+   const questions=islandMathQuestions({rules:[[max,operation,skill].join(':')]},rng);
+   assert.equal(questions.length,3);
+   for(const q of questions){
+     assert.equal(q.max,max);assert.ok(validQuestion(q.q,config));
+     const choices=islandMathChoices(answer(q.q),max,rng);
+     assert(choices.includes(String(answer(q.q))));
+     assert(choices.every(x=>Number(x)>=0&&Number(x)<=max));
+   }
+ }
+ const rules=['10:add:basic','18:sub:regroup'],seen=new Set();
+ for(let i=0;i<40;i++)for(const {q,max} of islandMathQuestions({rules},rng)){
+   const key=[max,q.op,regroup(q)?'regroup':'basic'].join(':');
+   assert(rules.includes(key));seen.add(key);
+ }
+ assert.equal(seen.size,2);
 });
 test('one additional coin, transactional retry and persistent duplicate protection',()=>{
  for(const level of [1,10,24]){const s=freshState(),stars=s.stars,energy=s.life.nutrition.energy;s.expedition.level=level;

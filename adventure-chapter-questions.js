@@ -1,6 +1,7 @@
 import {encounterDeck,challengeChoices,expectedAnswer,TONES} from './adventure-encounters.js';
 import {studentAccess} from './adventure-island-study.js';
 import {answer as mathAnswer,hint as mathHint} from './arithmetic-core.js';
+import {islandMathChoices} from './adventure-arithmetic-scope.js';
 import {QUESTS} from './adventure-chapter-model.js';
 
 const story={
@@ -22,7 +23,7 @@ export async function nextQuestion(id,signal){
    const access=studentAccess(),items=await access.load(mode,signal);if(!access.current())throw Error('session_changed');
    if(!items.length)return guidedQuestion();
    const q=items[0];
-   if(mode==='math')return {prompt:q.prompt,hint:mathHint(q.q),answer:String(mathAnswer(q.q)),choices:Array.from({length:11},(_,i)=>String(i)),audio:''};
+   if(mode==='math')return {prompt:q.prompt,hint:mathHint(q.q),answer:String(mathAnswer(q.q)),choices:islandMathChoices(mathAnswer(q.q),q.max),audio:''};
    const answer=q.bopomofo;
    const alternatives=[...new Set(items.map(s=>s.bopomofo).filter(s=>s!==answer))];
    if(!alternatives.length){const stem=answer.replace(/[ˊˇˋ˙]/g,'');for(const mark of ['','ˊ','ˇ','ˋ'])if(stem+mark!==answer)alternatives.push(stem+mark);}
