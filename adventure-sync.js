@@ -46,7 +46,14 @@ export async function openForestSync({send,storage,key,fresh,onStatus=()=>{},onB
   get revision(){return revision;},
   publish(){if(revision===0&&!journal&&!pending){journal=true;persist();}return flush();},
   adopt(result){if(pending||running||journal)throw Error('pending_save');current={...copy(result.state),stars:result.stars};revision=result.revision;baseStars=result.stars;storage.setItem(key,JSON.stringify({revision,baseStars,state:current,dirty:false}));this.state=copy(current);onBalance(current.stars);return copy(current);},
+  get currentState(){return copy(current);},
   save(next){if(pending||running){onStatus('error','pending_save');return false;}
+   // The four established room editors submit their own room layout. If a
+   // displayed piece is placed back in the home, move that instance out of its case.
+   if(current.gallery&&!next.gallery){
+    const elsewhere=new Set(['layout','kitchenLayout','bedroomLayout','bathroomLayout'].flatMap(key=>(next[key]||[]).map(p=>p.id)));
+    next={...next,gallery:{v:1,items:(current.gallery.items||[]).filter(p=>!elsewhere.has(p.id))}};
+   }
    if(JSON.stringify(next)===JSON.stringify(current))return true;
    const before=current,oldJournal=journal,oldOnly=chapterOnly,oldBase=chapterBase;
    if(!journal){chapterBase=current.chapter||null;chapterOnly=!!next.chapter&&sameForestOutsideChapter(current,next);}else chapterOnly=chapterOnly&&sameForestOutsideChapter(current,next);

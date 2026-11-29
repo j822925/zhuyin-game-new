@@ -1,3 +1,5 @@
+// A generated seat used only by these in-memory simulations; no account data is read.
+const fixtureSeat=String(0).padStart(6,'0');
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -33,7 +35,7 @@ test('home, farm, Safari and shortcut entry chains refresh the collection readin
   ['reading.js','reading-farm.bundle.js','20261122-farm6'],['app.js','farm-learning.bundle.js','20261122-farm6'],
   ['tone.js','farm-learning.bundle.js','20261122-farm6'],
   ['hanzi.html','hanzi.js','20261129-words1'],['hanzi-copy.html','hanzi-copy.js','20261127-defeat1'],['arithmetic.html','arithmetic.js','20261127-defeat1'],
-  ['adventure-preview.html','adventure-entry.bundle.js','20261129-questionlayout1'],['adventure-entry.js','adventure-play.bundle.js','20261129-mathscope1'],
+  ['adventure-preview.html','adventure-entry.bundle.js','20261129-gallery1'],['adventure-entry.js','adventure-play.bundle.js','20261129-mathscope1'],
  ];
  for(const [file,name,expected]of refs){
   assert(source(file).includes(name+'?v='+expected),file+' -> '+name);
@@ -51,7 +53,7 @@ test('shipped farm bundle preserves new crops and only counts original questions
   const state=freshState();state.furnitureOwned.push(...directionalLayout.map(p=>p.id));state.kitchenLayout=structuredClone(directionalLayout);state.life.farmUnlocked=true;state.life.plots[0]={crop:'wheat',plantId:'release-wheat',watered:true,ready:false};
   const storage=memory(),tabStorage=memory();storage.setItem(SAVE_KEY,JSON.stringify(state));
   const bridge=createFarmLearningBridge({storage,tabStorage,href:'http://127.0.0.1/adventure-preview.html?class=main'});bridge.depart('spelling',{demo:true});
-  const payload={seat:'115901',mode:'spelling',roundId:'release-helper-'+correct};assert(bridge.begin(payload,{demo:true,verified:true}));
+  const payload={seat:fixtureSeat,mode:'spelling',roundId:'release-helper-'+correct};assert(bridge.begin(payload,{demo:true,verified:true}));
   const round=new Round(questionDeck(pool,10));round.useTutor(pool,()=>0);let originals=0;
   while(round.current){if(!round.current.tutorReviewOf&&!round.current.tutorSpacer&&originals++>=correct)round.answer('錯');round.answer(round.current.label);round.next();}
   const result=bridge.complete({...payload,total:round.deck.length,results:round.rows},{demo:true,confirmed:true});
@@ -62,12 +64,12 @@ test('shipped farm bundle preserves new crops and only counts original questions
 
 test('shipped reading bundle matures all new reading crops across both isolated class routes',async()=>{
  for(const classId of ['main','grade2']){
-  const state=freshState();state.furnitureOwned.push(...directionalLayout.map(p=>p.id));state.kitchenLayout=structuredClone(directionalLayout);state.life.farmUnlocked=true;state.life.learningOwner=JSON.stringify([classId,'live','115901']);
+  const state=freshState();state.furnitureOwned.push(...directionalLayout.map(p=>p.id));state.kitchenLayout=structuredClone(directionalLayout);state.life.farmUnlocked=true;state.life.learningOwner=JSON.stringify([classId,'live',fixtureSeat]);
   const ids=Object.entries(COLLECTION_CROPS).filter(([,crop])=>crop.lesson==='reading').map(([id])=>id);
   ids.forEach((crop,i)=>state.life.plots[i]={crop,plantId:'release-'+crop,watered:true,ready:false});
   let remote={state,stars:77,revision:1,enabled:true};const calls=[];
   const farm=createReadingFarm({href:'https://example.test/reading.html?class='+classId+'&farmLesson=reading',storage:memory(),uuid:()=> 'release-operation',request:async data=>{calls.push(data);if(data.kind==='forest-load')return structuredClone(remote);assert.equal(data.delta,0);assert.equal(data.revision,1);remote={...remote,state:structuredClone(data.state),revision:2};return {saved:true};}});
-  const payload={seat:'115901',mode:'reading',roundId:'release-reading-'+classId,total:5,results:Array.from({length:5},(_,i)=>({firstCorrect:i<4}))};
+  const payload={seat:fixtureSeat,mode:'reading',roundId:'release-reading-'+classId,total:5,results:Array.from({length:5},(_,i)=>({firstCorrect:i<4}))};
   assert(await farm.begin(payload));assert.equal((await farm.complete(payload,{confirmed:true})).grown,3);assert(remote.state.life.plots.slice(0,3).every(p=>p.ready));assert.equal(remote.stars,77);assert.equal(calls.filter(c=>c.kind==='forest-save').length,1);
   await farm.complete(payload,{confirmed:true});assert.equal(calls.filter(c=>c.kind==='forest-save').length,1);
   assert.deepEqual(remote.state.kitchenLayout,directionalLayout);

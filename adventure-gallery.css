@@ -1,0 +1,14 @@
+.gallery-kitchen-door{position:absolute;z-index:4;right:min(12%,125px);top:28%;min-height:46px;padding:7px 15px;border:2px solid #ffe6a5;border-radius:12px;background:#234e47;color:#fff5d7;font:bold 17px system-ui;box-shadow:0 3px 12px #15261e61}
+.gallery-kitchen-door[hidden],.gallery-panel[hidden]{display:none}
+.gallery-room{width:min(1100px,96vw);max-width:98vw;max-height:95vh;margin:auto;padding:0;overflow:auto;border:2px solid #d6ba83;border-radius:16px;background:#f4ead8;color:#253e39;font:16px system-ui,"Microsoft JhengHei",sans-serif}
+.gallery-room::backdrop{background:#152d39ce}.gallery-room header,.gallery-toolbar{display:flex;align-items:center;gap:8px;padding:8px 15px}
+.gallery-room header{background:#214a43;color:#fff5da}.gallery-room h2{margin:0 auto 0 0;font-size:22px}
+.gallery-room button,.gallery-room select{font:inherit;min-height:42px;border:1px solid #aa9475;border-radius:9px;background:#fff8e8;color:#264239;padding:4px 12px;cursor:pointer}.gallery-room button:disabled{opacity:.52}.gallery-room [aria-pressed=true]{outline:3px solid #507e62;background:#e1ebd4}
+.gallery-floor{position:relative;margin:auto;max-width:100%;width:min(100%,114vh);aspect-ratio:3/2}.gallery-floor>canvas{display:block;width:100%;height:100%;touch-action:none}
+.gallery-note{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;border-radius:16px;padding:3px 10px;color:white;background:#24392ad9;pointer-events:none;font-size:13px}
+.gallery-room:has(.gallery-panel:not([hidden])) .gallery-floor{width:min(100%,66vh)}
+.gallery-panel{border-top:1px solid #bdac94;padding:0 12px 12px}.gallery-toolbar{justify-content:space-between;padding:8px 0}
+.gallery-items,.gallery-detail,.gallery-slots{display:flex;align-items:center;gap:8px}.gallery-items{overflow-x:auto;padding:4px;min-height:40px}
+.gallery-items button{display:flex;align-items:center;flex:none;gap:3px;font-size:14px}.gallery-detail{padding:6px 0;flex-wrap:wrap}.gallery-slots{flex-wrap:wrap;gap:4px}.gallery-slots button{font-size:14px}
+.gallery-loupe{display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#577568,#173a38);color:#ffefd3;padding:12px;border-radius:12px;gap:8px}.gallery-loupe canvas{width:min(30vw,150px);filter:drop-shadow(0 0 6px #ffcf7a)}
+@media(max-height:490px){.gallery-room{max-height:98vh}.gallery-room header{padding:2px 8px}.gallery-room:has(.gallery-panel:not([hidden])) .gallery-floor{width:min(100%,55vh)}}

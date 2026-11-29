@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {galleryCollection,galleryLayout,moveExhibit} from '../adventure-gallery-model.js';
+import {floorRoute} from '../adventure-floor-route.js';
+test('each owned piece occupies one location and cabinet space respects size',()=>{
+ let state={furnitureOwned:['plush-0','plush-0__2','gift-bud'],layout:[{id:'gift-bud'}]};
+ assert.equal(galleryCollection(state).length,3);
+ state.gallery=moveExhibit(state,'plush-0','main',0,0);
+ assert.equal(moveExhibit(state,'gift-bud','main',0,1),null);
+ assert.equal(moveExhibit(state,'plush-0__2','main',0,0),null);
+ state.gallery=moveExhibit(state,'plush-0','window',1,3);
+ assert.equal(galleryLayout(state).length,1);
+ const restore=JSON.parse(JSON.stringify(state));assert.deepEqual(galleryLayout(restore),galleryLayout(state));
+ restore.gallery=moveExhibit(restore,'plush-0',null);
+ assert.equal(galleryLayout(restore).length,0);assert.equal(restore.furnitureOwned.length,3);
+});
+test('ten differently sized earned treasures fit at once with spare space, unrewarded ones remain absent',()=>{
+ const keys=['fog','bud','sand','stone','sail','shell','whale','watch','port','deep'];
+ const state={furnitureOwned:['plush-0'],chapter:{seals:{}}};assert.equal(galleryCollection(state).length,1);
+ state.chapter.seals=Object.fromEntries(keys.map(k=>[k,true]));
+ const slots=[['main',0,0],['left',0,0],['left',0,1],['right',0,0],['right',0,2],['rack',0,0],['rack',0,1],['window',0,0],['main',0,2],['window',1,0]];
+ keys.forEach((id,i)=>{state.gallery=moveExhibit(state,'relic-'+id,...slots[i]);assert.ok(state.gallery,id);});
+ state.gallery=moveExhibit(state,'plush-0','rack',1,0);assert.equal(galleryLayout(state).length,11);
+});
+test('floor routing goes around a case',()=>{const ok=(x,y)=>x>=0&&y>=0&&x<100&&y<100&&!(x>35&&x<65&&y<70);const route=floorRoute({x:15,y:25},{x:85,y:25},100,100,10,ok);assert.ok(route.some(p=>p.y>70));assert.ok(route.every(p=>ok(p.x,p.y)));});
