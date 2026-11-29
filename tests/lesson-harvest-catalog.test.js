@@ -9,13 +9,13 @@ import {quoteCart,checkoutCart} from '../adventure-cart-model.js';
 import {inventoryItems,quoteSale,checkoutSale} from '../adventure-trade-inventory.js';
 import {beginDining} from '../adventure-dining.js';
 
-const pairs=[['cabbage','hanzi-reading'],['spinach','hanzi-writing'],['peanut','hanzi-copy'],['sesame','name-writing'],['taro','name-copy'],['pineapple','arithmetic']];
+const pairs=[['cabbage','hanzi-reading'],['spinach','hanzi-writing'],['peanut','single'],['sesame','name-writing'],['taro','spelling'],['pineapple','arithmetic']];
 const setup=()=>{const s=freshState();s.world.visited=true;s.life.farmUnlocked=true;s.stars=100;s.life.nutrition.energy=0;return s;};
 const kitchen={area:'kitchen',stationId:'daisy-stove'};
 
 test('six new crops have distinct lessons, paid affordable seeds and a complete recipe each',()=>{
  assert.equal(Object.keys(LESSON_CROPS).length,6);assert.equal(Object.keys(LESSON_RECIPES).length,6);
- assert.equal(Object.keys(CROPS).length,27);assert.equal(Object.keys(SEEDS).length,24);assert.equal(Object.keys(RECIPES).length,31);
+ assert.equal(Object.keys(CROPS).length,27);assert.equal(Object.keys(SEEDS).length,24);assert.equal(Object.keys(LESSON_RECIPES).filter(id=>RECIPES[id]).length,6);
  for(const [i,[id,lesson]]of pairs.entries()){
   assert.equal(CROPS[id].lesson,lesson);assert.equal(CROPS[id].art,i);assert.equal(CROPS[id].atlas,'lessonCrops');
   assert.equal(SEEDS[id].price,i<4?1:2);assert.equal(INGREDIENT_NAMES[id],CROPS[id].name);

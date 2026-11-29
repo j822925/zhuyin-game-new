@@ -1,6 +1,6 @@
 import {createHandwriting} from './hanzi-handwriting.js';
 import {gradeReading} from './hanzi-bank.js';
-import {gradeCopy} from './hanzi-copy-core.js';
+import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
 import {answer as sumAnswer,hint as mathHint} from './arithmetic-core.js';
 import {audioSource} from './audio-source.js?v=20261102-a1';
 import {appendToneTarget} from './adventure-tone-question.js';
@@ -8,10 +8,26 @@ const node=(tag,txt,cls)=>{const e=document.createElement(tag);e.textContent=txt
 const button=(txt,fn)=>{const e=node('button',txt);e.type='button';e.onclick=fn;return e;};
 export function mountLearningInput(r,q,onAnswer,current){
  const controller=new AbortController(),signal=controller.signal,mode=q.mode==='weekly'?'reading':q.mode;
- let board=null,audio=null;
+ let board=null,audio=null,utterance=null,soundGeneration=0;
  const alive=()=>!signal.aborted&&current()&&r.controls.isConnected;
  function answer(ok,hint){if(alive())onAnswer(ok,hint);}
- function dispose(){controller.abort();board?.destroy();audio?.pause();}
+ function dispose(){controller.abort();board?.destroy();soundGeneration++;audio?.pause();if(utterance)globalThis.speechSynthesis?.cancel();}
+ function listenToCharacter(){
+  const generation=++soundGeneration;
+  audio?.pause();if(utterance)globalThis.speechSynthesis?.cancel();
+  function readAloud(){
+   if(!alive()||generation!==soundGeneration)return;
+   const synth=globalThis.speechSynthesis;
+   if(!synth){r.note.textContent='這台裝置暫時無法朗讀字音。';return;}
+   utterance=new SpeechSynthesisUtterance(q.word||q.character||q.prompt);utterance.lang='zh-TW';utterance.rate=.82;
+   const voice=synth.getVoices().find(v=>/^(zh|cmn)[-_]TW/i.test(v.lang));if(voice)utterance.voice=voice;
+   synth.speak(utterance);
+  }
+  const src=HANZI_AUDIO[q.bopomofo];if(!src){readAloud();return;}
+  audio=new Audio(new URL(src,import.meta.url).href);
+  let failed=false;const fallback=()=>{if(!failed){failed=true;readAloud();}};
+  audio.onerror=fallback;audio.play().catch(fallback);
+ }
  async function render(){
   board?.destroy();board=null;r.controls.replaceChildren();
   if(q.audio){
@@ -34,12 +50,13 @@ export function mountLearningInput(r,q,onAnswer,current){
       let ok=false;
       if(mode==='math')ok=input!==''&&Number(input)===sumAnswer(q.q);
       else if(mode==='reading')ok=tone!==null&&gradeReading(q,input+tone).correct;
-      else if(board&&!interrupted&&board.getStrokes().length)ok=(q.mode==='copy'||q.mode==='name-copy'?gradeCopy(board.getStrokes(),board.getReference()):board.grade({gradingPolicy:'automatic-v1',alternatives})).correct===true;
+      else if(board&&!interrupted&&board.getStrokes().length)ok=board.grade({gradingPolicy:'automatic-v1',alternatives}).correct===true;
       if(!input&&!board&&mode!=='math')return;
       if((mode==='math'&&input==='')||(mode==='reading'&&tone===null))return;
       answer(ok,mode==='math'?mathHint(q.q):mode==='reading'?'再看看國字和聲調。':'再試著寫一次。');
     }
     if(mode==='math'||mode==='reading'){
+      if(mode==='reading'){const listen=button('🔊 聽字音',listenToCharacter);listen.ariaLabel='聽「'+(q.character||q.prompt)+'」的字音';r.controls.append(listen);}
       keys.dataset.kind=mode;const labels=mode==='math'?[...'1234567890']:[...'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ','一聲','ˊ','ˇ','ˋ','˙'];
       for(const k of labels)keys.append(button(k,()=>{if(mode==='reading'&&['一聲','ˊ','ˇ','ˋ','˙'].includes(k))tone=k==='一聲'?'':k;else if(input.length<(mode==='math'?5:3))input+=k;update();}));
       r.controls.append(value,keys);

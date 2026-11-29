@@ -28,7 +28,7 @@ test('six links target the exact matching activity and preserve class, demo and 
 });
 test('each qualifying lesson grows only its matching planted crop; preserves the other five and yields six once',()=>{
  for(const classId of ['main','grade2'])for(const demo of [false,true])for(const crop of ids){
-  const f=fixture(classId,demo),mode=CROPS[crop].lesson,total=mode.startsWith('name-')?3:5,p=round(mode,total,Math.ceil(total*.7));
+  const f=fixture(classId,demo),mode=CROPS[crop].lesson,total=['single','spelling'].includes(mode)?10:mode.startsWith('name-')?3:5,p=round(mode,total,Math.ceil(total*.7));
   f.bridge.depart(mode,{demo});assert.equal(f.bridge.begin(p,{demo,verified:true}),true);
   assert.equal(f.bridge.complete(p,{demo}).status,'pending');assert.equal(f.read().life.plots.find(p=>p.crop===crop).ready,false);
   assert.equal(f.bridge.complete(p,{demo,confirmed:true}).grown,1);const saved=f.read();
@@ -46,8 +46,8 @@ test('return context requires this class, matching activity and demo mode, and r
  state.life.learningOwner=JSON.stringify(['main','live','119902']);f.storage.setItem(f.key,JSON.stringify(state));assert.equal(context(link).seat,'01');
 });
 test('first-answer 70 percent uses actual 1–5 character, 2–6 name and 5/10/20 arithmetic round lengths',()=>{
- for(const mode of ['hanzi-reading','hanzi-writing','hanzi-copy','name-writing','name-copy','arithmetic']){
-  const totals=mode==='arithmetic'?[5,10,20]:mode.startsWith('name-')?[2,3,4,5,6]:[1,2,3,4,5];
+ for(const mode of ['hanzi-reading','hanzi-writing','single','name-writing','spelling','arithmetic']){
+  const totals=['single','spelling'].includes(mode)?[10]:mode==='arithmetic'?[5,10,20]:mode.startsWith('name-')?[2,3,4,5,6]:[1,2,3,4,5];
   for(const total of totals){const crop=ids.find(id=>CROPS[id].lesson===mode),s=freshState();s.life.farmUnlocked=true;s.life.plots[0]=plot(crop);
    const good=round(mode,total,Math.ceil(total*.7)),ticket=beginFarmRound(s,{...good,owner:'owner',allowClaim:true});assert(ticket);
    assert.equal(settleFarmRound(s,ticket,round(mode,total,Math.ceil(total*.7)-1)),0);

@@ -1,11 +1,12 @@
-import {questionsFor,studentAccess} from './adventure-learning-access.js';
+import {questionsFor,studentAccess,taughtReading} from './adventure-learning-access.js';
 import {createCatalog,normalizeConfig,optionsFor,poolFor,shuffle,spellingChoices,spellingParts} from './core.js';
+import {questionPool} from './hanzi-bank.js';
 import {teacherToneDeck} from './adventure-tone-question.js';
 import {generate,equation,LEVELS} from './arithmetic-core.js';
 import {createQuestionLoader} from './adventure-question-loader.js';
 
 const catalog=createQuestionLoader('data/syllables.json?v=20261128-pou3-off1',createCatalog);
-export const battleModes=['single','spelling','tone','reading','writing','copy','name','name-copy','weekly','math'];
+export const battleModes=['single','spelling','tone','reading','writing','name','weekly','math'];
 export function mixedSource(access=studentAccess(),rng=Math.random){
  const cache=new Map(),pick=items=>items[Math.floor(rng()*items.length)];
  async function read(route,signal){
@@ -37,19 +38,25 @@ export function mixedSource(access=studentAccess(),rng=Math.random){
    return;
   }
   if(mode==='weekly'){
-   const q=pick((await read('hanzi/weekly-set',signal)).cards||[]);
-   if(q?.char&&q.reading)return {mode,prompt:q.char,bopomofo:q.reading};
+   const cards=(await read('hanzi/weekly-set',signal)).cards||[];
+   if(!cards.length)return;
+   const bank=await read('hanzi/bootstrap',signal),config=normalizeConfig(await read('config',signal));
+   const taught=questionPool(bank.catalog,bank.scope?.lessonIds,'reading',{termId:bank.scope?.termId});
+   const eligible=cards.filter(c=>taughtReading(c.reading,config)&&taught.some(q=>q.character===c.char&&q.bopomofo===c.reading));
+   const q=pick(eligible);
+   if(q)return {mode,prompt:q.char,character:q.char,bopomofo:q.reading};
    return;
   }
-  if(['copy','name','name-copy'].includes(mode)){
-   const status=await read('hanzi/copy/bootstrap',signal),name=mode!=='copy';
-   if(!(name?status.nameReady:status.copyReady))return;
+  if(mode==='name'){
+   const status=await read('hanzi/copy/bootstrap',signal);
+   if(!status.nameReady)return;
    const groups=(await read('hanzi/copy/classroom-choices',signal)).groups||[];
-   const q=pick(groups.flatMap(g=>g.items).filter(i=>i.canWrite&&i.reading&&/^name:\d+$/.test(i.id)===name));
-   if(q)return {mode,character:q.character,prompt:mode==='name'?q.reading:'照著寫「'+q.character+'」'};
+   const q=pick(groups.flatMap(g=>g.items).filter(i=>i.canWrite&&i.reading&&/^name:\d+$/.test(i.id)));
+   if(q)return {mode,character:q.character,prompt:q.reading};
    return;
   }
-  const q=pick(questionsFor(mode,await read('hanzi/bootstrap',signal)));if(q)return {...q,mode};
+  const config=mode==='reading'?normalizeConfig(await read('config',signal)):undefined;
+  const q=pick(questionsFor(mode,await read('hanzi/bootstrap',signal),config));if(q)return {...q,mode};
  }
  return {current:access.current,async next(signal){
   for(const mode of shuffle(battleModes,rng)){

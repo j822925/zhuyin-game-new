@@ -3,9 +3,9 @@
 const crops=[
  ['cabbage','高麗菜','🥬','hanzi-reading',1],
  ['spinach','菠菜','🌿','hanzi-writing',1],
- ['peanut','花生','🥜','hanzi-copy',1],
+ ['peanut','花生','🥜','single',1],
  ['sesame','芝麻','🌾','name-writing',1],
- ['taro','芋頭','🍠','name-copy',2],
+ ['taro','芋頭','🍠','spelling',2],
  ['pineapple','鳳梨','🍍','arithmetic',2],
 ];
 export const LESSON_CROPS=Object.fromEntries(crops.map(([id,name,icon,lesson],art)=>[id,{name,icon,lesson,art,atlas:'lessonCrops'}]));

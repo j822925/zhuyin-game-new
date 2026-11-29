@@ -1,7 +1,15 @@
 import {createStudentSession} from './student-session.js';
-import {questionPool} from './hanzi-bank.js';
+import {normalizeConfig} from './core.js';
+import {questionPool,splitBopomofo} from './hanzi-bank.js';
 import {generate,equation} from './arithmetic-core.js';
-export function questionsFor(mode,data){
+export function taughtReading(reading,config){
+ if(!config)return false;
+ try{
+  const {initial,rime}=splitBopomofo(reading),enabled=[...config.symbols,...config.compounds];
+  return (!initial||enabled.includes(initial))&&(!rime||enabled.includes(rime));
+ }catch{return false;}
+}
+export function questionsFor(mode,data,config){
   if(mode==='name'){
     const group=(data.groups||[]).flatMap(g=>g.items).filter(i=>/^name:\d+$/.test(i.id));
     return group.length&&group.every(i=>i.canWrite&&i.reading)?group.map(i=>({character:i.character,prompt:i.reading})):[];
@@ -18,7 +26,8 @@ export function questionsFor(mode,data){
   }
   const writing=mode==='writing';
   const pool=questionPool(data.catalog,data.scope?.lessonIds,mode,{termId:data.scope?.termId})
-    .filter(q=>!writing||data.writingReadyItemIds?.includes(q.itemId));
+    .filter(q=>!writing||data.writingReadyItemIds?.includes(q.itemId))
+    .filter(q=>mode!=='reading'||config===undefined||taughtReading(q.bopomofo,config));
   if(!pool.length)return [];
   const deck=pool.slice();
   for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
@@ -50,6 +59,7 @@ export function studentAccess(){
   }
   return {current,read,async load(mode,signal){
     const route=mode==='name'?'hanzi/copy/classroom-choices':mode==='math'?'arithmetic/bootstrap':'hanzi/bootstrap';
-    return questionsFor(mode,await read(route,signal));
+    const config=mode==='reading'?normalizeConfig(await read('config',signal)):undefined;
+    return questionsFor(mode,await read(route,signal),config);
   }};
 }
