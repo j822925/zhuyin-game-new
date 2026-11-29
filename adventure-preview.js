@@ -273,7 +273,7 @@ async function init(){
 $('load-retry').addEventListener('click',init);
 function tapIsland(at){
   if(PAINTED_ISLAND){
-   if(exitsBlocked()||chapter?.busy)return;
+   if(exitsBlocked()||chapter?.busy||at.x<0||at.y<0||at.x>ISLAND_WORLD.width||at.y>ISLAND_WORLD.height)return;
    const door=DESTINATIONS.find(d=>{const p=d.threshold||d;return Math.abs(at.x-p.x)<45&&Math.abs(at.y-p.y)<48;});
    if(door){exploration.selectDestination(door.id);return;}
    stopMoving();

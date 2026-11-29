@@ -1,3 +1,4 @@
+import {drawIslandLandscape} from './adventure-island-sea.js';
 import {mapFollowers} from './adventure-party-art.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 import {walkingGround} from './adventure-roaming-depth.js';
@@ -52,7 +53,8 @@ function drawGroveCreature(c,image,m,height,hit,reduced,clock){
 }
 export function drawExploration(c,art,state,scene,now,battle,star){
  const grove=scene.area==='grove',size=grove?GROVE_WORLD:ISLAND_WORLD,p=scene.player,clock=scene.reduced.matches?0:now/1000;
- c.drawImage(art.exploration[grove?'grove':'island'],0,0,size.width,size.height);
+ if(PAINTED_ISLAND&&!grove) drawIslandLandscape(c,art.exploration.island,scene,size);
+ else c.drawImage(art.exploration[grove?'grove':'island'],0,0,size.width,size.height);
  if(!grove&&!PAINTED_ISLAND){const im=art.exploration.seeds,shop=DESTINATIONS.find(d=>d.id==='seeds'),h=246;c.drawImage(im,shop.x-im.width/im.height*h/2,shop.y-h,im.width/im.height*h,h);}
  const things=[],casting=scene.castAt?Math.min(1,(now-scene.castAt)/1050):0;
  const hero={
