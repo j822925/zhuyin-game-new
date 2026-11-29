@@ -193,6 +193,9 @@ body .painted-gate[data-near=true] small,body .painted-gate:focus-visible small,
 #expedition .exp-panel:has(.mixed-question) h2{font-size:18px;margin:1px}
 #expedition .exp-panel:has(.mixed-question) label progress{height:5px}
 @media(min-width:700px){.mixed-question .study-controls:not(.study-word-layout):has(.study-ink){display:flex;align-items:center;justify-content:center;gap:8px}.mixed-question .study-controls:has(.study-ink) .study-actions{max-width:160px}}
+@media(min-width:601px) and (min-height:521px){
+ .writing-panel .study-word-layout .study-actions>button:nth-child(-n+2){grid-column:1/-1;white-space:nowrap}
+}
 @media(max-width:540px) and (orientation:portrait){
  .writing-battle[data-mode=writing] .writing-panel{width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));padding-inline:0}
  .writing-panel .study-controls.study-word-layout{
