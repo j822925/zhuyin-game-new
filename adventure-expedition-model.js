@@ -43,9 +43,9 @@ export function sanitizeExpedition(raw){
  for(const key of ['local-forest','local-grove']){const r=raw.runs?.[key],spec=ENEMIES.find(m=>m.id===r?.encounter);if(!spec||!r?.battle)continue;const b=r.battle,stats=enemyStats({...ZONES[0],level:spec.level===2?3:1});e.runs[key]={id:key,encounter:spec.id,monsters:[{art:0,mode:spec.mode,done:false}],complete:false,battle:{slot:0,hp:integer(b.hp,1,stats.hp,stats.hp),phase:b.phase==='defend'?'defend':'attack',transformed:false,turn:integer(b.turn,0,99999),...(b.rewardRule===2?{rewardRule:2,correctAnswers:integer(b.correctAnswers,0,integer(b.turn,0,99999))}:{}),question:b.question&&typeof b.question==='object'?b.question:null}};}
  e.active=zoneById(raw.active)||e.runs[raw.active]?.encounter?raw.active:null;return e;
 }
-export function enterExpedition(state,id,rng=Math.random,{restart=false}={}){
+export function enterExpedition(state,id,rng=Math.random,{restart=false,resume=false}={}){
  const z=zoneById(id);if(!z)return false;decayEnergy(state.life.nutrition);
- const e=state.expedition;let r=e.runs[id];if(restart||!r||r.complete||r.visitClosed&&!r.battle){r={id:id+'-'+Date.now()+'-'+Math.floor(rng()*1e6),visitClosed:false,monsters:Array.from({length:z.minions},(_,i)=>({art:(z.index+i)%6,mode:i===0?z.mode:['single','spelling','tone'][Math.floor(rng()*3)],done:false})),complete:false,battle:null};e.runs[id]=r;}r.visitClosed=false;e.active=id;return true;
+ const e=state.expedition;let r=e.runs[id];if(restart||!r||(r.complete&&!resume)||(r.visitClosed&&!r.battle)){r={id:id+'-'+Date.now()+'-'+Math.floor(rng()*1e6),visitClosed:false,monsters:Array.from({length:z.minions},(_,i)=>({art:(z.index+i)%6,mode:i===0?z.mode:['single','spelling','tone'][Math.floor(rng()*3)],done:false})),complete:false,battle:null};e.runs[id]=r;}r.visitClosed=false;e.active=id;return true;
 }
 // A normal exit ends a visit. An explicitly saved trip or paid battle can resume.
 export function leaveExpedition(state,{suspend=false}={}){

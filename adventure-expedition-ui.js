@@ -1,4 +1,4 @@
-import {renderDialogue} from './adventure-dialogue.js';
+import {openDialogueDock,renderDialogue} from './adventure-dialogue.js';
 import {createFootTrail,reconcilePartyRound} from './adventure-travel-party.js';
 import {partyFigure,fieldFollowers,fitPartyFighters} from './adventure-party-art.js';
 import {returnedCoinLine} from './adventure-ground-coins.js';
@@ -38,7 +38,7 @@ import {ensureHomeArt} from './adventure-home-art.js';
 export function createExpedition(api){
  const dialog=document.createElement('dialog');dialog.id='expedition';dialog.setAttribute('aria-label','區域遠征');document.body.append(dialog);
  let z=null,view='field',message='',generation=0,loading=false,questionFailed=false,audio=null,raf=0,position={x:50,y:77},target=null,last=0;
- let motion=null,resolving=false,opening=false,saveFailed=false;
+ let motion=null,resolving=false,opening=false,saveFailed=false,exitDock=null;
  let local=false,localWon=null,actors=[],keys=new Set(),shopArrivalHeld=false,exitArrivalHeld=true;
  let steps=[],communityView=null,playerFacing=0;
  let currentHome=null,updateResident=null,arrival=null,refreshCoins=null;
@@ -137,9 +137,68 @@ export function createExpedition(api){
  const layoutObserver=new ResizeObserver(()=>{fitBattle();fitIntro();});layoutObserver.observe(dialog);
  let releaseQuestionMusic=null,releaseSpeechMusic=null;
  function stopAudio(){audio?.pause();audio=null;releaseQuestionMusic?.();releaseQuestionMusic=null;releaseSpeechMusic?.();releaseSpeechMusic=null;if(globalThis.speechSynthesis?.speaking)speechSynthesis.cancel();}
- function close(){followerTrail.reset();stopWalk();currentHome=null;updateResident=null;mixed.reset();presentation?.close();cards.close();forestMusic.setArea(api.scene()?.area||null);forestMusic.setBattle(false);motion?.dispose();motion=null;resolving=false;generation++;loading=false;cancelAnimationFrame(raf);dialog.close();if(local&&api.scene())api.scene().castAt=0;api.stop();}
- function depart(suspend=false){if(resolving||presentation?.busy)return;if(!local&&run()&&!transaction(()=>leaveExpedition(state(),{suspend}))){api.toast('💾 還沒存好，請再試一次');return;}const finish=()=>{close();if(suspend)completeAction('saved');};if(presentation&&run()?.battle)void presentation.changeScene(finish);else finish();}
- dialog.addEventListener('cancel',e=>{e.preventDefault();if(isVillage())leaveNeighborhood();else depart();});
+ function close(){exitDock?.close();exitDock=null;followerTrail.reset();stopWalk();currentHome=null;updateResident=null;mixed.reset();presentation?.close();cards.close();forestMusic.setArea(api.scene()?.area||null);forestMusic.setBattle(false);motion?.dispose();motion=null;resolving=false;generation++;loading=false;cancelAnimationFrame(raf);dialog.close();if(local&&api.scene())api.scene().castAt=0;api.stop();}
+ function leaveArea(suspend){
+  if(resolving||presentation?.busy)return false;
+  if(!local&&run()&&!transaction(()=>leaveExpedition(state(),{suspend}))){
+   if(!exitDock)api.toast('💾 還沒存好，請再試一次');
+   return false;
+  }
+  const finish=()=>{close();if(suspend)completeAction('saved');};
+  if(presentation&&run()?.battle)void presentation.changeScene(finish);else finish();
+  return true;
+ }
+ function depart(suspend=false){
+  if(exitDock?.open||resolving||presentation?.busy)return;
+  const visit=run();
+  const cleared=visit?.monsters.filter(m=>m.done).length||0;
+  if(local||!visit||(!cleared&&!visit.battle)){leaveArea(suspend);return;}
+  stopWalk();
+  exitArrivalHeld=true;
+  const dock=openDialogueDock('離開'+z.name,stay,'exp-exit-dialog');
+  exitDock=dock;
+  let submitting=false;
+  const progress=visit.complete?'你已經打贏守護者了。':visit.battle?'這場挑戰可以留到下次繼續。':'你已經打敗 '+cleared+'／'+visit.monsters.length+' 隻小怪了。';
+  function stay(){
+   if(exitDock!==dock)return;
+   exitDock=null;dock.close();dialog.focus({preventScroll:true});
+  }
+  function prompt(detail=''){
+   const keep=button('繼續冒險',stay);
+   const save=button('💾 存檔後離開',async()=>{
+    if(submitting||exitDock!==dock)return;
+    submitting=true;save.disabled=true;save.textContent='儲存中…';
+    if(discard)discard.disabled=true;
+    // The current fight and its rewards are already in the local journal.
+    // Confirm that snapshot before ending the visit, so a failed save can retry in place.
+    let synced=false;
+    try{synced=await (api.flush?.()??true);}catch{}
+    if(exitDock!==dock)return;
+    if(synced&&leaveArea(true)){stay();return;}
+    submitting=false;
+    prompt('還沒存好，進度還在這裡。可以再試一次。');
+   });
+   const discard=visit.battle?null:button('不存檔離開',confirmDiscard);
+   renderDialogue(dock,{name:z.name,text:progress+' 要存檔再離開嗎？',listen:speak,
+    actions:[...(discard?[discard]:[]),keep,save],details:[detail]});
+  }
+  function confirmDiscard(){
+   if(submitting||exitDock!==dock)return;
+   const reset=button('確定不存檔離開',()=>{
+    if(exitDock!==dock)return;
+    if(leaveArea(false)){stay();return;}
+    prompt('還沒能離開，進度還在這裡。');
+   });
+   renderDialogue(dock,{name:z.name,text:'下次進來，小怪會重新出現。已經拿到的星幣和經驗會保留。',listen:speak,
+    actions:[reset,button('返回',()=>prompt())]});
+  }
+  prompt();
+ }
+ dialog.addEventListener('cancel',e=>{
+  e.preventDefault();
+  if(['warning','resume'].includes(dialog.dataset.view)){close();return;}
+  if(isVillage())leaveNeighborhood();else depart();
+ });
  function button(label,action,cls=''){const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=action;return b;}
  dialog.addEventListener('keydown',event=>{if(!roaming()||isVillage()&&!dialog.querySelector('.exp-panel').hidden)return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','w','a','s','d'].includes(event.key)){event.preventDefault();keys.add(event.key);}});dialog.addEventListener('keyup',e=>keys.delete(e.key));
  const releaseControls=()=>{keys.clear();joystick.reset();};
@@ -147,7 +206,7 @@ export function createExpedition(api){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseControls();});
  function drawPlayer(now){
   if(!dialog.open)return;const dt=Math.min(.05,(now-last)/1000||0);last=now;
-  if(document.hidden||cards.busy){last=now;raf=requestAnimationFrame(drawPlayer);return;}
+  if(document.hidden||cards.busy||exitDock?.open){last=now;raf=requestAnimationFrame(drawPlayer);return;}
   if(local&&api.scene().castAt&&now-api.scene().castAt>1050)api.scene().castAt=0;
   const cv=dialog.querySelector('.exp-player'),world=dialog.querySelector('.exp-world');
   if(world){
@@ -214,7 +273,7 @@ export function createExpedition(api){
     }else{
      if(PAINTED_ISLAND){const [x,y]=fieldLayout(z.id).gate;if(moving&&Math.hypot(position.x-x,position.y-y)<3.5){changeDistrict(true);return;}}
      const [sx,sy]=fieldLayout(z.id).shop,doorway=fieldPoint(z.id,{x:sx,y:sy}),distance=Math.hypot(position.x-doorway.x,position.y-doorway.y);if(distance>7)shopArrivalHeld=false;if(api.openShop&&moving&&distance<3.5&&!shopArrivalHeld){void visitShop();return;}
-     const [ex,ey]=fieldLayout(z.id).entry,exitDistance=Math.hypot(position.x-ex,position.y-ey);if(exitDistance>6)exitArrivalHeld=false;if(moving&&exitDistance<3.5&&!exitArrivalHeld){depart();return;}
+     const [ex,ey]=fieldLayout(z.id).entry,exitDistance=Math.hypot(position.x-ex,position.y-ey);if(exitDistance>6)exitArrivalHeld=false;if(moving&&exitDistance<3.5&&!exitArrivalHeld){exitArrivalHeld=true;depart();if(!dialog.open)return;}
      const reduced = api.scene().reduced.matches;
      if (!reduced) stepFieldActors(z.id,actors,dt);
      dialog.querySelectorAll('[data-mob]').forEach(el => {
@@ -364,7 +423,7 @@ export function createExpedition(api){
    if(b.question?.mode==='tone'&&!b.question.sourceId)b.question=null;
    if(b.question)showQuestion(panel,b);else{const retry=button(questionFailed?'↻ 重新載入題目':'⏳ 題目準備中',()=>{questionFailed=false;void prepareQuestion();});retry.dataset.questionLoad='';retry.disabled=loading;panel.append(retry,button('↩ 先離開挑戰',()=>depart(true)));if(!questionFailed)void prepareQuestion();}fitBattle();return;
   }
-  if(local){close();return;}view='field';const exit=button('🗺️ ↩',()=>depart(),'exp-return');exit.ariaLabel='離開區域，下次三隻小怪重新出現';const [ex,ey]=fieldLayout(z.id).entry;exit.style.left=ex+'%';exit.style.top=ey+'%';dialog.querySelector('.exp-world').append(exit);
+  if(local){close();return;}view='field';const exit=button('🗺️ ↩',()=>depart(),'exp-return');exit.ariaLabel='離開區域，回大地圖';const [ex,ey]=fieldLayout(z.id).entry;exit.style.left=ex+'%';exit.style.top=ey+'%';dialog.querySelector('.exp-world').append(exit);
   const regional=zoneShop(z.id);
   if(PAINTED_ISLAND){
    const world=dialog.querySelector('.exp-world'),layout=fieldLayout(z.id);
@@ -460,7 +519,7 @@ export function createExpedition(api){
  async function open(id,{approved=false}={}){
   if(opening||dialog.open||api.blocked())return;loading=false;local=false;localWon=null;dialog.classList.remove('exp-local');z=zoneById(id);if(!z)return;generation++;message='';questionFailed=false;api.stop();
   // Show a local confirmation before entering an over-level area, without charging.
-  if(!approved&&exp().level+2<z.level){dialog.showModal();dialog.innerHTML=`<section class="exp-warning"><h2>${z.icon} ${z.name}</h2><p>建議 Lv.${z.level}～${z.maxLevel}，你目前 Lv.${exp().level}。</p><p>這裡的敵人很強，記得帶料理。</p></section>`;const box=dialog.querySelector('section');box.append(button('⚔ 仍要前往',chooseVisit),button('↩',close));}else chooseVisit();
+  if(!approved&&exp().level+2<z.level){dialog.dataset.view='warning';dialog.showModal();dialog.innerHTML=`<section class="exp-warning"><h2>${z.icon} ${z.name}</h2><p>建議 Lv.${z.level}～${z.maxLevel}，你目前 Lv.${exp().level}。</p><p>這裡的敵人很強，記得帶料理。</p></section>`;const box=dialog.querySelector('section');box.append(button('⚔ 仍要前往',chooseVisit),button('↩',close));}else chooseVisit();
  }
  function chooseVisit(){
   const offer=api.chapter?.audience(z.id);
@@ -472,12 +531,12 @@ export function createExpedition(api){
   continueVisit();
  }
  function continueVisit(){
-  const r=run();if(r&&!r.complete&&(r.battle||!r.visitClosed&&r.monsters.some(m=>m.done))){
+  const r=run();if(r&&(r.battle||!r.visitClosed&&r.monsters.some(m=>m.done))){
    if(!dialog.open)dialog.showModal();dialog.dataset.view='resume';dialog.innerHTML=`<section class="exp-warning"><h2>💾 上次的探險</h2><p>已完成 ${r.monsters.filter(m=>m.done).length}／${r.monsters.length} 隻小怪</p>${r.battle?'<p>繼續挑戰不會重扣體力；重新探險會放棄這場進度。</p>':''}</section>`;
-   const box=dialog.querySelector('section');box.append(button('▶ 繼續上次',()=>enter()),button('🌱 重新探險・三隻小怪',()=>enter(true)),button('↩',close));return;
+   const box=dialog.querySelector('section');box.append(button('▶ 繼續上次',()=>enter({resume:true})),button('🌱 重新探險・'+r.monsters.length+'隻小怪',()=>enter({restart:true})),button('↩',close));return;
   }enter();
  }
- function enter(restart=false){if(!transaction(()=>enterExpedition(state(),z.id,Math.random,{restart}))){api.toast(saveFailed?message:'🥄 先吃點東西');close();return;}if(!dialog.open)dialog.showModal();view=run().battle?'battle':'field';const [px,py]=fieldLayout(z.id).spawn;position=fieldPoint(z.id,{x:px,y:py});playerFacing=2;exitArrivalHeld=true;shopArrivalHeld=false;actors=makeFieldActors(z.id,run().monsters.length);target=null;if(run().battle)void startStage(render);else render();}
+ function enter(options){if(!transaction(()=>enterExpedition(state(),z.id,Math.random,options))){api.toast(saveFailed?message:'🥄 先吃點東西');close();return;}if(!dialog.open)dialog.showModal();view=run().battle?'battle':'field';const [px,py]=fieldLayout(z.id).spawn;position=fieldPoint(z.id,{x:px,y:py});playerFacing=2;exitArrivalHeld=true;shopArrivalHeld=false;actors=makeFieldActors(z.id,run().monsters.length);target=null;if(run().battle)void startStage(render);else render();}
  async function openEncounter(area,id,onWon){if(opening||dialog.open||api.blocked())return;opening=true;const entry=generation;
   try{if(!(await(globalThis.ForestAccess?.check()??true))||entry!==generation||dialog.open||api.blocked())return;loading=false;message='';questionFailed=false;local=true;localWon=onWon;
    if(!transaction(()=>enterLocalEncounter(state(),area,id))){local=false;api.toast(saveFailed?message:'🥄 先補充體力；未完成的挑戰可點原來的小怪繼續。');return;}

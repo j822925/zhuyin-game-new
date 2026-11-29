@@ -390,3 +390,8 @@ body .painted-gate[data-near=true] small,body .painted-gate:focus-visible small,
   .writing-panel .study-word-layout .study-actions {grid-template-columns:repeat(2,minmax(48px,1fr));max-width:none;gap:4px}
   .writing-panel .study-word-layout .study-actions>button:nth-child(-n+2) {grid-column:1/-1}
 }
+
+body:has(>.exp-exit-dialog[open]) #expedition[open] {
+  inset:0 0 auto;margin:0 auto;height:calc(100dvh - var(--island-speech-space,0px));
+  max-height:calc(100dvh - var(--island-speech-space,0px));
+}
