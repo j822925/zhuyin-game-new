@@ -1,10 +1,6 @@
 import {furnitureFor} from './data/home-furniture.js';
-import {drawFurnitureThumb} from './adventure-room.js';
-import {ensureWallpaperThumbs} from './adventure-wallpaper.js';
-import {CROPS,FISH} from './adventure-life-model.js';
-import {RECIPES} from './adventure-food-model.js';
-import {lifeStamp} from './adventure-life-art.js';
-import {drawDoll,ForestScene} from './adventure-art.js';
+import {drawItemPicture} from './adventure-item-picture.js';
+import {ForestScene} from './adventure-art.js';
 import {freshState,FURNITURE,layoutFor,isInterior,roomWalkable,walkable,findPath,equippedOutfit} from './adventure-model.js';
 import {ensureHomeArt,furnitureArtKeys} from './adventure-home-art.js';
 import {ensureWallpapers,WALLPAPERS} from './adventure-wallpaper.js';
@@ -83,22 +79,7 @@ export function createIslandVisits(api){
   pictures.set(picture,async()=>{
    pictures.delete(picture);
    try{
-    const art=api.art(),kind=item.kind,id=item.id;
-    if(kind==='furniture'){
-     await ensureHomeArt(art,[item.atlas].filter(Boolean));
-     drawFurnitureThumb(cv,art,id);
-    }else if(kind==='clothes'){
-     await drawDoll(cv,art,{outfit:id,wand:false});
-    }else if(kind==='wallpaper'){
-     await ensureWallpaperThumbs(art,[id]);
-     cv.getContext('2d').drawImage(art.wallpaperThumbs[id],0,22,200,125);
-    }else{
-     const def=kind==='fish'?FISH[id]:kind==='meal'?RECIPES[id]:CROPS[id];
-     const key=def.atlas||(kind==='meal'?'cooking':kind==='fish'?'fish':'life');
-     if(!art[key])await ensureHomeArt(art,[key]);
-     if(!art[key]?.cells?.[def.art])throw Error('missing picture');
-     lifeStamp(cv.getContext('2d'),art[key],def.art,100,161,150,188);
-    }
+    await drawItemPicture(cv,api.art(),item);
     picture.replaceChildren(cv);
     if(item.kind==='seeds'||item.kind==='harvest'){
      const badge=el('span',item.kind==='seeds'?'🌱':'🧺');badge.className='visit-gift-badge';picture.append(badge);

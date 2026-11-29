@@ -96,6 +96,7 @@ export function createHandwriting(container, options = {}) {
   const wrapper = document.createElement('div');
   wrapper.className = 'hanzi-handwriting';
   wrapper.style.cssText = 'position:relative;width:100%;max-width:620px;aspect-ratio:1;background:#fff;border:2px solid #7e8a78;border-radius:14px;overflow:hidden;box-sizing:border-box;touch-action:none;';
+  if (options.translucentPaper) wrapper.style.background = 'rgba(255, 253, 245, .59)';
   const canvas = document.createElement('canvas');
   canvas.id = id;
   canvas.setAttribute('role', 'img');
@@ -213,8 +214,10 @@ export function createHandwriting(container, options = {}) {
 
   function grid(context) {
     context.clearRect(0, 0, size, size);
-    context.fillStyle = '#fff'; context.fillRect(0, 0, size, size);
-    context.strokeStyle = '#d8ddd5'; context.lineWidth = 1;
+    if (!options.translucentPaper) {
+      context.fillStyle = '#fff'; context.fillRect(0, 0, size, size);
+    }
+    context.strokeStyle = options.translucentPaper ? '#a5aea0' : '#d8ddd5'; context.lineWidth = 1;
     context.setLineDash([6, 6]); context.beginPath();
     context.moveTo(size / 2, 0); context.lineTo(size / 2, size);
     context.moveTo(0, size / 2); context.lineTo(size, size / 2); context.stroke();

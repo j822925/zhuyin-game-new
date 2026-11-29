@@ -1,6 +1,24 @@
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 // Screen-space bounds: never inherit the cropped, cover-sized world rectangle.
-export function battleStageLayout(width,height,panelTop,headerBottom){
+export function battleStageLayout(width,height,panelTop,headerBottom,panel){
+ if(PAINTED_ISLAND&&panel){
+  const margin=12, left=panel.left-margin, right=width-panel.right-margin;
+  // Tall keyboards leave two usable wings. On a short phone the keyboard
+  // docks to the right and both fighters share the open ground on its left.
+  const wings=Math.min(left,right)>=110;
+  const beside=right<48&&left>=185;
+  if(wings||beside){
+   const top=headerBottom+margin;
+   const foeFoot=Math.max(top+40, height*.63),heroFoot=Math.max(foeFoot+16,height*.82);
+   const foeLane=wings?left:left*.50,heroLane=wings?right:left*.50;
+   const foeSize=Math.min(foeLane-margin,foeFoot-top,height*.34,310);
+   const heroSize=Math.min(heroLane-margin,heroFoot-top,height*.29,222);
+   const foeCentre=wings?left*.54:foeLane*.53;
+   const heroCentre=wings?width-right*.54:left-heroLane*.53;
+   return {foe:{x:foeCentre-foeSize/2,y:foeFoot-foeSize,width:foeSize,height:foeSize},
+    player:{x:heroCentre,y:heroFoot,width:heroSize,height:heroSize}};
+  }
+ }
  const top=Math.max(12,headerBottom+12),bottom=Math.max(top+16,Math.min(height-12,panelTop-14));
  const available=Math.max(16,bottom-top),foeHeight=Math.min(460,available),foeWidth=Math.min(width*.42,foeHeight*1.5);
  if(PAINTED_ISLAND){

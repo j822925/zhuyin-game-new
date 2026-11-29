@@ -1,5 +1,6 @@
 import {createGroundCoins} from './adventure-ground-coins.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
+import {createMapBackpack} from './adventure-map-backpack.js';
 import {stairPace} from './adventure-roaming-depth.js';
 import {furnitureFor} from './data/home-furniture.js';
 import {STUDY_BEASTS,beastPosition,hitStudyBeast} from './adventure-island-actors.js';
@@ -45,7 +46,7 @@ function approachStudyBeast(b){
  if(Math.hypot(scene.player.x-p.x,scene.player.y-p.y)<110)arrive();
  else if(!walkTo({x:p.x,y:p.y+24},arrive))toast('先走近這條小路，再點小怪。');
 }
-let shop=null,exploration=null,expedition=null,rest=null,visits=null;
+let shop=null,exploration=null,expedition=null,rest=null,visits=null,backpack=null;
 import {ensureHomeArt,furnitureArtKeys} from './adventure-home-art.js?v=20261010-light2';
 import {ensureWardrobeArt} from './adventure-wardrobe-art.js';
 import {createCompanions} from './adventure-companions.js';
@@ -103,6 +104,10 @@ function load(){if(globalThis.ForestStudent)return sanitizeState(globalThis.Fore
 function save(){const stored=encodeHomeSurfaceState(state,FURNITURE);if(globalThis.ForestStudent)return globalThis.ForestStudent.save(stored);try{localStorage.setItem(SAVE_KEY,JSON.stringify(stored));$('save-note').textContent='已自動儲存 · 下次用這個瀏覽器繼續冒險';return true;}catch{$('save-note').textContent='目前無法儲存，關閉頁面後試玩進度可能遺失';toast('瀏覽器目前無法儲存，關閉後可能遺失這次進度。');return false;}}
 function toast(text){clearTimeout(toastTimer);$('map-toast').textContent=text;$('map-toast').hidden=false;toastTimer=setTimeout(()=>$('map-toast').hidden=true,3200);}
 function journal(id,done){$(id).classList.toggle('done',done);$(id).querySelector('i').textContent=done?'✓':'○';}
+function syncWardrobeButton(){
+  const canDress=!activeWalker||['rabbit','fox','bear'].includes(activeWalker.role.id);
+  $('wardrobe-open').hidden=!canDress||(PAINTED_ISLAND&&!isInterior(scene?.area));
+}
 function renderState(){
   kitchen.update();
   syncEnergyAccess();
@@ -112,12 +117,12 @@ function renderState(){
   journal('mission-dress',state.outfit==='gardener');journal('mission-walk',state.visited);journal('mission-battle',state.wins>0);
   canvas.dataset.outfit=equippedOutfit(state);canvas.dataset.wand=String(state.wand);
   if(art)drawDoll($('portrait'),art,{outfit:state.outfit,wand:false,height:81});
-  document.querySelector('.companion strong').textContent='棉花兔';$('portrait').setAttribute('aria-label','棉花兔');$('wardrobe-open').hidden=false;document.title='池東注音探險島';document.querySelector('.brand h1').textContent='池東注音探險島';
+  document.querySelector('.companion strong').textContent='棉花兔';$('portrait').setAttribute('aria-label','棉花兔');syncWardrobeButton();document.title='池東注音探險島';document.querySelector('.brand h1').textContent='池東注音探險島';
   if(activeWalker&&activeWalker.role.id!=='rabbit'){
     const role=activeWalker.role,portrait=$('portrait'),ctx=portrait.getContext('2d');
     drawDoll(portrait,art,{outfit:equippedOutfit(state),wand:false,height:81});
     document.querySelector('.companion strong').textContent=role.name;$('wearing-name').textContent=OUTFITS.find(o=>o.id===equippedOutfit(state))?.name||'小屋夥伴';
-    portrait.setAttribute('aria-label',role.name);$('wardrobe-open').hidden=!['fox','bear'].includes(role.id);
+    portrait.setAttribute('aria-label',role.name);
     document.title=`池東注音探險島`;document.querySelector('.brand h1').textContent=`池東注音探險島`;
   }
 }
@@ -130,7 +135,7 @@ function syncEnergyAccess(){
 $('companions-open').addEventListener('click',e=>{e.preventDefault();if(!hasEnergy(state)){needFood();return;}companions.open();});
 installAdventureControls();
 if(PAINTED_ISLAND){
- const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./adventure-island-wayfinding.css?v=20261129-writeorder2',import.meta.url);document.head.append(sheet);
+ const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./adventure-island-wayfinding.css?v=20261129-battlepanels1',import.meta.url);document.head.append(sheet);
  monsterButton.textContent='⚔';monsterButton.classList.add('near-challenge');
 }
 function stopMoving(){route=[];arrival=null;keys.clear();joystick.reset();if(scene){scene.player.moving=false;scene.player.phase=0;scene.marker=null;}}
@@ -147,7 +152,7 @@ function walkTo(target,onArrival=null){
   if(!path)return false;
   keys.clear();joystick.reset();route=path;arrival=onArrival;scene.marker={...target,at:performance.now()};return true;
 }
-function exitsBlocked(){return studyBattle.busy||!scene||switching||scene.editing||!!round||(scene.area==='farm'&&!!arrival)||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy);}
+function exitsBlocked(){return studyBattle.busy||!scene||switching||scene.editing||!!round||(scene.area==='farm'&&!!arrival)||wardrobe.open||backpack?.busy||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy);}
 function enterExit(id){
  if(exitsBlocked())return;
  const e=AREA_EXITS[scene.area]?.find(e=>e.id===id);if(!e)return;
@@ -314,8 +319,19 @@ $('room-wardrobe').addEventListener('click',()=>walkTo({x:ROOM_WARDROBE.x,y:ROOM
 const islandDock=document.createElement('div'),dockReturn=new Map();
 islandDock.className='island-map-dock';islandDock.hidden=true;
 document.querySelector('.world-card').append(islandDock);
+if(PAINTED_ISLAND){
+ const bag=document.createElement('button');bag.type='button';bag.id='island-bag-open';bag.hidden=true;
+ bag.className='adventure-control';bag.dataset.uiIcon='🎒';bag.dataset.uiLabel='背包';bag.textContent='背包';bag.setAttribute('aria-label','打開背包');
+ $('wardrobe-open').after(bag);
+ bag.onclick=()=>{
+  if(scene?.area!=='island'||exitsBlocked()||chapter?.busy)return;
+  backpack??=createMapBackpack({state:()=>state,art:()=>art,stop:stopMoving,openFood:()=>kitchen.open('bag')});
+  backpack.open();
+ };
+}
 function syncIslandDock(active){
  document.body.classList.toggle('on-painted-island',active);islandDock.hidden=!active;
+ $('island-bag-open').hidden=!active;
  if(active){
   for(const id of ['joystick','.island-zoom-controls','energy-open','.world-actions','island-invitation','picture-help','forest-music-toggle']){
    const node=id.startsWith('.')?document.querySelector(id):$(id);
@@ -333,7 +349,7 @@ function renderArea(){
   forestMusic.setArea(scene.area);
   kitchen.update();
   const indoor=isInterior(scene.area),grove=scene.area==='grove';document.body.classList.toggle('in-room',indoor);$('location-name').textContent=indoor?`${activeWalker?.role.name||'棉花兔'}的小屋`:grove?'星光林地':'暖陽村';$('location-weather').textContent=indoor?'我的家，慢慢變成喜歡的樣子':grove?'小花發著光，蘑菇怪在等你':'家門口，就有小小冒險';
-  $('map-note').textContent=indoor?'點地板走走，也能布置自己的家':'☞ 點草地走走，點怪物才開戰';$('decor-open').hidden=!indoor;$('find-monster').hidden=indoor||PAINTED_ISLAND;if(PAINTED_ISLAND){$('wardrobe-open').hidden=!indoor;$('companions-open').hidden=!indoor;syncIslandDock(scene.area==='island');}$('go-home').textContent=indoor?'出門散步 ↗':'回家 ⌂';
+  $('map-note').textContent=indoor?'點地板走走，也能布置自己的家':'☞ 點草地走走，點怪物才開戰';$('decor-open').hidden=!indoor;$('find-monster').hidden=indoor||PAINTED_ISLAND;if(PAINTED_ISLAND){syncWardrobeButton();$('companions-open').hidden=!indoor;syncIslandDock(scene.area==='island');}$('go-home').textContent=indoor?'出門散步 ↗':'回家 ⌂';
   if(grove||scene.area==='farm'||scene.area==='island')$('go-home').textContent='回暖陽村 ⌂';
   if(scene.area==='island'){$('location-name').textContent='探險島地圖';$('location-weather').textContent='點路上的小怪挑戰，或繼續散步';}
   if(grove)$('location-weather').textContent='👂 🧩 ♫ · 林間小怪正在等你';

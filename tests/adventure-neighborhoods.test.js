@@ -1,6 +1,7 @@
 import {findPath,clearSegment} from '../adventure-model.js';
 import {laneContains,laneRoute} from '../adventure-district-paths.js';
 import {battleStageLayout} from '../adventure-battle-layout.js';
+import {streetActorLayer} from '../adventure-neighborhood.js';
 import {ISLAND_WORLD,ISLAND_ROUTES,DESTINATIONS,islandWalkable} from '../adventure-exploration-model.js';
 import {islandMapPoint} from '../data/island-map-space.js';
 import test from 'node:test';
@@ -90,6 +91,33 @@ test('regional sparring keeps the far enemy and near hero above the answer panel
   assert(foe.x+foe.width<player.x-player.width/2);
   assert(foe.y>=h*.12&&foe.y+foe.height<player.y&&player.y<h*.54);
  }
+});
+
+test('a tall question leaves two separate fighter positions outside the card and HUD',()=>{
+ for(const [w,h,left,right,top,hud] of [[1024,768,344,680,150,136],[768,1024,216,552,390,136],[667,375,323,659,79,86],[390,844,27,363,230,108]]){
+  const {foe,player}=battleStageLayout(w,h,top,hud,{left,right});
+  const heroLeft=player.x-player.width/2,heroTop=player.y-player.height;
+  assert(foe.y>=hud&&heroTop>=hud&&foe.x+foe.width<=heroLeft);
+  assert(foe.x+foe.width<=left||foe.y+foe.height<=top);
+  assert(heroLeft>=right||heroLeft+player.width<=left||player.y<=top);
+  assert(foe.height>=54&&player.height>=54);
+ }
+});
+
+test('Lighthouse Street connects both upper stairways behind the red roofs to the quay',()=>{
+ const port=districtLayout('port'),start={x:53,y:88};
+ for(const [x,y] of [[58.8,42],[41,13.3],[68.6,25.3]]){
+  const route=laneRoute(port,start,{x,y},true);
+  assert(route.length>2);assert.deepEqual(route.at(-1),{x,y});
+  for(const [i,p] of route.entries()){
+   const from=route[i-1]||p;
+   for(let k=0;k<=10;k++)assert(laneContains(port,{x:from.x+(p.x-from.x)*k/10,y:from.y+(p.y-from.y)*k/10},true));
+  }
+ }
+ for(const [x,y] of [[45,53],[61,62],[48,28],[80,39],[33,90]])assert(!laneContains(port,{x,y},true));
+ assert(streetActorLayer('port',58.8,42)<45);
+ assert(streetActorLayer('port',53,88)>45);
+ assert.equal(streetActorLayer('bud',53,78),78);
 });
 
 test('walking into a district opens it once, with a separate landing on return',()=>{

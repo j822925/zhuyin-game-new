@@ -9,7 +9,7 @@ import {communityZoom} from './adventure-community-camera.js';
 import {battleSnapshot} from './adventure-battle-presentation.js';
 import {laneContains,laneRoute,followLaneEdge} from './adventure-district-paths.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
-import {showNeighborhood,doorway} from './adventure-neighborhood.js';
+import {showNeighborhood,doorway,streetActorLayer} from './adventure-neighborhood.js';
 import {neighborhoodArt,neighborhoods,regionalBattleArt} from './data/island-neighborhoods.js';
 import {createGuardianCards} from './adventure-guardian-cards.js';
 import {preloadGuardianArt} from './adventure-expedition-media.js';
@@ -105,8 +105,9 @@ export function createExpedition(api){
  function fitBattle(){
   if(!dialog.open||(local&&!presentation)||view!=='battle')return;
   const foe=dialog.querySelector('.exp-foe'),player=dialog.querySelector('.exp-player'),panel=dialog.querySelector('.exp-panel'),header=dialog.querySelector('.exp-header');if(!foe||!player||!panel)return;
-  const box=dialog.getBoundingClientRect(),layout=battleStageLayout(box.width,box.height,panel.getBoundingClientRect().top-box.top,header.getBoundingClientRect().bottom-box.top);
-  if(presentation)dialog.style.setProperty('--battle-ground-height',(panel.getBoundingClientRect().top-box.top)+'px');
+  const box=dialog.getBoundingClientRect(),card=panel.getBoundingClientRect();
+  const layout=battleStageLayout(box.width,box.height,card.top-box.top,header.getBoundingClientRect().bottom-box.top,
+   presentation?{left:card.left-box.left,right:card.right-box.left}:null);
   Object.assign(foe.style,{left:layout.foe.x+'px',right:'auto',top:layout.foe.y+'px',width:layout.foe.width+'px',height:layout.foe.height+'px'});
   Object.assign(player.style,{left:layout.player.x+'px',top:layout.player.y+'px',width:layout.player.width+'px',height:layout.player.height+'px'});
  }
@@ -229,7 +230,7 @@ export function createExpedition(api){
     cv.style.height=ground.height*200/166+'%';cv.style.width='auto';
     cv.style.transform='translate(-50%,-96%)';
    }
-   cv.style.zIndex=Math.round(view==='battle'?54:ground?.y??position.y);
+   cv.style.zIndex=isVillage()&&!currentHome?streetActorLayer(z.id,position.x,position.y):Math.round(view==='battle'?54:ground?.y??position.y);
    const c=cv.getContext('2d');c.clearRect(0,0,180,200);
    api.scene().drawPlayer(c,api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:view==='intro'?3:playerFacing,walking:moving&&!api.scene().reduced.matches,phase:ground?.stride===undefined?now/100:ground.stride*Math.PI});
    dialog.dataset.playerFacing=String(playerFacing);dialog.dataset.playerX=position.x.toFixed(1);dialog.dataset.playerY=position.y.toFixed(1);
@@ -354,8 +355,19 @@ export function createExpedition(api){
    const world=dialog.querySelector('.exp-world'),layout=fieldLayout(z.id);
    world.append(doorway('進入'+neighborhoods[z.id].name,layout.gate,()=>changeDistrict(true),'community-gate'));
    if(regional&&api.openShop)world.append(doorway(regional.name,layout.shop,()=>void visitShop(),'painted-shop'));
-  }else if(regional&&api.openShop){const door=button('',()=>void visitShop(),'exp-shop-entry'),[sx,sy]=fieldLayout(z.id).shop,at=fieldPoint(z.id,{x:sx,y:sy});door.append(portrait(ZONE_STOREFRONTS[z.id].src,regional.name));const caption=document.createElement('small');caption.textContent=regional.icon+' '+regional.name;door.append(caption);door.ariaLabel='進入'+regional.name;door.style.left=at.x+'%';door.style.top=at.y+'%';dialog.querySelector('.exp-world').append(door);}const done=r.monsters.filter(m=>m.done).length;panel.innerHTML=`<strong>${r.complete?'🤝 切磋成功！守護者還在這裡':`小怪 ${done}/${r.monsters.length}　${done===r.monsters.length?'👑 BOSS 出現了':'🔒 BOSS'}`}</strong><p>${message}</p>`;supplyHint(panel);
-  if(r.complete){panel.append(button('🃏 看收藏卡',openCards),button('🗺️ 回地圖',()=>depart()));}
+  }else if(regional&&api.openShop){const door=button('',()=>void visitShop(),'exp-shop-entry'),[sx,sy]=fieldLayout(z.id).shop,at=fieldPoint(z.id,{x:sx,y:sy});door.append(portrait(ZONE_STOREFRONTS[z.id].src,regional.name));const caption=document.createElement('small');caption.textContent=regional.icon+' '+regional.name;door.append(caption);door.ariaLabel='進入'+regional.name;door.style.left=at.x+'%';door.style.top=at.y+'%';dialog.querySelector('.exp-world').append(door);}
+  const done=r.monsters.filter(m=>m.done).length;
+  if(PAINTED_ISLAND){
+   if(dialog.dataset.view==='field'){
+    panel.hidden=true;
+    const status=dialog.querySelector('.exp-header>div');
+    if(message)status.append(Object.assign(document.createElement('small'),{textContent:message}));
+    supplyHint(status);
+   }
+  }else{
+   panel.innerHTML=`<strong>${r.complete?'🤝 切磋成功！守護者還在這裡':`小怪 ${done}/${r.monsters.length}　${done===r.monsters.length?'👑 BOSS 出現了':'🔒 BOSS'}`}</strong><p>${message}</p>`;supplyHint(panel);
+   if(r.complete){panel.append(button('🃏 看收藏卡',openCards),button('🗺️ 回地圖',()=>depart()));}
+  }
   const area=dialog.querySelector('.exp-monsters');
   for(let i=0;i<r.monsters.length;i++){const m=r.monsters[i];if(m.done)continue;const mob=button('',()=>void begin(i),'exp-mob');mob.dataset.mob=String(i);mob.setAttribute('aria-label','挑戰'+MINIONS[m.art].name);mob.style.left=actors[i].x+'%';mob.style.top=actors[i].y+'%';mob.append(fieldFigure(FIELD_CREATURES[m.art],portrait(`assets/expedition/minions-${m.art}.webp`,MINIONS[m.art].name)));mob.insertAdjacentHTML('beforeend',`<small>${['single','spelling','tone'].indexOf(m.mode)===0?'👂':m.mode==='tone'?'♫':'🧩'} ${MINIONS[m.art].name}</small>`);area.append(mob);}
   if(done===r.monsters.length){

@@ -21,6 +21,16 @@ export function doorway(name,coords,action,kind){
  return place(door,coords);
 }
 
+// Sort figures on either side of the painted facade independently by their feet.
+export function streetActorLayer(id,x,y){
+ const edge=communityStreets[id]?.foreground?.facade;
+ if(!edge)return Math.round(y);
+ const index=edge.findIndex(point=>point[0]>=x);
+ const [ax,ay]=edge[Math.max(0,index-1)],[bx,by]=index<0?edge.at(-1):edge[index];
+ const frontY=bx===ax?ay:ay+(by-ay)*(x-ax)/(bx-ax);
+ return (y<frontY?1:48)+Math.round(y*.35);
+}
+
 export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,leave,approach,stop,speak}){
  const area=neighborhoods[id],street=communityStreets[id];
  const resident=home?.host??area.resident, sprite=home?.sprite??area.sprite;
@@ -35,6 +45,11 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  back.type='button';back.textContent=home?'↩ 回街上':'↩ 回野外';back.onclick=leave;nav.append(back);
  const exit=room?()=>{if(panel.hidden)approach(room.door,0,leave);}:leave;
  world.append(doorway(room?'回街上':'回野外',room?.door??layout.return,exit,'village-return'));
+ if(!home&&street.foreground){
+  const foreground=document.createElement('div');foreground.className='street-foreground';
+  foreground.setAttribute('aria-hidden','true');foreground.style.clipPath=street.foreground.outline;
+  world.append(foreground);
+ }
  if(!home && id==='bud'){
   const crossing=new Image();crossing.alt='';crossing.src='assets/resident-homes/orchard-crossing.webp';
   Object.assign(crossing.style,{position:'absolute',left:'32%',top:'87.5%',width:'16%',height:'12%',pointerEvents:'none'});world.prepend(crossing);
@@ -59,7 +74,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  actor.append(shadow,figure,name);world.append(actor);panel.hidden=true;
  function paint(row,col,mirror,dx=0,dy=0){
   const ground=walkingGround(terrain,site,x,y,!!(dx||dy),dx,dy);
-  place(actor,[ground.x,ground.y]);actor.style.zIndex=String(Math.round(ground.y));
+  place(actor,[ground.x,ground.y]);actor.style.zIndex=String(home?Math.round(ground.y):streetActorLayer(id,x,y));
   actor.dataset.footX=x.toFixed(2);actor.dataset.footY=y.toFixed(2);
   // The walking atlas fits a 138px figure in a 144px frame.
   actor.style.height=ground.height*144/138+'%';
