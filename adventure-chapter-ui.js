@@ -1,3 +1,4 @@
+import {dialogueButton,openDialogueDock,renderDialogue} from './adventure-dialogue.js';
 import {partyFigure} from './adventure-party-art.js';
 import {reconcilePartyRound} from './adventure-travel-party.js';
 import {neighborhoods} from './data/island-neighborhoods.js';
@@ -13,7 +14,8 @@ import {mountShore} from './adventure-chapter-map.js';
 export function createChapter(api){
  const dialog=document.createElement('dialog');dialog.className='baisha-chapter';dialog.setAttribute('aria-label','跨越星門長橋');document.body.append(dialog);
  const get=()=>api.state().chapter||freshChapter();
- let shortcutVisit=false;
+ let shortcutVisit=false,conversation=null,shoreState=null;
+ function endConversation(){conversation?.close();conversation=null;}
  const mixed=mixedBattleWidget(api.questionSource);
  let disposeMap=null,request=null,audio=null,revision=0,busy=false;
  function write(change){
@@ -23,9 +25,9 @@ export function createChapter(api){
    if(before)state.chapter=before;else delete state.chapter;api.toast('進度還在保存，請稍後再試。');return false;
  }
  function stop(){mixed.hide();revision++;disposeMap?.();disposeMap=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
- function close(){mixed.reset();stop();dialog.close();api.stop();}
+ function close(){endConversation();mixed.reset();stop();dialog.close();api.stop();}
  function page(title,kind='talk'){
-   stop();api.stop();dialog.replaceChildren();dialog.dataset.page=kind;
+   endConversation();stop();api.stop();dialog.replaceChildren();dialog.dataset.page=kind;
    if(!dialog.open)dialog.showModal();
    const head=document.createElement('header'),h=document.createElement('h2');h.textContent=title;head.append(h);dialog.append(head);
    const body=document.createElement('section');body.className='bs-body';dialog.append(body);
@@ -34,20 +36,35 @@ export function createChapter(api){
  function button(host,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;host.append(b);return b;}
  function line(host,text){const p=document.createElement('p');p.textContent=text;host.append(p);return p;}
  function picture(host,url,name){const img=document.createElement('img');img.className='bs-portrait';img.alt=name;img.src=url;host.append(img);}
- function speak(text){if(!window.speechSynthesis)return;speechSynthesis.cancel();const s=new SpeechSynthesisUtterance(text);s.lang='zh-TW';s.rate=.84;speechSynthesis.speak(s);}
+ function speak(text){
+  if(!globalThis.speechSynthesis)return;
+  speechSynthesis.cancel();const s=new SpeechSynthesisUtterance(text);s.lang='zh-TW';s.rate=.84;speechSynthesis.speak(s);
+ }
  function textPage(title,lines,options,art){
-   let i=0;function show(){
-     const body=page(title);if(art)picture(body,art,title);const box=document.createElement('article');body.append(box);line(box,lines[i]);
-     button(box,'🔊 重聽',()=>speak(lines[i]));
-     if(i<lines.length-1)button(box,'下一句 →',()=>{i++;show();});else for(const [label,fn] of options)button(box,label,fn);
-   }show();
+   api.stop();
+   if(!conversation?.open){
+    conversation=openDialogueDock('和'+title+'說話',()=>{if(get().island==='baisha')shore();else close();},'chapter-conversation');
+   }
+   const face=art?document.createElement('img'):null;
+   if(face){face.className='speech-portrait';face.alt='';face.src=art;}
+   let i=0;
+   function show(){
+    const actions=i<lines.length-1?[dialogueButton('下一句 →',()=>{i++;show();})]:options.map(([label,fn])=>dialogueButton(label,fn));
+    renderDialogue(conversation,{name:title,text:lines[i],portrait:face,actions,focus:actions[0]});
+   }
+   show();
  }
  function returnHome(){
    if(!write(c=>chapterEvent(c,'return')))return;
    close();api.returnToBridge();
  }
  function shore(){
-   const c=get(),clear=c.phase==='clear',body=page(clear?'白沙・通梁':'霧中的星光','map');
+   const c=get(),key=JSON.stringify([c.phase,c.stars,c.quests]);
+   if(conversation?.open&&dialog.open&&dialog.dataset.page==='map'&&shoreState===key){
+    endConversation();dialog.querySelector('.bs-world')?.focus({preventScroll:true});return;
+   }
+   shoreState=key;
+   const clear=c.phase==='clear',body=page(clear?'白沙・通梁':'霧中的星光','map');
    const header=dialog.querySelector('header');button(header,'↩ 回長橋',returnHome);
    line(body,clear?'點一個地點，沿著已露出的路前進。':'跟著亮起的引路星，一步一步往前走。');
    disposeMap=mountShore(body,{chapter:get,party:api.party,paintHero:api.paintHero,onArrive:id=>{
@@ -200,7 +217,7 @@ export function createChapter(api){
    else textPage('郵差阿橘',[m.letters===3?'信都找到了！送去花芽原野的收件籃吧。':'草地上還有信封，沿著這段路找找看。'],[['知道了',close]]);
  }
  if(api.direct)document.addEventListener('baisha-shortcut',()=>{
-   if(dialog.open||!api.available())return;
+   if(dialog.open||conversation?.open||!api.available())return;
    const c=get();shortcutVisit=true;
    if(c.island==='baisha'){shore();return;}
    if(c.phase==='friends'){
@@ -210,7 +227,7 @@ export function createChapter(api){
    if(get().phase==='promise')visit('bridge');
    else{api.returnToBridge();api.toast('沿長橋往右上方走，就會抵達白沙。');}
  });
- return {audience,visit,visitMail,mail:()=>get().mail,get busy(){return dialog.open;},restore(){if(get().island==='baisha'){if(get().battle&&get().battle.id!=='empress')void battle();else shore();}},
+ return {audience,visit,visitMail,mail:()=>get().mail,get busy(){return dialog.open||!!conversation?.open;},restore(){if(get().island==='baisha'){if(get().battle&&get().battle.id!=='empress')void battle();else shore();}},
    step(before,after){
      if(!bridgeEntered(before,after))return;
      const c=get();if(['star','clear'].includes(c.phase)){

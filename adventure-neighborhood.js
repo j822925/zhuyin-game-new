@@ -1,3 +1,4 @@
+import {renderDialogue} from './adventure-dialogue.js';
 import {zoneById} from './data/adventure-zones.js';
 import {partyFigure} from './adventure-party-art.js';
 import {neighborhoods} from './data/island-neighborhoods.js';
@@ -119,31 +120,25 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  function invitation(replace){
   stop();paused=true;panel.replaceChildren();panel.hidden=false;
   const outcome=party.invite(id,level(),replace),required=zoneById(id).level;
-  const line=document.createElement('p');line.dataset.forestDialogue='';
-  const title=document.createElement('strong');title.textContent=resident;
+  const actions=[];
   if(outcome==='joined'||outcome==='already')actor.hidden=true;
   const answer={level:'我的招式很有威力，我怕一不小心傷到你。等你練到 '+required+' 級，我們就一起出發！',
    joined:'好呀！我跟在你後面。輪到我時，你答對題目，我就來出招！',
    already:'我已經在你的隊伍裡了，一起出發吧！',full:'隊伍裡已經有兩位朋友了。你想讓誰先回家休息？'}[outcome];
-  line.textContent=answer;panel.append(title,line,talkButton('🔊 聽對話',()=>speak(answer)));
   if(outcome==='full')for(const member of party.members){
    const swap=talkButton('和'+neighborhoods[member].resident+'換班',()=>invitation(member));
-   swap.prepend(partyFigure(member));swap.classList.add('party-swap');panel.append(swap);
+   swap.prepend(partyFigure(member));swap.classList.add('party-swap');actions.push(swap);
   }
-  const next=talkButton(outcome==='full'?'保留原隊伍':'繼續逛逛',goOn);panel.append(next);next.focus({preventScroll:true});
+  actions.push(talkButton(outcome==='full'?'保留原隊伍':'繼續逛逛',goOn));
+  renderDialogue(panel,{name:resident,text:answer,actions,listen:speak});
  }
  actor.hidden=away();
  function tell(index){
   stop();paused=true;paint(row,0,mirror);
-  panel.hidden=false;panel.replaceChildren();
-  const title=document.createElement('strong');title.textContent=resident+(home?'':' · '+area.work);
-  const line=document.createElement('p');line.textContent=lines[index];line.setAttribute('data-forest-dialogue','');
-  const listen=document.createElement('button');listen.type='button';listen.textContent='🔊 聽對話';listen.onclick=()=>speak(lines[index]);
-  const more=document.createElement('button');more.type='button';const final=index===lines.length-1;more.textContent=final?'繼續逛逛':'再聊一句';
-  more.onclick=()=>{if(final)goOn();else tell(index+1);};
-  panel.append(title,line,listen);
-  if(canInvite)panel.append(talkButton('🤝 邀請同行',()=>invitation()));
-  panel.append(more);more.focus({preventScroll:true});
+  const final=index===lines.length-1,actions=[];
+  if(canInvite)actions.push(talkButton('🤝 邀請同行',()=>invitation()));
+  actions.push(talkButton(final?'繼續逛逛':'再聊一句',()=>final?goOn():tell(index+1)));
+  renderDialogue(panel,{name:resident+(home?'':' · '+area.work),text:lines[index],actions,listen:speak});
  }
  actor.onclick=()=>{
   if(!panel.hidden)return;

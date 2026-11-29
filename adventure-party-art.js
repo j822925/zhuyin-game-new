@@ -1,3 +1,4 @@
+import {dialogueButton,renderDialogue,openDialogueDock} from './adventure-dialogue.js';
 import {neighborhoods} from './data/island-neighborhoods.js';
 import {walkingGround,roamingHeight} from './adventure-roaming-depth.js';
 
@@ -65,12 +66,10 @@ export function fitPartyFighters(field,hero,cardTop,cardLeft,cardRight,hudBottom
 export function farewellParty(ids){
  if(!ids.length)return Promise.resolve();
  return new Promise(resolve=>{
-  const dialog=document.createElement('dialog');dialog.className='party-farewell';dialog.setAttribute('aria-label','隊友道別');
-  const faces=document.createElement('div');faces.className='party-faces';faces.append(...ids.map(id=>partyFigure(id)));
-  const names=document.createElement('strong');names.textContent=ids.map(id=>neighborhoods[id].resident).join('、');
-  const line=document.createElement('p');line.dataset.forestDialogue='';line.textContent='啊，這麼晚了！我也該回家了。下次出發，記得來找我喔！';
-  const bye=document.createElement('button');bye.type='button';bye.textContent='👋 下次見';bye.onclick=()=>dialog.close();
-  dialog.append(faces,names,line,bye);document.body.append(dialog);
-  dialog.addEventListener('close',()=>{dialog.remove();resolve();},{once:true});dialog.showModal();bye.focus();
+  const dock=openDialogueDock('隊友道別',()=>dock.close(),'party-farewell');
+  const faces=document.createElement('div');faces.className='speech-portrait party-faces';faces.append(...ids.map(id=>partyFigure(id)));
+  dock.addEventListener('close',resolve,{once:true});
+  renderDialogue(dock,{name:ids.map(id=>neighborhoods[id].resident).join('、'),text:'啊，這麼晚了！我也該回家了。下次出發，記得來找我喔！',
+   portrait:faces,actions:[dialogueButton('👋 下次見',()=>dock.close())]});
  });
 }

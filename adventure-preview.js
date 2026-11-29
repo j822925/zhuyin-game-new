@@ -1,4 +1,5 @@
 import {createTravelParty,createFootTrail} from './adventure-travel-party.js';
+import {loadDialogueStyle} from './adventure-dialogue.js';
 import {farewellParty} from './adventure-party-art.js';
 import {createGroundCoins} from './adventure-ground-coins.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
@@ -138,6 +139,7 @@ function syncEnergyAccess(){
 $('companions-open').addEventListener('click',e=>{e.preventDefault();if(!hasEnergy(state)){needFood();return;}companions.open();});
 installAdventureControls();
 if(PAINTED_ISLAND){
+ loadDialogueStyle();
  const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./adventure-island-wayfinding.css?v=20261129-communityparty1',import.meta.url);document.head.append(sheet);
  monsterButton.textContent='⚔';monsterButton.classList.add('near-challenge');
 }

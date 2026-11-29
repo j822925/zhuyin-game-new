@@ -1,3 +1,4 @@
+import {renderDialogue} from './adventure-dialogue.js';
 import {createFootTrail,reconcilePartyRound} from './adventure-travel-party.js';
 import {partyFigure,fieldFollowers,fitPartyFighters} from './adventure-party-art.js';
 import {returnedCoinLine} from './adventure-ground-coins.js';
@@ -283,10 +284,8 @@ export function createExpedition(api){
       return;
      }
      stopWalk();panel.hidden=false;panel.replaceChildren();
-     const title=document.createElement('strong');title.textContent=currentHome.host;
-     const line=document.createElement('p');line.textContent=returnedCoinLine;line.setAttribute('data-forest-dialogue','');
-     const accept=button('收下星幣',()=>{take();stopAudio();panel.hidden=true;panel.replaceChildren();dialog.focus();});
-     panel.append(title,line,button('🔊 聽對話',()=>speak(returnedCoinLine)),accept);accept.focus({preventScroll:true});
+     const accept=button('收下星幣',()=>{take();stopAudio();panel.hidden=true;panel.replaceChildren();dialog.focus({preventScroll:true});});
+     renderDialogue(panel,{name:currentHome.host,text:returnedCoinLine,actions:[accept],listen:speak});
     }
    });
    refreshCoins=()=>layer(allowed()?area:'');
@@ -355,7 +354,11 @@ export function createExpedition(api){
   if(b){reconcilePartyRound(b,team());view='battle';dialog.dataset.view='battle';const enemy=currentEnemy(state()),area=dialog.querySelector('.exp-field');if(!local||presentation){const hero=dialog.querySelector('.exp-player'),foe=portrait(foeArt(enemy),enemy.name,'exp-foe');area.append(foe,hero);for(const id of team()){
     const ally=partyFigure(id,true);ally.classList.add('party-fighter');ally.classList.toggle('party-ready',b.phase==='attack'&&b.support?.[0]===id);area.append(ally);
    }api.scene().drawPlayer(hero.getContext('2d'),api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:PAINTED_ISLAND?3:1,walking:false,phase:0});motion=mountSparring({hero,foe,characterId:state().companions.active,zone:z,beast:b.transformed,boss:enemy.boss});requestAnimationFrame(fitBattle);}panel.innerHTML=`${local&&!presentation?'<small>Lv.'+e.level+'　♥ '+e.hp+'/'+playerStats(e.level).hp+'　EXP '+e.xp+'/'+nextXP(e.level)+'</small>':''}<strong>${enemy.boss?'👑 ':''}${enemy.name} · Lv.${enemy.level}</strong><label>♥ ${b.hp}/${enemy.hp}<progress max="${enemy.hp}" value="${b.hp}"></progress></label><p>${message}</p>`;supplyHint(panel);
-   if(b.phase==='transform'){area.classList.add('exp-transform');panel.append(button('🔊',()=>speak(z.transform)),Object.assign(document.createElement('p'),{className:'guardian-speech',textContent:z.transform}),button('🛡 準備好了',()=>{if(transaction(()=>acknowledgeTransform(state())))message='獸形：攻擊提升、防禦降低';render();}));panel.querySelector('.guardian-speech')?.setAttribute('data-forest-dialogue','');fitBattle();return;}
+   if(b.phase==='transform'){
+    area.classList.add('exp-transform');
+    const ready=button('🛡 準備好了',()=>{if(transaction(()=>acknowledgeTransform(state())))message='獸形：攻擊提升、防禦降低';render();});
+    renderDialogue(panel,{name:'👑 '+z.boss,text:z.transform,listen:speak,actions:[ready],details:['♥ '+b.hp+'/'+enemy.hp]});fitBattle();return;
+   }
    panel.insertAdjacentHTML('beforeend',`<h2>${b.phase==='attack'?(b.support?.length?'🤝 '+neighborhoods[b.support[0]].resident+'接力':'⚔ 我方攻擊'):'🛡 守住這一回合'}</h2>`);
    if(presentation){void mixed.show(panel,[generation,z.id,b.slot,b.turn].join('-'),(correct,hint)=>resolveAnswer(b,correct,hint));fitBattle();return;}
    if(b.question?.mode==='tone'&&!b.question.sourceId)b.question=null;
@@ -400,7 +403,16 @@ export function createExpedition(api){
   }
  }
  async function visitShop(){if(!api.openShop||local||view!=='field'||run()?.battle)return;shopArrivalHeld=true;const token=++generation;stopWalk();cancelAnimationFrame(raf);stopAudio();dialog.close();api.stop();const restore=()=>{if(token!==generation)return;dialog.showModal();view='field';last=performance.now();render();};try{if(await api.openShop(z.id,restore)===false)restore();}catch{restore();message='商店暫時沒開好，請再試一次';render();}}
- function renderIntro(){requestAnimationFrame(fitIntro);const r=run();view='intro';render();view='intro';const panel=dialog.querySelector('.exp-panel'),s=enemyStats(z,true),intro=bossIsFriend(state(),z.id)?z.friendIntro:z.intro;panel.innerHTML=`<h2>👑 ${z.boss}</h2><p data-forest-dialogue>${intro}</p><small>♥ ${s.hp}　⚔ ${s.attack}　🛡 ${s.defense}　· 獸形不回滿生命</small>`;supplyHint(panel,true);panel.append(button('🔊',()=>speak(intro)),button('🤝 開始切磋',()=>void begin(r.monsters.length)),button('↩',()=>{view='field';render();}));}
+ function renderIntro(){
+  view='intro';render();view='intro';
+  const panel=dialog.querySelector('.exp-panel'),r=run(),stats=enemyStats(z,true);
+  const text=bossIsFriend(state(),z.id)?z.friendIntro:z.intro;
+  const fight=button('🤝 開始切磋',()=>void begin(r.monsters.length));
+  const back=button('繼續探索',()=>{view='field';render();});
+  renderDialogue(panel,{name:'👑 '+z.boss,text,listen:speak,actions:[back,fight],
+   details:['♥ '+stats.hp+'　⚔ '+stats.attack+'　🛡 '+stats.defense+'　· 獸形不回滿生命',expeditionSupplyHint(state(),z,{boss:true})]});
+  requestAnimationFrame(fitIntro);
+ }
  function speak(text){if(!('speechSynthesis'in window))return;const release=forestMusic.hold();stopAudio();releaseSpeechMusic=release;const u=new SpeechSynthesisUtterance(text);u.lang='zh-TW';u.rate=.85;u.onend=u.onerror=release;try{speechSynthesis.speak(u);}catch{release();}}
  async function begin(slot){if(loading)return;stopWalk();const token=generation;loading=true;const allowed=await (globalThis.ForestAccess?.check()??true);if(token!==generation)return;loading=false;if(!allowed||!dialog.open)return;if(slot===run().monsters.length){loading=true;try{await preloadGuardianArt(z);}catch{if(token!==generation)return;message='圖片還沒載入，請再點一次挑戰。';loading=false;if(dialog.open)render();return;}if(token!==generation)return;loading=false;if(!dialog.open)return;}
   if(transaction(()=>startExpeditionBattle(state(),slot))){mixed.reset();view='battle';message='';await startStage(render);}else{message='🥄 每場需要 8 體力，可以先吃東西。';render();}}

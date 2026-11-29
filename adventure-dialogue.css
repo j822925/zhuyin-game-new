@@ -1,0 +1,98 @@
+/* Dialogue occupies its own row. The camera keeps using the playable row's
+   actual dimensions, including after a rotation or a change of speaker. */
+.scene-speech{
+ --speech-ink:#304a3d;--speech-edge:#c6b891;
+ box-sizing:border-box;display:flex;align-items:center;gap:clamp(10px,2vw,26px);
+ width:100%;max-width:none;margin:0;color:var(--speech-ink);text-align:start;
+ background:#fcf8ee;border:0;border-top:1px solid var(--speech-edge);border-radius:0;
+ padding:9px max(16px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+ font:500 clamp(16px,1.65vw,20px)/1.5 system-ui,sans-serif;overflow:auto;overscroll-behavior:contain;
+ touch-action:pan-y;max-height:43vh;max-height:43dvh;
+}
+.scene-speech[hidden],dialog.scene-dialogue-modal:not([open]){display:none}
+.speech-copy{flex:1 1 16em;min-width:0;overflow-wrap:anywhere}
+.scene-speech .speech-name{display:block;margin:0 0 2px;color:#3d5f48;font-size:.88em;font-weight:750;line-height:1.4}
+.scene-speech .speech-line{color:var(--speech-ink);margin:0;font-size:1em;line-height:1.5}
+.scene-speech .speech-copy small{display:block;color:#586252;font-size:.78em;margin:3px 0 0}
+.speech-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px;max-width:47%}
+:is(#expedition,#island-shop,.scene-dialogue-modal) .speech-actions button{
+ display:inline-flex;align-items:center;justify-content:center;gap:3px;box-sizing:border-box;
+ margin:0;min-height:44px;padding:5px 11px;min-width:44px;border:1px solid #b1b99e;border-radius:11px;
+ color:#314c3d;background:#fffdf5;font:650 clamp(14px,1.55vw,18px)/1.3 system-ui,sans-serif;
+ white-space:normal;text-align:center;touch-action:manipulation;cursor:pointer;
+}
+:is(#expedition,#island-shop,.scene-dialogue-modal) .speech-actions button:focus-visible{outline:3px solid #796227;outline-offset:1px}
+:is(#expedition,#island-shop,.scene-dialogue-modal) .speech-actions button.speech-continue{
+ background:#395c46;color:#fffdf2;border-color:#395c46;
+}
+:is(#expedition,#island-shop,.scene-dialogue-modal) .speech-actions .speech-listen{color:#345548;background:#edf1e4}
+.speech-portrait{flex:none;width:54px;height:60px;object-fit:contain;object-position:center}
+.scene-speech .party-faces{display:flex;align-items:flex-end;gap:0;min-width:62px;height:56px;margin:0}
+.scene-speech .party-faces .party-figure{height:44px}
+.scene-speech .party-faces .party-figure+.party-figure{margin-left:-8px}
+
+#expedition[open]:has(>.scene-speech:not([hidden])){
+ display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
+}
+#expedition[open]:has(>.scene-speech:not([hidden]))>.exp-field{
+ position:relative;grid-area:1/1;inset:auto;width:100%;height:100%;min-height:0;overflow:hidden;
+}
+#expedition[open]>.exp-panel.scene-speech:not([hidden]),#island-shop .shop-room .shop-room-talk.scene-speech:not([hidden]){
+ position:relative;grid-area:2/1;inset:auto;transform:none;z-index:8;width:100%;max-width:none;
+ max-height:43vh;max-height:43dvh;border:0;border-top:1px solid var(--speech-edge);border-radius:0;
+ background:#fcf8ee;box-shadow:none;text-align:start;font-size:clamp(16px,1.65vw,20px);
+ padding:9px max(16px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+}
+#expedition[data-view=community]:has(>.scene-speech:not([hidden])) :is(.exp-header,.exp-stick){visibility:hidden}
+#expedition .scene-speech .party-swap .party-figure{height:30px}
+.shop-room-scene{position:absolute;inset:0}
+.shop-room:has(>.scene-speech:not([hidden])){display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+.shop-room:has(>.scene-speech:not([hidden]))>.shop-room-scene{
+ position:relative;grid-area:1/1;inset:auto;min-height:0;overflow:hidden;container-type:size;
+}
+.shop-room:has(>.scene-speech:not([hidden])) .shop-room-world{width:min(100%,160cqh);height:auto;aspect-ratio:1.6}
+.shop-room[data-regional=true]:has(>.scene-speech:not([hidden])) .shop-room-world{width:min(100%,150cqh);aspect-ratio:1.5}
+.shop-room:has(>.scene-speech:not([hidden])) :is(.shop-room-stick,.shop-room-hint){visibility:hidden}
+
+dialog.scene-dialogue-modal[open]{
+ position:fixed;inset:auto 0 0;box-sizing:border-box;width:100%;max-width:none;margin:0;z-index:auto;
+}
+dialog.scene-dialogue-modal.scene-speech{border:0;border-top:1px solid var(--speech-edge);border-radius:0;background:#fcf8ee;box-shadow:none}
+body:has(>.scene-dialogue-modal[open]) #map-stage .action-feedback,#expedition:has(>.scene-speech:not([hidden])) .action-feedback{visibility:hidden}
+dialog.scene-dialogue-modal::backdrop{background:transparent;backdrop-filter:none}
+body:has(>dialog.scene-dialogue-modal[open]) .world-card{bottom:var(--island-speech-space,0px)}
+body.on-painted-island:has(>dialog.scene-dialogue-modal[open]) .world-card{height:auto}
+body.on-painted-island:has(>dialog.scene-dialogue-modal[open]) :is(.island-map-dock,#island-invitation){display:none!important}
+body:has(>.chapter-conversation[open]) .baisha-chapter[open]{
+ position:fixed;inset:0 0 auto;margin:0 auto;height:calc(100dvh - var(--island-speech-space,0px));
+ max-height:calc(100dvh - var(--island-speech-space,0px));
+}
+body:has(>.chapter-conversation[open]) .baisha-chapter[data-page=battle] article{visibility:hidden}
+
+/* Two independent classmates may ask at the same time. Each request gets
+   a row under the existing room without covering the other request. */
+#island-visits[open]:has(>.visit-request:not([hidden])){
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;
+}
+#island-visits[open]:has(>.visit-request:not([hidden])) .visit-world{
+ grid-area:1/1;position:relative;inset:auto;min-height:0;width:100%;height:100%;
+}
+#island-visits:has(>.visit-request:not([hidden])) :is(.visit-nav,.visit-stick,.visit-drawer,.visit-lobby){grid-area:1/1}
+#island-visits .visit-request:not([hidden]){
+ grid-area:2/1;position:relative;inset:auto;margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+ width:100%;max-width:none;max-height:27dvh;overflow:auto;padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));
+ border:0;border-top:1px solid #c6b891;border-radius:0;color:#304a3d;background:#fcf8ee;
+}
+#island-visits .visit-social-request:not([hidden]){grid-row:3}
+#island-visits .visit-request strong{margin-inline-end:auto}
+#island-visits .visit-request button{margin:0;min-height:44px}
+@media(max-width:680px){
+ .scene-speech{gap:5px 9px;flex-wrap:wrap}
+ .scene-speech .speech-portrait{width:38px;height:42px}
+ .speech-copy{flex:1 1 64%}
+ .speech-actions{width:100%;max-width:none;justify-content:flex-start}
+ .scene-speech .party-faces{height:42px}
+}
+@media(max-height:500px){
+ .scene-speech,#expedition[open]>.exp-panel.scene-speech:not([hidden]),#island-shop .shop-room .shop-room-talk.scene-speech:not([hidden]){font-size:16px;padding-block:4px;max-height:48dvh}
+}
