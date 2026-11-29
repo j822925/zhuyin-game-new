@@ -15,3 +15,55 @@
 #expedition[data-view=intro] .exp-boss{left:50%!important;top:var(--guardian-intro-foot,68%)!important;pointer-events:none}
 
 #expedition[data-view=intro] .painted-guardian{height:var(--guardian-intro-height,49vh)}
+
+.island-study .study-controls.study-word-layout,
+.mixed-question .study-controls.study-word-layout {
+  display:grid;
+  grid-template: "ink word" auto "ink actions" auto / minmax(0,max-content) minmax(0,max-content);
+  align-items:center;
+  justify-content:center;
+  gap:10px clamp(8px,1.8vw,18px);
+}
+.study-controls.study-word-layout .study-ink {grid-area:ink;max-width:100%;margin:0}
+.study-controls.study-word-layout .study-actions {grid-area:actions;align-self:start;justify-self:center;justify-content:center;max-width:165px;margin:0}
+.mixed-question>strong:empty,.island-study h2:empty {display:none}
+.study-writing-word {
+  grid-area:word;
+  justify-self:center;
+  align-self:end;
+  writing-mode:vertical-rl;
+  text-orientation:upright;
+  max-inline-size:clamp(120px,26vh,240px);
+  font:700 clamp(24px,3.6vh,32px)/1.35 "BiauKai","DFKai-SB","Kaiti TC",serif;
+  text-align:start;
+  color:#29483d;
+}
+.study-writing-word>span {display:inline-block;vertical-align:middle}
+.study-writing-word>.study-target-reading {
+  display:inline-grid;
+  writing-mode:horizontal-tb;
+  grid-template-columns:1em auto;
+  align-items:center;
+  justify-items:center;
+  margin:2px 0;
+  padding:.2em .16em;
+  border:1px solid #c9a46b;
+  border-radius:.32em;
+  background:#fff2d7;
+  font-size:.8em;
+  line-height:1;
+}
+.study-reading-symbols {grid-area:2/1;writing-mode:vertical-rl;text-orientation:upright}
+.study-neutral-mark {grid-area:1/1;height:.75em;font-size:.72em;line-height:.72}
+.study-tone-mark {grid-area:2/2;font-size:.78em}
+@media(max-width:600px) {
+  .island-study .study-controls.study-word-layout,
+  .mixed-question .study-controls.study-word-layout {
+    grid-template-areas:"ink word" "actions actions";
+    grid-template-columns:minmax(0,1fr) max-content;
+    gap:6px 4px;
+  }
+  .study-word-layout .study-writing-word {align-self:center;font-size:22px}
+  .study-controls.study-word-layout .study-ink {justify-self:center}
+  .study-controls.study-word-layout .study-actions {max-width:100%}
+}

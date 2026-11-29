@@ -2,6 +2,7 @@ import {createStudentSession} from './student-session.js';
 import {normalizeConfig} from './core.js';
 import {questionPool,splitBopomofo} from './hanzi-bank.js';
 import {generate,equation} from './arithmetic-core.js';
+import {writingWordParts} from './adventure-writing-prompt.js';
 export function taughtReading(reading,config){
  if(!config)return false;
  try{
@@ -32,9 +33,9 @@ export function questionsFor(mode,data,config){
   const deck=pool.slice();
   for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
   return Array.from({length:3},(_,i)=>{const q=deck[i%deck.length];
-    const hintWord=[...q.word].map((ch,j)=>ch===q.character?'□':ch).join('');
+    const prompt=writing?writingWordParts(q).join(''):[...q.word].map((ch,j)=>j===q.targetIndex?'【'+ch+'】':ch).join('');
     const similar=writing?[...new Set(data.catalog.items.filter(item=>item.character!==q.character&&item.strokeCount===q.strokeCount).map(item=>item.character))].slice(0,6):[];
-    return {...q,similar,prompt:writing?q.bopomofo+'　'+hintWord:[...q.word].map((ch,j)=>j===q.targetIndex?'【'+ch+'】':ch).join('')};
+    return {...q,similar,prompt};
   });
 }
 

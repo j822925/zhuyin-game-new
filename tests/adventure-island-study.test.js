@@ -18,9 +18,22 @@ test('four original-island encounters have reachable routes and distinct hit tar
 test('uses opened lessons, term and existing handwriting references',()=>{
  const data={catalog,scope:{lessonIds:['open'],termId:'t'},writingReadyItemIds:['one']};
  assert.deepEqual(questionsFor('reading',data).map(q=>q.itemId),['one','one','one']);
- assert.equal(questionsFor('writing',data)[0].prompt,'ㄧ　□□');
+ assert.equal(questionsFor('writing',data)[0].prompt,'ㄧ□');
  assert.deepEqual(questionsFor('writing',{...data,writingReadyItemIds:[]}),[]);
  assert.deepEqual(questionsFor('reading',{...data,scope:{}}),[]);
+});
+test('the writing clue occupies its own position using the reading in the word',()=>{
+ const cases=[
+   ['你的',1,['ㄋㄧˇ','ㄉㄜ˙'],'你˙ㄉㄜ'],
+   ['的確',0,['ㄉㄧˊ','ㄑㄩㄝˋ'],'ㄉㄧˊ確'],
+   ['你和我',1,['ㄋㄧˇ','ㄏㄢˋ','ㄨㄛˇ'],'你ㄏㄢˋ我'],
+   ['好好的',2,['ㄏㄠˇ','ㄏㄠˇ','˙ㄉㄜ'],'好好˙ㄉㄜ']
+ ];
+ for(const [word,targetIndex,readings,expected] of cases){
+   const entry={...item,character:[...word][targetIndex],examples:[{word,targetIndex,readings}]};
+   const data={catalog:{...catalog,items:[entry]},scope:{lessonIds:['open'],termId:'t'},writingReadyItemIds:['one']};
+   assert.equal(questionsFor('writing',data)[0].prompt,expected);
+ }
 });
 test('name questions select only personal writable entries in order',()=>{
  const row={id:'name:0',character:'一',reading:'ㄧ',canWrite:true},next={...row,id:'name:1',character:'二',reading:'ㄦˋ'};

@@ -192,7 +192,27 @@ body .painted-gate[data-near=true] small,body .painted-gate:focus-visible small,
 #expedition[data-region-battle] .exp-panel:has(.mixed-question){max-height:74%;width:min(650px,96%);overflow:auto;padding:5px 10px}
 #expedition .exp-panel:has(.mixed-question) h2{font-size:18px;margin:1px}
 #expedition .exp-panel:has(.mixed-question) label progress{height:5px}
-@media(min-width:700px){.mixed-question .study-controls:has(.study-ink){display:flex;align-items:center;justify-content:center;gap:8px}.mixed-question .study-controls:has(.study-ink) .study-actions{max-width:160px}}
+@media(min-width:700px){.mixed-question .study-controls:not(.study-word-layout):has(.study-ink){display:flex;align-items:center;justify-content:center;gap:8px}.mixed-question .study-controls:has(.study-ink) .study-actions{max-width:160px}}
+@media(max-width:540px) and (orientation:portrait){
+ .writing-battle[data-mode=writing] .writing-panel{width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));padding-inline:0}
+ .writing-panel .study-controls.study-word-layout{
+   width:min(100%,calc(var(--pad-size) + 44px));margin-inline:auto;
+   grid-template-columns:minmax(0,1fr) 41px;column-gap:3px;
+ }
+ .writing-panel .study-word-layout .study-writing-word{max-inline-size:none}
+ #expedition .study-controls.study-word-layout .study-actions{display:grid;grid-template-columns:1fr 1fr;width:min(100%,300px);gap:6px}
+ #expedition .study-word-layout .study-actions button{min-height:44px;margin:0;padding:5px}
+}
+@media(max-height:520px) and (min-width:540px){
+ .exp-panel .mixed-question .study-controls.study-word-layout{
+   grid-template:"ink word actions" auto / minmax(0,max-content) max-content minmax(120px,195px);
+   gap:10px;
+ }
+ .exp-panel .study-word-layout .study-writing-word,.exp-panel .study-word-layout .study-actions{align-self:center}
+ #expedition .study-controls.study-word-layout .study-actions{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:100%}
+ #expedition .study-word-layout .study-actions button{margin:0;padding:4px 6px;min-height:44px}
+ #expedition[data-region-battle] .exp-panel:has(.study-word-layout) .exp-supply-hint{margin:2px;line-height:1.1}
+}
 
 #expedition[data-view=battle][data-region-battle] .exp-field{bottom:auto;height:var(--battle-ground-height,60%);background-position:center 78%}
 #expedition[data-view=battle][data-region-battle]{background:#e8e2d2 var(--zone-scene) center/cover}

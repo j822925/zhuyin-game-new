@@ -4,10 +4,14 @@ import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
 import {answer as sumAnswer,hint as mathHint} from './arithmetic-core.js';
 import {audioSource} from './audio-source.js?v=20261102-a1';
 import {appendToneTarget} from './adventure-tone-question.js';
+import {writingWordElement} from './adventure-writing-prompt.js';
 const node=(tag,txt,cls)=>{const e=document.createElement(tag);e.textContent=txt||'';if(cls)e.className=cls;return e;};
 const button=(txt,fn)=>{const e=node('button',txt);e.type='button';e.onclick=fn;return e;};
 export function mountLearningInput(r,q,onAnswer,current){
  const controller=new AbortController(),signal=controller.signal,mode=q.mode==='weekly'?'reading':q.mode;
+ const hasWritingWord=mode==='writing'&&Boolean(q.word)&&Number.isInteger(q.targetIndex);
+ r.controls.classList.toggle('study-word-layout',hasWritingWord);
+ if(r.prompt)r.prompt.textContent=hasWritingWord?'':q.prompt;
  let board=null,audio=null,utterance=null,soundGeneration=0;
  const alive=()=>!signal.aborted&&current()&&r.controls.isConnected;
  function answer(ok,hint){if(alive())onAnswer(ok,hint);}
@@ -62,6 +66,7 @@ export function mountLearningInput(r,q,onAnswer,current){
       r.controls.append(value,keys);
     }else{
       const holder=node('div','','study-ink');r.controls.append(holder);
+      if(hasWritingWord)r.controls.append(writingWordElement(q));
       const pad=createHandwriting(holder,{allowDemo:true,traceFeedbackElement:r.note,onChange:i=>{writing=i.isDrawing;interrupted=i.inputInterrupted||i.inputTooComplex;}});board=pad;
       try{const reference=await pad.load(q.character);if(!alive())return;if(!reference)throw Error('reference-unavailable');
         alternatives=await Promise.all((q.similar||[]).map(async char=>{

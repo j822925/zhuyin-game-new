@@ -16,8 +16,8 @@ export function mixedBattleWidget(sourceFactory=mixedSource){
    source??=sourceFactory();if(!source.current())throw Error('請先回學習廣場重新登入。');
    if(round!==key||!question){const next=await source.next(request.signal);if(!alive())return;key=round;question=next;}
    if(!alive()||!source.current())return;
-   host.dataset.mode=question.mode;prompt.textContent=question.prompt;note.textContent='';
-   dispose=mountLearningInput({note,controls},question,answer,()=>alive()&&source.current());
+   host.dataset.mode=question.mode;note.textContent='';
+   dispose=mountLearningInput({prompt,note,controls},question,answer,()=>alive()&&source.current());
   }catch(e){
    if(!host.isConnected||abort!==request||request.signal.aborted&&request.signal.reason!=='timeout')return;
    note.textContent=request.signal.reason==='timeout'?'連線較慢，請再試一次。':e.message;

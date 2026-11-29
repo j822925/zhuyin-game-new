@@ -46,7 +46,7 @@ export function createIslandStudy({presentation,state,save,changed,stop,paintHer
     clearInput?.();
     const q=r.questions[r.index],mode=q.mode||r.b.mode;
     dialog.dataset.mode=mode==='weekly'?'reading':mode;
-    dialog.classList.remove('study-hit');r.prompt.textContent=q.prompt;r.count.textContent=(r.index+1)+' / '+r.questions.length;r.note.textContent='';
+    dialog.classList.remove('study-hit');r.count.textContent=(r.index+1)+' / '+r.questions.length;r.note.textContent='';
     clearInput=mountLearningInput(r,{...q,mode},(ok,hint)=>{
       if(!ok){r.note.textContent=hint;showRetry();return;}
       clearInput();r.strike=performance.now();dialog.classList.add('study-hit');r.note.textContent='答對！星光擊中 '+r.b.name;
