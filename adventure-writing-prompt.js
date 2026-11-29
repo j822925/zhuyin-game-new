@@ -9,7 +9,8 @@ export function writingWordParts(question) {
 export function writingWordElement(question) {
   const parts = writingWordParts(question);
   const word = document.createElement('div');
-  word.className = 'study-writing-word';
+  word.className = 'study-writing-word study-stacked-word';
+  word.dir = 'ltr';
   word.lang = 'zh-Hant-TW';
   word.setAttribute('role', 'group');
   word.setAttribute('aria-label', '看注音寫國字，' + parts.join(''));
@@ -20,7 +21,11 @@ export function writingWordElement(question) {
       unit.className = 'study-target-reading';
       const symbols = document.createElement('span');
       const mark = part.match(/[ˊˇˋ˙]/u)?.[0];
-      symbols.textContent = mark ? part.replace(mark, '') : part;
+      for (const symbol of part.replace(/[ˉˊˇˋ˙]/gu, '')) {
+        const glyph = document.createElement('span');
+        glyph.textContent = symbol;
+        symbols.append(glyph);
+      }
       symbols.className = 'study-reading-symbols';
       unit.append(symbols);
       if (mark) {
@@ -30,6 +35,7 @@ export function writingWordElement(question) {
         unit.append(tone);
       }
     } else {
+      unit.className = 'study-word-character';
       unit.textContent = part;
     }
     word.append(unit);

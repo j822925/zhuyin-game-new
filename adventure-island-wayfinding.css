@@ -339,3 +339,54 @@ body .painted-gate[data-near=true] small,body .painted-gate:focus-visible small,
 .baisha-chapter .party-chapter-line{display:flex;position:absolute;right:2%;bottom:21%;gap:3px;pointer-events:none}
 .party-chapter-line .party-figure{height:clamp(35px,7vh,78px)}
 @media(prefers-reduced-motion:reduce){.party-strike{animation:none;outline:2px solid #d7aa39;border-radius:50%}}
+
+/* A word has one box per character. Stack the symbols explicitly so that mixed
+   Han/phonetic text stays in the same order on iPad and desktop. */
+.study-writing-word.study-stacked-word {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  writing-mode:horizontal-tb; direction:ltr; max-inline-size:none;
+  white-space:nowrap; gap:.12em; text-align:center;
+}
+.study-stacked-word>.study-word-character {display:block;line-height:1.15}
+.study-stacked-word>.study-target-reading {
+  display:grid;grid-template-columns:1em;grid-template-rows:auto auto;
+  justify-content:center;align-items:end;gap:0;margin:0;padding:.16em .13em;
+}
+.study-stacked-word>.study-target-reading:has(.study-tone-mark) {grid-template-columns:1em .78em}
+.study-stacked-word .study-reading-symbols {
+  display:flex;flex-direction:column;writing-mode:horizontal-tb;grid-area:2/1;
+}
+.study-stacked-word .study-reading-symbols>span {display:block;line-height:1.06}
+.study-stacked-word .study-neutral-mark {grid-area:1/1;line-height:.78;height:.75em}
+.study-stacked-word .study-tone-mark {grid-area:2/2;align-self:end;line-height:1;margin-bottom:.32em}
+#expedition[data-region-battle],.writing-battle,.baisha-chapter[data-page=battle] {
+  --key-card:min(390px,calc(100% - 8px));
+}
+.study-controls .study-keys[data-kind=choices] {
+  display:grid;width:min(100%,390px);margin:6px auto 0;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,60px),1fr));gap:6px;
+}
+.writing-battle .writing-panel .study-keys[data-kind=reading],.mixed-question .study-keys[data-kind=reading] {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,48px),1fr));gap:3px;
+}
+.study-tone-row {display:grid;grid-column:1/-1;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+:is(#expedition[data-region-battle],.writing-battle,.baisha-chapter[data-page=battle]) .study-controls .study-keys:is([data-kind=choices],[data-kind=reading]) button {
+  min-height:48px;padding:3px 2px;font-size:clamp(23px,3dvh,28px);line-height:1.1;
+}
+:is(#expedition[data-region-battle],.writing-battle,.baisha-chapter[data-page=battle]) .study-controls .study-keys[data-kind=choices] button {min-height:56px}
+.study-keys .study-tone-key {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.study-tone-key .study-tone-sign {font-family:system-ui,sans-serif;font-weight:700;font-size:1.1em;line-height:.86}
+.study-tone-key small {font-size:13px;font-weight:650;line-height:1.15}
+:is(#expedition[data-region-battle],.writing-battle,.baisha-chapter[data-page=battle]) .study-controls .study-tone-key[aria-pressed=true] {background:#335a46;color:#fffef4}
+
+.writing-battle:is([data-mode=reading],[data-mode=single],[data-mode=spelling],[data-mode=tone]) .study-controls {
+  width:100%;grid-template-columns:minmax(0,1fr);justify-content:stretch;
+}
+.writing-battle:is([data-mode=reading],[data-mode=single],[data-mode=spelling],[data-mode=tone]) .study-controls>button {justify-self:center}
+.study-stacked-word .study-tone-mark {justify-self:start}
+#expedition[data-region-battle] .exp-panel:has(.study-keys[data-kind=reading]) {padding-block:4px}
+
+@media(max-height:520px) and (min-width:540px) {
+  .writing-panel .study-word-layout .study-actions {grid-template-columns:repeat(2,minmax(48px,1fr));max-width:none;gap:4px}
+  .writing-panel .study-word-layout .study-actions>button:nth-child(-n+2) {grid-column:1/-1}
+}

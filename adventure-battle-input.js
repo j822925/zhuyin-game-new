@@ -8,6 +8,16 @@ import {writingWordElement} from './adventure-writing-prompt.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 const node=(tag,txt,cls)=>{const e=document.createElement(tag);e.textContent=txt||'';if(cls)e.className=cls;return e;};
 const button=(txt,fn)=>{const e=node('button',txt);e.type='button';e.onclick=fn;return e;};
+const toneNames = new Map([['一聲','一聲'],['ˊ','二聲'],['ˇ','三聲'],['ˋ','四聲'],['˙','輕聲']]);
+function toneKey(value, choose) {
+  const key = button('', choose);
+  key.className = 'study-tone-key';
+  key.setAttribute('aria-label', toneNames.get(value));
+  const sign = node('span', value === '一聲' ? 'ˉ' : value, 'study-tone-sign');
+  sign.setAttribute('aria-hidden', 'true');
+  key.append(sign, node('small', toneNames.get(value)));
+  return key;
+}
 export function mountLearningInput(r,q,onAnswer,current){
  const controller=new AbortController(),signal=controller.signal,mode=q.mode==='weekly'?'reading':q.mode;
  const hasWritingWord=mode==='writing'&&Boolean(q.word)&&Number.isInteger(q.targetIndex);
@@ -38,8 +48,22 @@ export function mountLearningInput(r,q,onAnswer,current){
   if(q.audio){
    const play=button('🔊 聽題目',()=>{audio?.pause();audio=new Audio(audioSource(q.audio));audio.play().catch(()=>{if(alive())r.note.textContent='請再點一次聽題目。';});});
    r.controls.append(play);if(q.mode==='tone')appendToneTarget(r.controls,{...q,targetCharacter:[...q.label][q.targetIndex]});
-   const keys=node('div','','study-keys');r.controls.append(keys);
-   function choices(list,expected,then){keys.replaceChildren();for(const value of list)keys.append(button(value||'空白',()=>{if(!alive())return;if(value===expected&&then){then();return;}answer(value===expected,'再聽一次題目。');}));}
+   const keys=node('div','','study-keys');
+   keys.dataset.kind='choices';
+   keys.setAttribute('role','group');
+   r.controls.append(keys);
+   function choices(list,expected,then){
+     keys.setAttribute('aria-label',q.mode==='tone'?'選聲調':then?'選聲母':q.parts?'選韻母':'選注音');
+     keys.replaceChildren();
+     for(const option of list){
+       const choose=()=>{
+         if(!alive())return;
+         if(option===expected&&then){then();return;}
+         answer(option===expected,'再聽一次題目。');
+       };
+       keys.append(q.mode==='tone'?toneKey(option,choose):button(option||'空白',choose));
+     }
+   }
    if(q.parts)choices(q.parts.initial,q.initial,()=>{r.note.textContent=(q.initial||'空白')+' ＋ □';choices(q.parts.final,q.final);});else choices(q.choices,q.answer);
    return;
   }
@@ -47,7 +71,11 @@ export function mountLearningInput(r,q,onAnswer,current){
     const actions=node('div','','study-actions'),keys=node('div','','study-keys'),value=node('output','');
     let alternatives=[];
     const strike=button('出招',submit);
-    const update=()=>{value.textContent=input+(tone||'')||'　';};
+    const toneButtons=new Map();
+    const update=()=>{
+      value.textContent=input+(tone||'')||'　';
+      for(const [mark,key] of toneButtons)key.setAttribute('aria-pressed',String(mark===tone));
+    };
     const clear=()=>{input='';tone=null;update();board?.clear();};
     function submit(){
       if(locked||!alive()||writing||board?.isTracePractice())return;
@@ -62,8 +90,27 @@ export function mountLearningInput(r,q,onAnswer,current){
     }
     if(mode==='math'||mode==='reading'){
       if(mode==='reading'){const listen=button('🔊 聽字音',listenToCharacter);listen.ariaLabel='聽「'+(q.character||q.prompt)+'」的字音';r.controls.append(listen);}
-      keys.dataset.kind=mode;const labels=mode==='math'?[...'1234567890']:[...'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ','一聲','ˊ','ˇ','ˋ','˙'];
-      for(const k of labels)keys.append(button(k,()=>{if(mode==='reading'&&['一聲','ˊ','ˇ','ˋ','˙'].includes(k))tone=k==='一聲'?'':k;else if(input.length<(mode==='math'?5:3))input+=k;update();}));
+      keys.dataset.kind=mode;
+      keys.setAttribute('role','group');
+      keys.setAttribute('aria-label',mode==='math'?'數字鍵盤':'注音鍵盤');
+      const labels=mode==='math'?'1234567890':'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ';
+      for(const symbol of labels)keys.append(button(symbol,()=>{
+        if(input.length<(mode==='math'?5:3))input+=symbol;
+        update();
+      }));
+      if(mode==='reading'){
+        const row=node('div','','study-tone-row');
+        row.setAttribute('role','group');
+        row.setAttribute('aria-label','選聲調');
+        for(const option of toneNames.keys()){
+          const mark=option==='一聲'?'':option;
+          const key=toneKey(option,()=>{tone=mark;update();});
+          key.setAttribute('aria-pressed','false');
+          toneButtons.set(mark,key);
+          row.append(key);
+        }
+        keys.append(row);
+      }
       r.controls.append(value,keys);
     }else{
       const holder=node('div','','study-ink');r.controls.append(holder);
