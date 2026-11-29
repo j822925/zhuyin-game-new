@@ -3,7 +3,7 @@ import {communityZoom} from './adventure-community-camera.js';
 import {battleSnapshot} from './adventure-battle-presentation.js';
 import {laneContains,laneRoute} from './adventure-district-paths.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
-import {showNeighborhood,doorway} from './adventure-neighborhood.js';
+import {showNeighborhood,doorway,indoorPoint} from './adventure-neighborhood.js';
 import {neighborhoodArt,neighborhoods,regionalBattleArt} from './data/island-neighborhoods.js';
 import {createGuardianCards} from './adventure-guardian-cards.js';
 import {preloadGuardianArt} from './adventure-expedition-media.js';
@@ -32,14 +32,36 @@ export function createExpedition(api){
  let motion=null,resolving=false,opening=false,saveFailed=false;
  let local=false,localWon=null,actors=[],keys=new Set(),joystick=null,shopArrivalHeld=false,exitArrivalHeld=true;
  let steps=[],communityView=null,playerFacing=0;
+ let currentHome=null,updateResident=null,arrival=null;
+ function cancelArrival(){arrival?.cancel?.();arrival=null;}
+ function visitHome(house){
+  stopWalk();
+  const feet=house?[50,86]:currentHome.foot;
+  currentHome=house;position={x:feet[0],y:feet[1]};playerFacing=house?2:0;
+  render();dialog.focus({preventScroll:true});
+ }
+ function leaveNeighborhood(){if(currentHome)visitHome(null);else changeDistrict(false);}
+ function approach(foot,gap,action,cancel){
+  stopWalk();
+  const goal={x:foot[0],y:foot[1]};
+  const path=currentHome?[goal]:laneRoute(fieldLayout(z.id),position,goal,true);
+  while(gap>0 && path.length){
+   const end=path.at(-1),start=path.at(-2)||position;
+   const length=Math.hypot((end.x-start.x)*1.5,end.y-start.y);
+   if(length<=gap){gap-=length;path.pop();continue;}
+   const fraction=gap/length;
+   path[path.length-1]={x:end.x+(start.x-end.x)*fraction,y:end.y+(start.y-end.y)*fraction};break;
+  }
+  steps=path;target=steps.shift()||null;arrival={action,cancel};
+ }
  const roaming=()=>view==='field'||view==='community';
  const isVillage=()=>view==='community';
- function stopWalk(){steps=[];keys.clear();joystick=null;target=null;stopAudio();}
+ function stopWalk(){cancelArrival();steps=[];keys.clear();joystick=null;target=null;stopAudio();}
  function changeDistrict(village){
-  stopWalk();const layout=fieldLayout(z.id),[x,y]=village?layout.villageSpawn:layout.gateApproach;
+  stopWalk();currentHome=null;const layout=fieldLayout(z.id),[x,y]=village?layout.villageSpawn:layout.gateApproach;
   position={x,y};view=village?'community':'field';render();dialog.focus({preventScroll:true});
  }
- function canRoam(p){return isVillage()?laneContains(fieldLayout(z.id),p,true):fieldWalkable(z.id,p);}
+ function canRoam(p){if(isVillage()&&currentHome){const safe=indoorPoint(p);return safe.x===p.x&&safe.y===p.y;}return isVillage()?laneContains(fieldLayout(z.id),p,true):fieldWalkable(z.id,p);}
  const state=()=>api.state(),exp=()=>state().expedition,run=()=>exp().runs[z?.id];
  const presentation=api.presentation;
  const mixed=mixedBattleWidget(api.questionSource);
@@ -89,9 +111,9 @@ export function createExpedition(api){
  const layoutObserver=new ResizeObserver(()=>{fitBattle();fitIntro();});layoutObserver.observe(dialog);
  let releaseQuestionMusic=null,releaseSpeechMusic=null;
  function stopAudio(){audio?.pause();audio=null;releaseQuestionMusic?.();releaseQuestionMusic=null;releaseSpeechMusic?.();releaseSpeechMusic=null;if(globalThis.speechSynthesis?.speaking)speechSynthesis.cancel();}
- function close(){mixed.reset();presentation?.close();cards.close();forestMusic.setArea(api.scene()?.area||null);forestMusic.setBattle(false);motion?.dispose();motion=null;resolving=false;generation++;loading=false;keys.clear();joystick=null;stopAudio();cancelAnimationFrame(raf);dialog.close();if(local&&api.scene())api.scene().castAt=0;api.stop();}
+ function close(){stopWalk();currentHome=null;updateResident=null;mixed.reset();presentation?.close();cards.close();forestMusic.setArea(api.scene()?.area||null);forestMusic.setBattle(false);motion?.dispose();motion=null;resolving=false;generation++;loading=false;keys.clear();joystick=null;stopAudio();cancelAnimationFrame(raf);dialog.close();if(local&&api.scene())api.scene().castAt=0;api.stop();}
  function depart(suspend=false){if(resolving||presentation?.busy)return;if(!local&&run()&&!transaction(()=>leaveExpedition(state(),{suspend}))){api.toast('💾 還沒存好，請再試一次');return;}const finish=()=>{close();if(suspend)completeAction('saved');};if(presentation&&run()?.battle)void presentation.changeScene(finish);else finish();}
- dialog.addEventListener('cancel',e=>{e.preventDefault();if(isVillage())changeDistrict(false);else depart();});
+ dialog.addEventListener('cancel',e=>{e.preventDefault();if(isVillage())leaveNeighborhood();else depart();});
  function button(label,action,cls=''){const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=action;return b;}
  dialog.addEventListener('keydown',event=>{if(!roaming()||isVillage()&&!dialog.querySelector('.exp-panel').hidden)return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','w','a','s','d'].includes(event.key)){event.preventDefault();keys.add(event.key);}});dialog.addEventListener('keyup',e=>keys.delete(e.key));window.addEventListener('blur',()=>{keys.clear();joystick=null;});
  function drawPlayer(now){
@@ -121,15 +143,19 @@ export function createExpedition(api){
    world.style.left=(village?.left??camera(fw,width,position.x,.5))+'px';world.style.top=(village?.top??camera(fh,height,position.y,.62))+'px';
    if(view==='intro'&&world.dataset.introWidth!==fw+','+fh){world.dataset.introWidth=fw+','+fh;fitIntro();}
    if(village){
-    cv.style.height=(village.height*(.041+position.y*.0004))+'px';cv.style.width='auto';
+    cv.style.height=(village.height*(currentHome ? .135+position.y*.0004 : .041+position.y*.0004))+'px';cv.style.width='auto';
     world.style.setProperty('--resident-height',(village.height*(.036+fieldLayout(z.id).resident[1]*.00035))+'px');
    }
   }
+  if(updateResident)updateResident(dt,api.scene().reduced.matches);
+  if(arrival&&!target&&!steps.length){
+   const {action}=arrival;arrival=null;action();cancelAnimationFrame(raf);raf=requestAnimationFrame(drawPlayer);return;
+  }
   if(cv&&!local&&!(view==='battle'&&motion)){let moving=false,dx=0,dy=0;
-   if(roaming()&&(!isVillage()||dialog.querySelector('.exp-panel').hidden)){dx=(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0);dy=(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0);if(joystick){dx=joystick.x;dy=joystick.y;}if(dx||dy){steps=[];target=null;const len=Math.hypot(dx,dy),p={x:position.x+dx/len*dt*16,y:position.y+dy/len*dt*22};const old=position;for(const step of [p,{x:p.x,y:old.y},{x:old.x,y:p.y}]){if((step.x!==old.x||step.y!==old.y)&&canRoam(step)){position=step;moving=true;break;}}dx=position.x-old.x;dy=position.y-old.y;}else if(target){dx=target.x-position.x;dy=target.y-position.y;const d=Math.hypot(dx,dy);if(d>.3){const step=Math.min(d,dt*18),p={x:position.x+dx/d*step,y:position.y+dy/d*step};if(canRoam(p)){position=p;moving=true;}else {target=null;steps=[];}}else target=steps.shift()||null;}
+   if(roaming()&&(!isVillage()||dialog.querySelector('.exp-panel').hidden)){dx=(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0);dy=(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0);if(joystick){dx=joystick.x;dy=joystick.y;}if(dx||dy){cancelArrival();steps=[];target=null;const len=Math.hypot(dx,dy),p={x:position.x+dx/len*dt*16,y:position.y+dy/len*dt*22};const old=position;for(const step of [p,{x:p.x,y:old.y},{x:old.x,y:p.y}]){if((step.x!==old.x||step.y!==old.y)&&canRoam(step)){position=step;moving=true;break;}}dx=position.x-old.x;dy=position.y-old.y;}else if(target){dx=target.x-position.x;dy=target.y-position.y;const d=Math.hypot(dx,dy);if(d>.3){const step=Math.min(d,dt*18),p={x:position.x+dx/d*step,y:position.y+dy/d*step};if(canRoam(p)){position=p;moving=true;}else {cancelArrival();target=null;steps=[];}}else target=steps.shift()||null;}
     if(isVillage()){
-     const [x,y]=fieldLayout(z.id).return;
-     if(moving&&Math.hypot(position.x-x,position.y-y)<3.5){changeDistrict(false);return;}
+     const [x,y]=currentHome?[50,94]:fieldLayout(z.id).return;
+     if(moving&&Math.hypot(position.x-x,position.y-y)<2.3){leaveNeighborhood();return;}
     }else{
      if(PAINTED_ISLAND){const [x,y]=fieldLayout(z.id).gate;if(moving&&Math.hypot(position.x-x,position.y-y)<3.5){changeDistrict(true);return;}}
      const [sx,sy]=fieldLayout(z.id).shop,doorway=fieldPoint(z.id,{x:sx,y:sy}),distance=Math.hypot(position.x-doorway.x,position.y-doorway.y);if(distance>7)shopArrivalHeld=false;if(api.openShop&&moving&&distance<3.5&&!shopArrivalHeld){void visitShop();return;}
@@ -152,7 +178,7 @@ export function createExpedition(api){
  }
  function shell(){
   mixed.hide();
-  communityView=null;
+  communityView=null;updateResident=null;
   // Expeditions and their shops are overlays; the underlying scene stays on the island map.
   forestMusic.setArea(local?api.scene()?.area:z.id);
   forestMusic.setBattle(!!run()?.battle);
@@ -160,11 +186,14 @@ export function createExpedition(api){
   layoutObserver.disconnect();layoutObserver.observe(dialog);layoutObserver.observe(dialog.querySelector('.exp-panel'));layoutObserver.observe(dialog.querySelector('.exp-header'));
   const regionalFight=PAINTED_ISLAND&&!!run()?.battle;
   dialog.toggleAttribute('data-region-battle',regionalFight);
-  if(!local||regionalFight)dialog.style.setProperty('--zone-scene',`url("${regionalFight?battlefield():PAINTED_ISLAND?neighborhoodArt(z.id,isVillage()):z.id==='bud'?api.art().terrain.village.src:'assets/expedition/'+z.scene+'.webp'}")`);
+  if(!local||regionalFight)dialog.style.setProperty('--zone-scene',`url("${regionalFight?battlefield():PAINTED_ISLAND?(isVillage()&&currentHome?currentHome.art:neighborhoodArt(z.id,isVillage())):z.id==='bud'?api.art().terrain.village.src:'assets/expedition/'+z.scene+'.webp'}")`);
   const e=exp(),p=playerStats(e.level),head=dialog.querySelector('header div');head.innerHTML=`<strong>${z.icon} ${presentation?placeName():z.name}</strong><span>Lv.${e.level}　♥ ${e.hp}/${p.hp}　⚔ ${p.attack}　🛡 ${p.defense}</span><small>✦ ${state().stars}　🥄 ${state().life.nutrition.energy}/100　EXP ${e.xp}/${nextXP(e.level)||'MAX'}</small>`;
   const nav=dialog.querySelector('nav');nav.append(button('🎒',()=>{view='food';render();}),button('🃏',openCards),button('💾 ↩',()=>depart(true)));nav.children[0].ariaLabel='遠征食物';nav.children[1].ariaLabel='守護者好友卡';nav.children[2].ariaLabel=local?'儲存並離開挑戰':'存檔休息，下次繼續這次遠征';
   const musicButton=button(forestMusic.state().enabled?'♫ 音樂':'♫ 靜音',()=>{document.getElementById('forest-music-toggle')?.click();musicButton.textContent=forestMusic.state().enabled?'♫ 音樂':'♫ 靜音';});musicButton.ariaLabel='背景音樂開關';nav.append(musicButton);
-  const field=dialog.querySelector('.exp-field');field.onclick=event=>{if(event.target.closest('button')||!roaming()||local||isVillage()&&!dialog.querySelector('.exp-panel').hidden)return;const b=field.querySelector('.exp-world').getBoundingClientRect();const point={x:(event.clientX-b.left)/b.width*100,y:(event.clientY-b.top)/b.height*100};if(isVillage()&&(point.x<0||point.y<0||point.x>100||point.y>100))return;if(PAINTED_ISLAND){steps=laneRoute(fieldLayout(z.id),position,point,isVillage());target=steps.shift()||null;}else target=fieldPoint(z.id,point);dialog.focus({preventScroll:true});};
+  const field=dialog.querySelector('.exp-field');field.onclick=event=>{if(event.target.closest('button')||!roaming()||local||isVillage()&&!dialog.querySelector('.exp-panel').hidden)return;const b=field.querySelector('.exp-world').getBoundingClientRect();const point={x:(event.clientX-b.left)/b.width*100,y:(event.clientY-b.top)/b.height*100};if(isVillage()&&(point.x<0||point.y<0||point.x>100||point.y>100))return;if(isVillage()){
+   if(!canRoam(point))return;
+   cancelArrival();steps=currentHome?[point]:laneRoute(fieldLayout(z.id),position,point,true);target=steps.shift()||null;
+  }else if(PAINTED_ISLAND){steps=laneRoute(fieldLayout(z.id),position,point,isVillage());target=steps.shift()||null;}else target=fieldPoint(z.id,point);dialog.focus({preventScroll:true});};
   if(!local&&roaming()){const stick=button('✿',()=>{},'exp-stick');stick.ariaLabel='區域移動搖桿';(PAINTED_ISLAND?dialog:field).append(stick);const move=e=>{const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;joystick=Math.hypot(x,y)>6?{x,y}:null;};stick.onpointerdown=e=>{e.preventDefault();stick.setPointerCapture(e.pointerId);move(e);};stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))move(e);};for(const name of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(name,()=>joystick=null);}
   cancelAnimationFrame(raf);raf=requestAnimationFrame(drawPlayer);
  }
@@ -221,7 +250,7 @@ export function createExpedition(api){
  function render(){
   if(!dialog.open||!z)return;if(saveFailed)message='💾 暫時無法儲存，這次操作未生效。請再試一次。';shell();const panel=dialog.querySelector('.exp-panel'),r=run(),e=exp();if(!r)return;const b=r.battle;
   if(isVillage()){
-   showNeighborhood({id:z.id,world:dialog.querySelector('.exp-world'),header:dialog.querySelector('header div'),nav:dialog.querySelector('nav'),panel,layout:fieldLayout(z.id),leave:()=>changeDistrict(false),stop:stopWalk,speak});
+   updateResident=showNeighborhood({home:currentHome,enter:visitHome,approach,id:z.id,world:dialog.querySelector('.exp-world'),header:dialog.querySelector('header div'),nav:dialog.querySelector('nav'),panel,layout:fieldLayout(z.id),leave:leaveNeighborhood,stop:stopWalk,speak});
    const field=dialog.querySelector('.exp-field');
    communityView=communityZoom(field,dialog.querySelector('nav'),stopWalk,(x,y)=>field.onclick({target:field,clientX:x,clientY:y}),()=>position);
    return;

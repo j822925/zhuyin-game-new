@@ -1,4 +1,5 @@
 import {neighborhoods} from './data/island-neighborhoods.js';
+import {communityStreets} from './data/community-streets.js';
 
 function place(node,[x,y]){
  node.style.left=x+'%';
@@ -18,30 +19,74 @@ export function doorway(name,coords,action,kind){
  return place(door,coords);
 }
 
-export function showNeighborhood({id,world,panel,header,nav,layout,leave,stop,speak}){
- const area=neighborhoods[id];
- header.replaceChildren(Object.assign(document.createElement('strong'),{textContent:area.name}));
- nav.replaceChildren();
- const back=document.createElement('button');
- back.type='button';back.textContent='↩ 回野外';back.onclick=leave;nav.append(back);
- world.append(doorway('回野外',layout.return,leave,'village-return'));
- const actor=document.createElement('button');
- actor.type='button';actor.className='district-resident';actor.ariaLabel='和'+area.resident+'說話';
- const art=new Image();art.src='assets/neighborhoods/resident-'+area.sprite+'.webp';art.alt='';
- const name=document.createElement('small');name.textContent='💬 '+area.resident;
- const prop=document.createElement('span');prop.textContent=area.icon;prop.className='work-prop';prop.ariaHidden='true';
- actor.append(art,prop,name);world.append(place(actor,layout.resident));
- panel.hidden=true;
- const tell=index=>{
-  stop();
-  panel.hidden=false;panel.replaceChildren();
-  const title=document.createElement('strong');title.textContent=area.resident+' · '+area.work;
-  const line=document.createElement('p');line.textContent=area.lines[index];line.setAttribute('data-forest-dialogue','');
-  const listen=document.createElement('button');listen.type='button';listen.textContent='🔊 聽對話';listen.onclick=()=>speak(area.lines[index]);
-  const next=document.createElement('button');next.type='button';next.textContent=index?'繼續逛逛':'再聊一句';
-  next.onclick=()=>{if(index){stop();panel.hidden=true;panel.replaceChildren();actor.focus({preventScroll:true});}else tell(1);};
-  panel.append(title,line,listen,next);next.focus({preventScroll:true});
- };
- actor.onclick=()=>tell(0);
+export function indoorPoint({x,y}){
+ return {x:Math.max(38,Math.min(66,x)),y:Math.max(74,Math.min(94,y))};
 }
 
+export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,leave,approach,stop,speak}){
+ const area=neighborhoods[id],street=communityStreets[id];
+ const resident=home?.host??area.resident, sprite=home?.sprite??area.sprite;
+ const lines=home?[home.line]:area.lines;
+ const patrol=home?[[48,76],[54,77],[59,80],[54,82]]:street.patrol;
+ let x=patrol[0][0],y=patrol[0][1],next=1,sign=1,waiting=0,paused=false,phase=0;
+ header.replaceChildren(Object.assign(document.createElement('strong'),{textContent:home?.name??area.name}));
+ nav.replaceChildren();
+ const back=document.createElement('button');
+ back.type='button';back.textContent=home?'↩ 回街上':'↩ 回野外';back.onclick=leave;nav.append(back);
+ world.append(doorway(home?'回街上':'回野外',home?[50,94]:layout.return,leave,'village-return'));
+ if(!home && id==='bud'){
+  const crossing=new Image();crossing.alt='';crossing.src='assets/resident-homes/orchard-crossing.webp';
+  Object.assign(crossing.style,{position:'absolute',left:'32%',top:'87.5%',width:'16%',height:'12%',pointerEvents:'none'});world.prepend(crossing);
+ }
+ if(!home)for(const house of street.homes){
+  const door=doorway('進入'+house.name,house.foot,()=>{
+   if(!panel.hidden)return;
+   approach(house.foot,0,()=>enter(house));
+  },'resident-home-door');
+  const badge=door.firstElementChild;
+  badge.textContent='🚪';badge.title=house.name;
+  door.style.cssText+=';width:clamp(32px,4vw,56px);height:clamp(30px,5vh,55px);z-index:94';
+  world.append(door);
+ }
+ const actor=document.createElement('button');
+ actor.type='button';actor.className='district-resident';actor.ariaLabel='和'+resident+'說話';
+ const figure=document.createElement('span');
+ Object.assign(figure.style,{display:'block',height:'100%',aspectRatio:'120 / 144',backgroundImage:'url("assets/resident-homes/walk-'+sprite+'.webp")',backgroundSize:'500% 300%',backgroundRepeat:'no-repeat',position:'relative',pointerEvents:'none'});
+ const shadow=document.createElement('span');
+ Object.assign(shadow.style,{position:'absolute',width:'43%',height:'7%',bottom:'-1%',borderRadius:'50%',background:'#403b4638',pointerEvents:'none'});
+ const name=document.createElement('small');name.textContent='💬 '+resident;
+ actor.append(shadow,figure,name);world.append(actor);panel.hidden=true;
+ function paint(row,col,mirror){
+  place(actor,[x,y]);actor.style.zIndex=String(Math.round(y));
+  actor.dataset.footX=x.toFixed(2);actor.dataset.footY=y.toFixed(2);
+  actor.style.height=(home?11+y*.035:3.8+y*.036)+'%';
+  actor.style.width='auto';actor.style.aspectRatio='120 / 144';
+  figure.style.backgroundPosition=(col*25)+'% '+(row*50)+'%';
+  figure.style.transform=mirror?'scaleX(-1)':'none';
+ }
+ let row=0,mirror=false;
+ function tell(index){
+  stop();paused=true;row=0;mirror=false;paint(row,0,mirror);
+  panel.hidden=false;panel.replaceChildren();
+  const title=document.createElement('strong');title.textContent=resident+(home?'':' · '+area.work);
+  const line=document.createElement('p');line.textContent=lines[index];line.setAttribute('data-forest-dialogue','');
+  const listen=document.createElement('button');listen.type='button';listen.textContent='🔊 聽對話';listen.onclick=()=>speak(lines[index]);
+  const more=document.createElement('button');more.type='button';const final=index===lines.length-1;more.textContent=final?'繼續逛逛':'再聊一句';
+  more.onclick=()=>{if(final){stop();panel.hidden=true;panel.replaceChildren();paused=false;waiting=.5;actor.focus({preventScroll:true});}else tell(index+1);};
+  panel.append(title,line,listen,more);more.focus({preventScroll:true});
+ }
+ actor.onclick=()=>{
+  if(!panel.hidden)return;
+  approach([x,y],2.7,()=>tell(0),()=>{paused=false;});
+  paused=true;
+ };
+ paint(0,0,false);
+ return (dt,reduced)=>{
+  if(paused||waiting>0){waiting=Math.max(0,waiting-dt);paint(row,0,mirror);return;}
+  const [gx,gy]=patrol[next],dx=gx-x,dy=gy-y,d=Math.hypot(dx*1.5,dy);
+  const step=Math.min(dt*(home?2.3:3.5),d);
+  if(d){x+=dx*step/d;y+=dy*step/d;row=Math.abs(dx)*1.5>Math.abs(dy)?1:dy>0?0:2;mirror=row===1&&dx<0;}
+  phase+=dt;paint(row,reduced?0:1+Math.floor(phase*5)%4,mirror);
+  if(step>=d){if(next===patrol.length-1||next===0){sign=-sign;waiting=1.4;}next+=sign;}
+ };
+}

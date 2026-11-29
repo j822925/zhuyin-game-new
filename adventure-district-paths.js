@@ -13,7 +13,7 @@ function nearestLane(p,lanes){
 }
 export function laneContains(layout,p,village=false){
  if(p.x<1||p.y<1||p.x>99||p.y>99)return false;
- return nearestLane(p,village?layout.streets:layout.trails).dist<=(village?3.7:layout.width);
+ return nearestLane(p,village?layout.streets:layout.trails).dist<=(village?1.65:layout.width);
 }
 export function lanePoint(layout,p,village=false){
  return laneContains(layout,p,village)?{...p}:nearestLane(p,village?layout.streets:layout.trails).nearest;
