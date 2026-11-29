@@ -1,3 +1,5 @@
+import {returnedCoinLine} from './adventure-ground-coins.js';
+import {communityStreets} from './data/community-streets.js';
 import {mixedBattleWidget} from './adventure-mixed-widget.js';
 import {communityZoom} from './adventure-community-camera.js';
 import {battleSnapshot} from './adventure-battle-presentation.js';
@@ -32,7 +34,7 @@ export function createExpedition(api){
  let motion=null,resolving=false,opening=false,saveFailed=false;
  let local=false,localWon=null,actors=[],keys=new Set(),joystick=null,shopArrivalHeld=false,exitArrivalHeld=true;
  let steps=[],communityView=null,playerFacing=0;
- let currentHome=null,updateResident=null,arrival=null;
+ let currentHome=null,updateResident=null,arrival=null,refreshCoins=null;
  function cancelArrival(){arrival?.cancel?.();arrival=null;}
  function visitHome(house){
   stopWalk();
@@ -147,6 +149,7 @@ export function createExpedition(api){
     world.style.setProperty('--resident-height',(village.height*(.036+fieldLayout(z.id).resident[1]*.00035))+'px');
    }
   }
+  refreshCoins?.();
   if(updateResident)updateResident(dt,api.scene().reduced.matches);
   if(arrival&&!target&&!steps.length){
    const {action}=arrival;arrival=null;action();cancelAnimationFrame(raf);raf=requestAnimationFrame(drawPlayer);return;
@@ -178,7 +181,7 @@ export function createExpedition(api){
  }
  function shell(){
   mixed.hide();
-  communityView=null;updateResident=null;
+  communityView=null;updateResident=null;refreshCoins=null;
   // Expeditions and their shops are overlays; the underlying scene stays on the island map.
   forestMusic.setArea(local?api.scene()?.area:z.id);
   forestMusic.setBattle(!!run()?.battle);
@@ -195,6 +198,30 @@ export function createExpedition(api){
    cancelArrival();steps=currentHome?[point]:laneRoute(fieldLayout(z.id),position,point,true);target=steps.shift()||null;
   }else if(PAINTED_ISLAND){steps=laneRoute(fieldLayout(z.id),position,point,isVillage());target=steps.shift()||null;}else target=fieldPoint(z.id,point);dialog.focus({preventScroll:true});};
   if(!local&&roaming()){const stick=button('✿',()=>{},'exp-stick');stick.ariaLabel='區域移動搖桿';(PAINTED_ISLAND?dialog:field).append(stick);const move=e=>{const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;joystick=Math.hypot(x,y)>6?{x,y}:null;};stick.onpointerdown=e=>{e.preventDefault();stick.setPointerCapture(e.pointerId);move(e);};stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))move(e);};for(const name of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(name,()=>joystick=null);}
+  if(api.groundCoins && !local && roaming()){
+   const area=currentHome?'home/'+z.id+'/'+communityStreets[z.id].homes.indexOf(currentHome):view+'/'+z.id;
+   const panel=dialog.querySelector('.exp-panel'),world=field.querySelector('.exp-world');
+   const allowed=()=>dialog.open&&roaming()&&(!isVillage()||panel.hidden);
+   const near=c=>Math.hypot((position.x-c.x)*1.5,position.y-c.y)<(currentHome?9:6);
+   const layer=api.groundCoins.layer(world,{allowed,near,
+    position:c=>({x:c.x+'%',y:c.y+'%'}),
+    offer:take=>{
+     if(!currentHome){
+      if(take()&&!isVillage()){
+       const wallet=dialog.querySelector('.exp-header div small');
+       if(wallet)wallet.textContent=wallet.textContent.replace(/^✦ \d+/,'✦ '+state().stars);
+      }
+      return;
+     }
+     stopWalk();panel.hidden=false;panel.replaceChildren();
+     const title=document.createElement('strong');title.textContent=currentHome.host;
+     const line=document.createElement('p');line.textContent=returnedCoinLine;line.setAttribute('data-forest-dialogue','');
+     const accept=button('收下星幣',()=>{take();stopAudio();panel.hidden=true;panel.replaceChildren();dialog.focus();});
+     panel.append(title,line,button('🔊 聽對話',()=>speak(returnedCoinLine)),accept);accept.focus({preventScroll:true});
+    }
+   });
+   refreshCoins=()=>layer(allowed()?area:'');
+  }
   cancelAnimationFrame(raf);raf=requestAnimationFrame(drawPlayer);
  }
  function portrait(src,name,cls=''){const img=document.createElement('img');img.src=src;img.alt=name;img.className=cls;img.onerror=()=>{message='圖片暫時載入失敗，可離開後再進入。';};return img;}

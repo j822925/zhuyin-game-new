@@ -10,10 +10,11 @@ function samePlacement(before, after) {
 // Carry those angles across an ordinary save only while the piece stays put.
 export function retainTurnsInStableBuild(student) {
   let previous = student.state;
-  if (!rooms.some(key => previous?.[key]?.some(item => Number.isInteger(item.turn)))) return;
+  if (!previous?.groundCoins && !rooms.some(key => previous?.[key]?.some(item => Number.isInteger(item.turn)))) return;
   const save = student.save.bind(student);
   student.save = next => {
     const merged = { ...next };
+    if(previous?.groundCoins && !next.groundCoins)merged.groundCoins=previous.groundCoins;
     for (const key of rooms) {
       if (!Array.isArray(next[key])) continue;
       const turned = new Map((previous[key] || []).filter(p => Number.isInteger(p.turn)).map(p => [p.id, p]));

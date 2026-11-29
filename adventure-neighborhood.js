@@ -82,7 +82,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  };
  paint(0,0,false);
  return (dt,reduced)=>{
-  if(paused||waiting>0){waiting=Math.max(0,waiting-dt);paint(row,0,mirror);return;}
+  if(paused||!panel.hidden||waiting>0){waiting=Math.max(0,waiting-dt);paint(row,0,mirror);return;}
   const [gx,gy]=patrol[next],dx=gx-x,dy=gy-y,d=Math.hypot(dx*1.5,dy);
   const step=Math.min(dt*(home?2.3:3.5),d);
   if(d){x+=dx*step/d;y+=dy*step/d;row=Math.abs(dx)*1.5>Math.abs(dy)?1:dy>0?0:2;mirror=row===1&&dx<0;}

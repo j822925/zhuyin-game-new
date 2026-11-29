@@ -1,3 +1,4 @@
+import {createGroundCoins} from './adventure-ground-coins.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 import {furnitureFor} from './data/home-furniture.js';
 import {STUDY_BEASTS,beastPosition,hitStudyBeast} from './adventure-island-actors.js';
@@ -128,7 +129,7 @@ function syncEnergyAccess(){
 $('companions-open').addEventListener('click',e=>{e.preventDefault();if(!hasEnergy(state)){needFood();return;}companions.open();});
 installAdventureControls();
 if(PAINTED_ISLAND){
- const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./adventure-island-wayfinding.css?v=20261129-whalerock2',import.meta.url);document.head.append(sheet);
+ const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./adventure-island-wayfinding.css?v=20261129-groundstars',import.meta.url);document.head.append(sheet);
  monsterButton.textContent='⚔';monsterButton.classList.add('near-challenge');
 }
 function stopMoving(){route=[];arrival=null;keys.clear();joystick.reset();if(scene){scene.player.moving=false;scene.player.phase=0;scene.marker=null;}}
@@ -189,7 +190,17 @@ function move(dt){
   if(chapter&&scene.area==='island'&&distance>0&&!exitsBlocked())chapter.step(before,p);
   if(walked>90&&!state.visited){state.visited=true;save();renderState();}
 }
+const groundCoins=PAINTED_ISLAND?createGroundCoins({
+ owner:[globalThis.ForestStudent?.classId||'demo',globalThis.ForestStudent?.seat||'preview'].join('/'),
+ state:()=>state,save,changed:renderState,toast
+}):null;
+const mapCoins=groundCoins?.layer($('map-stage'),{
+ position:c=>{const p=scene.toScreen(c.x,c.y);return {x:p.x+'px',y:p.y+'px'};},
+ near:c=>Math.hypot(scene.player.x-c.x,scene.player.y-c.y)<140,
+ allowed:()=>scene?.area==='island'&&!exitsBlocked()&&!chapter?.busy&&!mapZoom.active
+});
 function positionHotspots(){
+  mapCoins?.(scene.area==='island'&&!exitsBlocked()&&!chapter?.busy?'map':'');
   const indoors=isInterior(scene.area),m=scene.toScreen(scene.monster.x,scene.monster.y),s=scene.camera.scale;
   if(PAINTED_ISLAND){monsterButton.style.left=m.x+'px';monsterButton.style.top=(m.y-105*s)+'px';}else{  monsterButton.style.left=m.x+'px';monsterButton.style.top=m.y+'px';monsterButton.style.width=Math.max(65,105*s)+'px';monsterButton.style.height=Math.max(70,112*s)+'px';}
   monsterButton.hidden=scene.area!=='forest'||indoors||scene.area==='farm'||!!round||!scene.monster.visible||PAINTED_ISLAND&&Math.hypot(scene.monster.x-scene.player.x,scene.monster.y-scene.player.y)>145||m.x<0||m.x>scene.width||m.y<0||m.y>scene.height;
@@ -373,7 +384,7 @@ $('grove-unlock').addEventListener('click',()=>{
 
 rest=createHomeRest({dine:id=>kitchen.eatAtHome(id),state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,walkTo,toast,blocked:()=>!scene||switching||scene.editing||!!round||wardrobe.open||trail.open||life.busy||kitchen.busy||shop?.busy||expedition?.busy||companions?.busy});
 const decor=createHomeDecor({switchArea,useInventory:(kind)=>{if(kind==='clothes')document.getElementById('wardrobe-open').click();else if(kind==='seeds')life.visit('farm');else if(kind==='fish')kitchen.cookAtHome();else kitchen.eatAtHome();},state:()=>state,scene:()=>scene,art:()=>art,stopMoving,save,renderState,toast,changed:()=>renderArea(),blocked:()=>!scene||studyBattle.busy||chapter?.busy||!!round||switching||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
-expedition=createExpedition({chapter,presentation,openShop:(id,onReturn)=>shop.openRegion(id,onReturn),state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,toast,defeated:()=>switchArea('forest',()=>completeAction('lose',{detail:'🥄 吃點東西，補充體力'})),blocked:()=>!scene||!!round||switching||wardrobe.open||shop?.busy||companions?.busy||life.busy||(kitchen.busy||rest?.busy)});
+expedition=createExpedition({chapter,presentation,groundCoins,openShop:(id,onReturn)=>shop.openRegion(id,onReturn),state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,toast,defeated:()=>switchArea('forest',()=>completeAction('lose',{detail:'🥄 吃點東西，補充體力'})),blocked:()=>!scene||!!round||switching||wardrobe.open||shop?.busy||companions?.busy||life.busy||(kitchen.busy||rest?.busy)});
 const guardianCardsButton=document.createElement('button');guardianCardsButton.id='guardian-cards-open';guardianCardsButton.className='adventure-control';guardianCardsButton.dataset.uiIcon='🃏';guardianCardsButton.dataset.uiLabel='好友卡';guardianCardsButton.textContent='守護者好友卡';guardianCardsButton.setAttribute('aria-label','守護者好友卡');guardianCardsButton.onclick=()=>expedition.openCards();document.querySelector('.world-actions').append(guardianCardsButton);
 shop=createShop({state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||wardrobe.open||companions?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||visits?.busy||exploration?.busy});
 visits=createIslandVisits({state:()=>state,art:()=>art,save,stop:stopMoving,toast,apply:next=>{state=sanitizeState(next);renderState();}});

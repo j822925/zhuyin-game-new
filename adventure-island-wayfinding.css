@@ -176,3 +176,10 @@ body .painted-gate[data-near=true] small,body .painted-gate:focus-visible small,
 #expedition[data-view=intro] .exp-boss{left:var(--guardian-intro-x,34%)!important}
 #expedition[data-view=intro] :is(.exp-mob:not(.exp-boss),.district-door,.exp-return,.exp-stick){visibility:hidden}
 
+
+/* The point of light is small, but the touch target accommodates a child's finger. */
+#map-stage .ground-star-dot,#expedition .ground-star-dot{position:absolute;z-index:85;display:grid;place-items:center;transform:translate(-50%,-50%);width:38px;height:38px;min-height:0;min-width:0;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;touch-action:manipulation}
+#map-stage .ground-star-dot>span,#expedition .ground-star-dot>span{color:#fff9ce;font:700 17px/1 system-ui;text-shadow:0 0 2px #815318,0 0 5px #e39c23,0 0 9px #fed974;pointer-events:none}
+.ground-star-dot:focus-visible{outline:2px solid #805d19}
+@media(prefers-reduced-motion:no-preference){.ground-star-dot span{animation:found-star-glow 2.7s ease-in-out infinite}}
+@keyframes found-star-glow{0%,100%{opacity:.72;transform:scale(.65)}50%{opacity:1;transform:scale(1.06)}}
