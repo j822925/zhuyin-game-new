@@ -1,5 +1,6 @@
 import {neighborhoods} from './data/island-neighborhoods.js';
 import {communityStreets} from './data/community-streets.js';
+import {residentHomeFloors} from './data/resident-home-floors.js';
 import {walkingGround,stairPace} from './adventure-roaming-depth.js';
 
 function place(node,[x,y]){
@@ -20,22 +21,20 @@ export function doorway(name,coords,action,kind){
  return place(door,coords);
 }
 
-export function indoorPoint({x,y}){
- return {x:Math.max(38,Math.min(66,x)),y:Math.max(74,Math.min(94,y))};
-}
-
 export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,leave,approach,stop,speak}){
  const area=neighborhoods[id],street=communityStreets[id];
  const resident=home?.host??area.resident, sprite=home?.sprite??area.sprite;
  const lines=home?[home.line]:area.lines;
  const terrain=home?'home':'community';
- const patrol=home?[[48,76],[54,77],[59,80],[54,82]]:street.patrol;
+ const room=residentHomeFloors[home?.art],site=home?.art??id;
+ const patrol=room?room.patrol:street.patrol;
  let x=patrol[0][0],y=patrol[0][1],next=1,sign=1,waiting=0,paused=false,phase=0;
  header.replaceChildren(Object.assign(document.createElement('strong'),{textContent:home?.name??area.name}));
  nav.replaceChildren();
  const back=document.createElement('button');
  back.type='button';back.textContent=home?'↩ 回街上':'↩ 回野外';back.onclick=leave;nav.append(back);
- world.append(doorway(home?'回街上':'回野外',home?[50,94]:layout.return,leave,'village-return'));
+ const exit=room?()=>{if(panel.hidden)approach(room.door,0,leave);}:leave;
+ world.append(doorway(room?'回街上':'回野外',room?.door??layout.return,exit,'village-return'));
  if(!home && id==='bud'){
   const crossing=new Image();crossing.alt='';crossing.src='assets/resident-homes/orchard-crossing.webp';
   Object.assign(crossing.style,{position:'absolute',left:'32%',top:'87.5%',width:'16%',height:'12%',pointerEvents:'none'});world.prepend(crossing);
@@ -59,7 +58,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  const name=document.createElement('small');name.textContent='💬 '+resident;
  actor.append(shadow,figure,name);world.append(actor);panel.hidden=true;
  function paint(row,col,mirror,dx=0,dy=0){
-  const ground=walkingGround(terrain,id,x,y,!!(dx||dy),dx,dy);
+  const ground=walkingGround(terrain,site,x,y,!!(dx||dy),dx,dy);
   place(actor,[ground.x,ground.y]);actor.style.zIndex=String(Math.round(ground.y));
   actor.dataset.footX=x.toFixed(2);actor.dataset.footY=y.toFixed(2);
   // The walking atlas fits a 138px figure in a 144px frame.
@@ -71,7 +70,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  }
  let row=0,mirror=false;
  function tell(index){
-  stop();paused=true;row=0;mirror=false;paint(row,0,mirror);
+  stop();paused=true;paint(row,0,mirror);
   panel.hidden=false;panel.replaceChildren();
   const title=document.createElement('strong');title.textContent=resident+(home?'':' · '+area.work);
   const line=document.createElement('p');line.textContent=lines[index];line.setAttribute('data-forest-dialogue','');
@@ -82,8 +81,9 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  }
  actor.onclick=()=>{
   if(!panel.hidden)return;
-  approach([x,y],2.7,()=>tell(0),()=>{paused=false;});
-  paused=true;
+  paused=approach([x,y],2.7,player=>{
+   row=home?1:0;mirror=!!home&&player.x<x;tell(0);
+  },()=>{paused=false;});
  };
  paint(0,0,false);
  return (dt,reduced)=>{

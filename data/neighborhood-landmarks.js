@@ -63,8 +63,23 @@ function approach(path){
  }
  return path.at(-1);
 }
+// Usable half-widths in percent of painting height at the successive points
+// of each main street. Door spurs, distant lanes and narrow flights keep
+// their measured narrow clearance. Width changes gradually between points.
+const streetWidths={
+ bud:   [2.9,2.8,2.5,2.3,2.1,2,1.95,2,2,1.9],
+ stone: [3,2.9,2.35,2.25,2.25,2.3,2.4,2.45,2.6,2.7,2.65,2.45,2.25,2.2,1.95],
+ sand:  [3.8,4,3.7,3.5,3.25,3,2.85,2.7,2.5,2.4,2.3,2.1,2,1.85],
+ sail:  [3.2,3,2.6,2.45,2.4,2.35,2.3,2.3,2.25,2.2,2,1.95,1.9],
+ shell: [2.2,2.1,2,1.95,2,2,1.95,1.95,1.95,1.9,1.9],
+ whale: [3.4,3.3,3.2,3.05,2.85,2.7,2.55,2.35,2.2,2.15,2.05,1.95],
+ watch: [2.25,2.25,2.2,2.15,2,2,1.9,1.85,1.8],
+ port:  [3.7,3.6,3.4,3.2,3,2.8,2.6,2.5,2.35,2.25,2.1,2],
+ bridge:[4.8,4.7,4.5,4.45,4.15,3.9,3.65,3.45,3.2,3,2.75,2.5,2.3,2.15,2],
+ deep:  [3.1,3,2.9,2.65,2.45,2.35,2.25,2.2,2.2,2.15,2.1,2,1.95,1.9]
+};
 const layouts=Object.fromEntries(Object.entries(survey).map(([id,s])=>[id,{
  shop:s.store.at(-1),boss:s.arena.at(-1),gate:s.road.at(-1),entry:s.road[0],spawn:approach(s.road),gateApproach:approach([...s.road].reverse()),
- resident:communityStreets[id].patrol[0],return:communityStreets[id].roads[0][0],villageSpawn:approach(communityStreets[id].roads[0]),trails:[s.road,s.store,s.arena],streets:communityStreets[id].roads,width:id==='bridge'?5:7
+ resident:communityStreets[id].patrol[0],return:communityStreets[id].roads[0][0],villageSpawn:approach(communityStreets[id].roads[0]),trails:[s.road,s.store,s.arena],streets:communityStreets[id].roads,streetWidths:streetWidths[id],width:id==='bridge'?5:7
 }]));
 export const districtLayout=id=>layouts[id];

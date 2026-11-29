@@ -78,12 +78,28 @@ body .painted-gate[data-near=true] small,body .painted-gate:focus-visible small,
 
 #expedition:is([data-view=field],[data-view=community]){background:#657858 var(--zone-scene) center/cover no-repeat}
 #expedition:is([data-view=field],[data-view=community]) .exp-field{inset:0;overflow:hidden}
-#expedition:is([data-view=field],[data-view=community]) .exp-stick{width:52px;height:52px;bottom:4px;left:max(8px,env(safe-area-inset-left));border-width:4px;background:#d2dcc6}
+#expedition:is([data-view=field],[data-view=community]) .exp-stick{
+ box-sizing:border-box;width:clamp(76px,10vmin,96px);height:auto;aspect-ratio:1;padding:0;
+ bottom:calc(clamp(56px,10vh,96px) + env(safe-area-inset-bottom,0px));
+ left:calc(clamp(24px,3vw,42px) + env(safe-area-inset-left,0px));
+ border:2px solid #f9f6dfb8;background:#e5e9cdb8;color:#486044;-webkit-user-select:none;user-select:none;
+ -webkit-touch-callout:none;box-shadow:0 2px 5px #423e3429;transform:none;
+}
+#expedition .exp-stick .joystick-ring{inset:9%;border:1px dashed #72866a9c}
+#expedition .exp-stick .joystick-thumb{width:48%;height:48%;font-size:22px;background:#fffbea}
+#expedition .exp-stick[data-active=true] .joystick-thumb{transition:none}
+#expedition:is([data-view=community],[data-view=field]) .exp-header{pointer-events:none}
+#expedition:is([data-view=community],[data-view=field]) .exp-header nav button{pointer-events:auto}
+#expedition[data-resident-home] .village-return{
+ min-height:30px;height:5%;width:clamp(64px,10%,114px);z-index:101;
+ transform:translate(-50%,-50%);justify-content:center;
+}
+#expedition[data-resident-home] .district-resident{pointer-events:none}
 #expedition[data-view=field] .exp-panel{background:#fff9e8;bottom:7px;max-width:calc(100% - 146px)}
 
 #expedition:is([data-view=field],[data-view=community]) .exp-header{background:transparent}
 #expedition:is([data-view=field],[data-view=community]) .exp-header>div{pointer-events:none}
-#expedition[data-low-controls]:is([data-view=field],[data-view=community]) .exp-header{top:auto;bottom:max(6px,env(safe-area-inset-bottom));align-items:end;padding-left:74px}
+#expedition[data-low-controls]:is([data-view=field],[data-view=community]) .exp-header{top:auto;bottom:max(6px,env(safe-area-inset-bottom));align-items:end;padding-left:calc(20px + clamp(76px,10vmin,96px))}
 #expedition[data-low-controls][data-view=field] .exp-panel{top:max(6px,env(safe-area-inset-top));bottom:auto}
 #expedition[data-low-controls][data-view=community] .exp-panel:not([hidden]){bottom:90px}
 
@@ -164,6 +180,8 @@ body .painted-gate[data-near=true] small,body .painted-gate:focus-visible small,
  width:max(100%,44px);height:max(100%,44px);
 }
 #expedition[data-view=community] .district-resident small{position:absolute;top:100%;font-size:12px}
+#expedition[data-resident-home] .district-resident::before{width:58%;height:90%;pointer-events:auto}
+#expedition[data-resident-home] .district-resident small{pointer-events:auto}
 #expedition[data-view=community] .district-resident .work-prop{font-size:clamp(10px,1vw,15px)}
 
 .writing-battle:is([data-mode=single],[data-mode=spelling],[data-mode=tone]) .study-controls{display:grid;min-height:0;gap:5px}

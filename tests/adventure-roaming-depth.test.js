@@ -12,12 +12,11 @@ const onFlight=(f,t)=>[f.x+f.dx*t,f.y+f.dy*t];
 const sites=[['island',null,roamingStairs.island],...['field','community'].flatMap(area=>
   Object.entries(roamingStairs[area]).map(([id,flights])=>[area,id,flights]))];
 
-test('player and resident size varies continuously with painting depth, including the usable floor of a home',()=>{
-  for(const id of Object.keys(communityStreets))for(const area of ['island','field','community','home']){
-    const far=area==='home'?74:10,near=area==='home'?94:95;
+test('player and resident size varies continuously with outdoor painting depth',()=>{
+  for(const id of Object.keys(communityStreets))for(const area of ['island','field','community']){
+    const far=10,near=95;
     const small=roamingHeight(area,id,far),large=roamingHeight(area,id,near);
     assert(small>0&&large>small);
-    if(area==='home')close(small/large,.9);
     let previous=small;
     for(let y=far;y<=near;y+=.25){
       const a=walkingGround(area,id,30,y,true),b=walkingGround(area,id,68,y,false);
@@ -59,6 +58,7 @@ test('rung spacing controls gait going up and down, keeping sideways and level t
     close(ladderVelocityX('community','bud',x,y,0,-22),-22*ladder.dx/ladder.dy);
     close(ladderVelocityX('community','bud',x,y,16,0),16);assert(up.onLadder&&down.onLadder);
   }
-  assert.deepEqual(walkingGround('home','bud',50,80,false),{x:50,y:80,height:roamingHeight('home','bud',80)});
+  const art=communityStreets.bud.homes[0].art;
+  assert.deepEqual(walkingGround('home',art,50,80,false),{x:50,y:80,height:roamingHeight('home',art,80)});
   close(stairPace('community','bud',50,73,0,22),1);
 });

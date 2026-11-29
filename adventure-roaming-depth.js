@@ -1,4 +1,5 @@
 import {roamingStairs} from './data/roaming-stairs.js';
+import {residentHomeFloors} from './data/resident-home-floors.js';
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 // Ground Y (percent of painting) and visible body height at the two landings.
@@ -6,7 +7,6 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const settings = {
   island: [5, 86, 1.875, 2.34375],
   field: [16, 94, 8.5, 14.5],
-  home: [74, 94, 12.6, 14],
   community: {
     bud: [19, 91, 3.25, 6.6], stone: [24, 92, 4, 7.3],
     sand: [19, 92, 3.3, 7], sail: [35, 94, 3.8, 7.2],
@@ -18,6 +18,13 @@ const settings = {
 
 // All calculations use the original painting, independent of camera movement or zoom.
 export function roamingHeight(area, id, y) {
+  if (area === 'home') {
+    const {tabletop, tableFoot} = residentHomeFloors[id];
+    // Compare the child and the table at the same depth. Use that same
+    // reference for the host, then scale smoothly towards the entry mat.
+    const atTable = (tableFoot - tabletop) * 1.38;
+    return atTable * (1 + .009 * (clamp(y, 50, 100) - tableFoot));
+  }
   const [far, near, small, large] = area === 'community' ? settings.community[id] : settings[area];
   return small + (large - small) * clamp((y - far) / (near - far), 0, 1);
 }

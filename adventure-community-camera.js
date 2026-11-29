@@ -7,7 +7,7 @@ export function communityCamera(w,h,zoom,focus){
  const axis=(size,frame,center)=>size<=frame?(frame-size)/2:clamp(frame/2-center*size,frame-size,0);
  return {width,height,scale,min,left:axis(width,w,focus.x),top:axis(height,h,focus.y)};
 }
-export function communityZoom(field,nav,stop,walk,player){
+export function communityZoom(field,nav,stop,walk,player,usingStick=()=>false){
  const world=field.querySelector('.exp-world');
  let scale=1,focus=null,cam,lastFoot,ignoreUntil=0;
  const minus=document.createElement('button'),plus=document.createElement('button');
@@ -29,14 +29,21 @@ export function communityZoom(field,nav,stop,walk,player){
   el.type='button';el.textContent=el===minus?'−':'＋';el.ariaLabel=label;
   el.onclick=()=>{stop();const p={x:field.clientWidth/2,y:field.clientHeight/2};zoom(cam,scale*step,p,p);};nav.prepend(el);
  }
- const gesture=createMapGesture({camera:()=>cam,stop,start:()=>{},zoom,tap:(p,button)=>button?button.click():walk(p.x+field.getBoundingClientRect().left,p.y+field.getBoundingClientRect().top)});
+ const ignored=new Set();
+ const gesture=createMapGesture({camera:()=>cam,stop,start:()=>{},zoom,tap:(p,button)=>{
+  if(usingStick())return;
+  if(button)button.click();else walk(p.x+field.getBoundingClientRect().left,p.y+field.getBoundingClientRect().top);
+ }});
  const point=e=>({x:e.clientX-field.getBoundingClientRect().left,y:e.clientY-field.getBoundingClientRect().top});
  field.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch'||!world.contains(e.target))return;
-  e.preventDefault();gesture.down(e.pointerId,point(e),e.target.closest('button'));field.setPointerCapture(e.pointerId);
+  e.preventDefault();field.setPointerCapture(e.pointerId);
+  if(usingStick()){ignored.add(e.pointerId);return;}
+  gesture.down(e.pointerId,point(e),e.target.closest('button'));
  });
  field.addEventListener('pointermove',e=>{if(gesture.has(e.pointerId)){e.preventDefault();gesture.move(e.pointerId,point(e));}});
  for(const type of ['pointercancel','lostpointercapture','pointerup'])field.addEventListener(type,e=>{
+  if(ignored.delete(e.pointerId)){e.preventDefault();ignoreUntil=performance.now()+600;return;}
   if(!gesture.has(e.pointerId))return;e.preventDefault();ignoreUntil=performance.now()+600;gesture.up(e.pointerId,type!=='pointerup');
  });
  field.addEventListener('click',e=>{if(e.detail&&performance.now()<ignoreUntil){e.preventDefault();e.stopImmediatePropagation();}},true);

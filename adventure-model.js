@@ -212,8 +212,7 @@ export function clearSegment(a,b,checker=walkable){
   const steps=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/6);
   for(let i=0;i<=steps;i++){const t=steps?i/steps:0;if(!checker(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))return false;}return true;
 }
-export function findPath(start,target,checker=walkable,bounds=WORLD){
-  const segment=(a,b)=>clearSegment(a,b,checker);
+export function findPath(start,target,checker=walkable,bounds=WORLD,segment=(a,b)=>clearSegment(a,b,checker)){
   if(!checker(start.x,start.y)||!checker(target.x,target.y))return null;
   if(segment(start,target))return [target];
   const cell=bounds.cell,cols=Math.ceil(bounds.width/cell),rows=Math.ceil(bounds.height/cell);
