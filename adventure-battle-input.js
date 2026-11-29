@@ -82,7 +82,7 @@ export function mountLearningInput(r,q,onAnswer,current){
     };
     const clear=()=>{input='';tone=null;update();board?.clear();};
     function submit(){
-      if(locked||!alive()||writing||board?.isTracePractice())return;
+      if(locked||!alive()||writing||board?.isTracePractice()||(board&&!board.getStrokes().length))return;
 
       let ok=false;
       if(mode==='math')ok=input!==''&&Number(input)===sumAnswer(q.q);
@@ -119,7 +119,13 @@ export function mountLearningInput(r,q,onAnswer,current){
     }else{
       const holder=node('div','','study-ink');r.controls.append(holder);
       if(hasWritingWord)r.controls.append(writingWordElement(q));
-      const pad=createHandwriting(holder,{allowDemo:true,translucentPaper:PAINTED_ISLAND,traceFeedbackElement:r.note,onChange:i=>{writing=i.isDrawing;interrupted=i.inputInterrupted||i.inputTooComplex;}});board=pad;
+      let canUndo=false;
+      const undo=button('↶ 復原上一筆',()=>{
+        if(alive()&&!locked&&canUndo)board.undo();
+      });
+      undo.disabled=true;
+      const updateUndo=available=>{canUndo=available;undo.disabled=locked||!canUndo;};
+      const pad=createHandwriting(holder,{allowDemo:true,onUndoAvailability:updateUndo,translucentPaper:PAINTED_ISLAND,traceFeedbackElement:r.note,onChange:i=>{writing=i.isDrawing;interrupted=i.inputInterrupted||i.inputTooComplex;}});board=pad;
       try{const reference=await pad.load(q.character);if(!alive())return;if(!reference)throw Error('reference-unavailable');
         alternatives=await Promise.all((q.similar||[]).map(async char=>{
           const url=new URL('./data/hanzi-strokes/U'+char.codePointAt(0).toString(16).toUpperCase()+'.json',import.meta.url);
@@ -128,7 +134,7 @@ export function mountLearningInput(r,q,onAnswer,current){
         }));alternatives=alternatives.filter(Boolean);}
       catch{if(alive()){r.note.textContent='這個字的筆順暫時讀不到。';r.controls.replaceChildren(button('再試一次',()=>void render()));}return;}
       if(!alive())return;
-      const demo=button('看筆順',async()=>{if(locked||pad.isTracePractice())return;locked=true;try{await pad.showDemo();}finally{locked=false;}});
+      const demo=button('看筆順',async()=>{if(locked||pad.isTracePractice())return;locked=true;undo.disabled=true;try{await pad.showDemo();}finally{locked=false;undo.disabled=!canUndo;}});
       const trace=button('開啟淡色底字',()=>{
         if(locked||writing||!alive())return;
         const tracing=pad.setTracePractice(!pad.isTracePractice());
@@ -138,7 +144,7 @@ export function mountLearningInput(r,q,onAnswer,current){
         strike.disabled=tracing;
         if(!tracing)r.note.textContent='換你自己從空白格寫一次。';
       });
-      trace.setAttribute('aria-pressed','false');actions.append(demo,trace);
+      trace.setAttribute('aria-pressed','false');actions.append(demo,trace,undo);
     }
     actions.append(button('重寫',clear),strike);r.controls.append(actions);
   }

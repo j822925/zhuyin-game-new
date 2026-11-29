@@ -30,3 +30,22 @@ export function battleStageLayout(width,height,panelTop,headerBottom,panel){
  const playerHeight=Math.min(210,available*.9),playerWidth=playerHeight;
  return {foe:{x:width*.71-foeWidth/2,y:bottom-foeHeight,width:foeWidth,height:foeHeight},player:{x:width*.27,y:bottom,width:playerWidth,height:playerHeight}};
 }
+
+// The same apparent body height is used on the bridge, in conversation and in combat.
+export const empressHeight=(width,height)=>Math.min(310,height*.30,width*.36);
+export function empressBattleLayout(width,height,panel,headerBottom,beast=false){
+ const wide=width>height;
+ const lane=wide?Math.max(1,panel.left-10):width;
+ const top=headerBottom+8,bottom=wide?height-8:panel.top-8;
+ // The guardian animation adds 40px vertically and 80px horizontally for motion.
+ // The field atlas has 431 painted rows in a 448px frame. Match visible ink.
+ const artHeight=beast?512:494,desired=empressHeight(width,height)*431/448;
+ const canvasRatio=592/(artHeight+40);
+ const bodyBox=Math.max(1,Math.min(desired*(artHeight+40)/artHeight,(lane*.62-8)/canvasRatio,bottom-top-12));
+ const foeWidth=bodyBox*canvasRatio,foeFoot=Math.min(bottom-8,Math.max(top+bodyBox,height*.60));
+ const foeX=Math.max(4,(lane*.60-foeWidth)/2);
+ const heroSize=Math.max(1,Math.min(214,height*.22,lane*.34,bottom-top));
+ const heroFoot=Math.min(bottom,Math.max(top+heroSize,foeFoot+20,height*.81));
+ return {foe:{x:foeX,y:foeFoot-bodyBox,width:foeWidth,height:bodyBox},
+  player:{x:lane*.80,y:heroFoot,width:heroSize,height:heroSize}};
+}

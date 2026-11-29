@@ -133,6 +133,7 @@ export function createChapter(api){
    const body=page(name,'battle'),box=document.createElement('article');
    const art=b.id==='empress'?(b.transformed?zoneById('bridge').beast:zoneById('bridge').human):
      b.id==='fog'?'assets/exploration/cloud-v1.webp':'assets/expedition/minions-'+(b.id==='sand'?2:0)+'.webp';
+   body.dataset.opponent=b.id;
    picture(body,art,name);body.append(box);line(box,(b.turn==='attack'?(active?'🤝 '+neighborhoods[active].resident+'接力':'⚔ 輪到你出招'):'🛡 守住這一回合')+'　♥ '+b.heroHP+'　對手 ♥ '+b.hp);
    const hero=document.createElement('canvas');hero.className='bs-fighter';hero.width=180;hero.height=220;hero.setAttribute('aria-label','我的角色');body.append(hero);
    api.paintHero(hero.getContext('2d'),{x:90,y:205,height:170,direction:3,walking:false,phase:0});

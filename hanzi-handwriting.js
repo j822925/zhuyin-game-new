@@ -190,7 +190,10 @@ export function createHandwriting(container, options = {}) {
   document.addEventListener('visibilitychange',visibilityChanged);
 
   function notify(force = false) {
-    if (destroyed || traceGuide) return;
+    if (destroyed) return;
+    // Tracing ink stays private; controls only need to know whether a completed stroke exists.
+    options.onUndoAvailability?.(strokes.length > 0 && activePointer === null && !disabled && !demoActive);
+    if (traceGuide) return;
     const now = performance.now();
     if (!force && now - lastNotify < 80) return;
     lastNotify = now;
@@ -423,6 +426,7 @@ export function createHandwriting(container, options = {}) {
       stopInput(); stopDemo();
       if (!strokes.length) return false;
       interruptedAt.delete(strokes.length - 1); strokes.pop();
+      if (!interruptedAt.size) status.textContent = '';
       inputTooComplex = strokes.reduce((sum, stroke) => sum + stroke.length, 0) > HANDWRITING_INPUT_LIMITS.maxTotalPoints;
       traceProgress(); render(); notify(true); return true;
     },

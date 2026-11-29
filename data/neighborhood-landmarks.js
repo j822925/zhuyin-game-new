@@ -47,6 +47,7 @@ const survey={
   road:[[53,95],[56,81],[52,73],[48,61],[42,54],[42,44],[48,37],[53,31],[64,28],[74,22],[85,18]],
   store:[[52,73],[66,74],[77,70],[86,67]],
   arena:[[42,54],[31,49],[23,45],[18,44]],
+  guardian:[46,59],
  },
  deep:{
   road:[[36,95],[43,84],[39,77],[45,69],[56,61],[65,55],[72,49],[78,44],[85,39],[85,33],[90,28],[92,22]],
@@ -79,7 +80,7 @@ const streetWidths={
  deep:  [3.1,3,2.9,2.65,2.45,2.35,2.25,2.2,2.2,2.15,2.1,2,1.95,1.9]
 };
 const layouts=Object.fromEntries(Object.entries(survey).map(([id,s])=>[id,{
- shop:s.store.at(-1),boss:s.arena.at(-1),gate:s.road.at(-1),entry:s.road[0],spawn:approach(s.road),gateApproach:approach([...s.road].reverse()),
+ shop:s.store.at(-1),boss:s.guardian??s.arena.at(-1),gate:s.road.at(-1),entry:s.road[0],spawn:approach(s.road),gateApproach:approach([...s.road].reverse()),
  resident:communityStreets[id].patrol[0],return:communityStreets[id].roads[0][0],villageSpawn:approach(communityStreets[id].roads[0]),trails:[s.road,s.store,s.arena],streets:communityStreets[id].roads,streetWidths:streetWidths[id],width:id==='bridge'?5:7
 }]));
 export const districtLayout=id=>layouts[id];

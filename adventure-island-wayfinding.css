@@ -395,3 +395,29 @@ body:has(>.exp-exit-dialog[open]) #expedition[open] {
   inset:0 0 auto;margin:0 auto;height:calc(100dvh - var(--island-speech-space,0px));
   max-height:calc(100dvh - var(--island-speech-space,0px));
 }
+
+
+/* The empress keeps her map height while a writing board or keyboard opens. */
+@media (orientation:landscape){
+ #expedition[data-bridge-duel][data-view=battle] .exp-panel{
+  box-sizing:border-box;left:auto;right:max(8px,env(safe-area-inset-right));transform:none;
+  width:min(52%,620px);max-width:52%;max-height:calc(100% - var(--bridge-hud,100px) - 16px);
+ }
+}
+@media (orientation:portrait), (aspect-ratio:1/1){
+ #expedition[data-bridge-duel][data-view=battle] .exp-panel{
+  box-sizing:border-box;max-height:calc(100% - var(--bridge-stage,280px));overflow:auto;
+ }
+}
+#expedition[data-zone=bridge][data-view=field] .painted-guardian{
+ height:min(30vh,36vw,310px);max-height:none;
+}
+.baisha-chapter[data-page=battle] .bs-body[data-opponent=empress]>.bs-portrait{
+ width:auto;height:calc(min(30vh,36vw,310px) * .96205);max-width:100%;object-fit:contain;justify-self:center;
+}
+
+@media (min-width:620px) {
+ .baisha-chapter[data-page=battle] .bs-body[data-opponent=empress]{
+  grid-template-columns:min(38vw,326px) minmax(0,1fr) minmax(68px,15%);
+ }
+}

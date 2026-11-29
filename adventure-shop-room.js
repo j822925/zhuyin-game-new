@@ -14,11 +14,11 @@ import {drawDoll} from './adventure-art.js';
 export function createShopRoom(api){
  let root=null,raf=0,position={...SHOP_START},target=null,arrival=null,keys=new Set(),joystick=null,last=0,room=null,active=null,viewVersion=0,direction=2;
  const button=(label,fn,cls='')=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.onclick=fn;return b;};
- function unmount(){if(root&&!root.querySelector('.shop-room-talk')?.hidden)stopDialogueVoice();viewVersion++;cancelAnimationFrame(raf);root=null;keys.clear();joystick=null;target=null;arrival=null;}
+ function unmount(){if(root)stopDialogueVoice(root);viewVersion++;cancelAnimationFrame(raf);root=null;keys.clear();joystick=null;target=null;arrival=null;}
  function walkTo(point,fn=null){target=shopPoint(point,room?.bounds);arrival=fn;keys.clear();joystick=null;root?.focus({preventScroll:true});}
  function clearTalk(){
   const box=root?.querySelector('.shop-room-talk');
-  if(box&&!box.hidden){stopDialogueVoice();box.hidden=true;root.querySelector('.shop-room-scene').inert=false;}
+  if(box&&!box.hidden){stopDialogueVoice(box);box.hidden=true;root.querySelector('.shop-room-scene').inert=false;}
  }
  function talk(name,text,trade=false){
   if(!root)return;
@@ -26,7 +26,7 @@ export function createShopRoom(api){
   const actions=[];if(trade)actions.push(button('🛍️ 看商品',api.trade,'primary'));
   actions.push(button('↩ 繼續逛',()=>{clearTalk();root.focus({preventScroll:true});}));
   root.querySelector('.shop-room-scene').inert=true;
-  renderDialogue(root.querySelector('.shop-room-talk'),{name,text,actions,focus:actions[0]});
+  renderDialogue(root.querySelector('.shop-room-talk'),{name,text,speakerName:room.owner,actions,focus:actions[0]});
  }
  function draw(now){
   if(!root?.isConnected)return;const dt=Math.min(.05,(now-last)/1000||0);last=now;if(document.hidden){raf=requestAnimationFrame(draw);return;}

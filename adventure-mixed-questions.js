@@ -7,6 +7,16 @@ import {createQuestionLoader} from './adventure-question-loader.js';
 
 const catalog=createQuestionLoader('data/syllables.json?v=20261128-pou3-off1',createCatalog);
 export const battleModes=['single','spelling','tone','reading','writing','name','weekly','math'];
+// Defer one third of name draws. Other modes keep their shuffled order, and
+// a class with only name writing available can still practice it.
+export function battleModeOrder(rng=Math.random){
+ const order=shuffle(battleModes,rng);
+ if(rng()<1/3){
+  order.splice(order.indexOf('name'),1);
+  order.push('name');
+ }
+ return order;
+}
 export function mixedSource(access=studentAccess(),rng=Math.random){
  const cache=new Map(),pick=items=>items[Math.floor(rng()*items.length)];
  async function read(route,signal){
@@ -54,7 +64,7 @@ export function mixedSource(access=studentAccess(),rng=Math.random){
   const q=pick(questionsFor(mode,await read('hanzi/bootstrap',signal),config));if(q)return {...q,mode};
  }
  return {current:access.current,async next(signal){
-  for(const mode of shuffle(battleModes,rng)){
+  for(const mode of battleModeOrder(rng)){
    if(signal.aborted||!access.current())throw Error('請重新進入挑戰。');
    const q=await question(mode,signal);
    if(signal.aborted||!access.current())throw Error('請重新進入挑戰。');

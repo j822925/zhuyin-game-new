@@ -1,3 +1,4 @@
+import {speakDialogue,stopDialogueVoice} from './adventure-dialogue-voice.js';
 import {furnitureFor} from './data/home-furniture.js';
 import {drawItemPicture} from './adventure-item-picture.js';
 import {ForestScene} from './adventure-art.js';
@@ -90,10 +91,16 @@ export function createIslandVisits(api){
  }
  const store=()=>globalThis.ForestStudent;
  const currentPose=()=>scene?{...scene.player,room:scene.area}:null;
+ let spokenInvite;
  const social=createSocialSession({seat:store()?.seat||'',getPose:currentPose,getPeers:()=>peers,send:e=>connection?.sendSocial(e),onMessage:message,onPrompt:p=>{
-  socialRequest.hidden=!p;if(!p)return;
+  socialRequest.hidden=!p;if(!p){spokenInvite=null;stopDialogueVoice(socialRequest);return;}
   const text=p.outgoing?'等待 '+p.target+' 回應…':p.waiting?'準備一起玩…':p.target+' 邀請你'+(p.action==='hug'?'擁抱':'一起跳舞');
   socialRequest.replaceChildren(el('strong',text));
+  if(!p.outgoing&&!p.waiting){
+   const key=p.target+'|'+p.action;
+   if(spokenInvite!==key)speakDialogue(socialRequest,'',p.action==='hug'?'有同學邀請你擁抱。':'有同學邀請你一起跳舞。');
+   spokenInvite=key;
+  }else{spokenInvite=null;stopDialogueVoice(socialRequest);}
   if(!p.outgoing&&!p.waiting)socialRequest.append(button('好呀！',async()=>{const s=api.state();if(!await ensureSocialArt(s.companions.active,equippedOutfit(s))){message('動作圖片還沒準備好，請再試一次。');social.answer(false);return;}route=[];keys.clear();joystick.reset();social.answer(true);}),button('先不要',()=>social.answer(false)));
   else socialRequest.append(button('取消',()=>social.cancel()));
  }});
@@ -164,7 +171,7 @@ export function createIslandVisits(api){
   const url=new URL('/island-visits/socket','https://zhuyin-api.j822925.workers.dev');url.protocol='wss:';url.searchParams.set('class',store().classId);url.searchParams.set('group',String(result.group));
   connection=openVisitPeer({socketUrl:store().visitSocketUrl?.(result)||url.href,ticket:result.ticket,seat:store().seat,hosting,
    onStatus:s=>message({hosting:'👋 正在接待朋友（最多三位）。',requesting:'正在詢問島主…',waiting:'等待島主同意，你可以繼續散步。',connected:'✨ 朋友來了！可以招手、一起逛逛。',offline:hosting?'即時接待暫時中斷，回碼頭可重新開放。':'島主不在場或連線未成功，繼續離線參觀吧！',declined:'島主現在不方便，仍可繼續參觀。'}[s]||s),
-   onInvitation:(seat,answer)=>{request.hidden=false;request.replaceChildren(el('strong',seat+' 想一起逛小島'),button('👋 歡迎',()=>{answer(true);request.hidden=true;}),button('稍後再玩',()=>{answer(false);request.hidden=true;}));},
+   onInvitation:(seat,answer)=>{request.hidden=false;request.replaceChildren(el('strong',seat+' 想一起逛小島'),button('👋 歡迎',()=>{answer(true);request.hidden=true;}),button('稍後再玩',()=>{answer(false);request.hidden=true;}));speakDialogue(request,'','有同學想和你一起逛小島。');},
    onPose:(seat,p)=>{const old=peers.get(seat);peers.set(seat,{...p,drawX:old?.drawX??p.x,drawY:old?.drawY??p.y});if(p.moving||old?.room!==p.room)social.depart(seat);if(!old||old.character!==p.character||old.outfit!==p.outfit)void prepareAppearance(p);},onSocial:(seat,event)=>social.receive(seat,event),onLeave:seat=>{peers.delete(seat);social.depart(seat);}});
  }
  const allowed=(x,y)=>scene&&(isInterior(scene.area)?roomWalkable(x,y,snapshot,scene.area):walkable(x,y));

@@ -1,3 +1,4 @@
+import {invitationReply} from './data/island-dialogue-cast.js';
 import {renderDialogue} from './adventure-dialogue.js';
 import {zoneById} from './data/adventure-zones.js';
 import {partyFigure} from './adventure-party-art.js';
@@ -47,7 +48,7 @@ export function streetActorLayer(id,x,y){
  return edge?(y<facadeHeight(edge,x)?1:48)+Math.round(y*.35):Math.round(y);
 }
 
-export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,leave,approach,stop,speak,party,level}){
+export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,leave,approach,stop,party,level}){
  const area=neighborhoods[id],street=communityStreets[id];
  const resident=home?.host??area.resident, sprite=home?.sprite??area.sprite;
  const lines=home?[home.line]:area.lines;
@@ -122,15 +123,13 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
   const outcome=party.invite(id,level(),replace),required=zoneById(id).level;
   const actions=[];
   if(outcome==='joined'||outcome==='already')actor.hidden=true;
-  const answer={level:'我的招式很有威力，我怕一不小心傷到你。等你練到 '+required+' 級，我們就一起出發！',
-   joined:'好呀！我跟在你後面。輪到我時，你答對題目，我就來出招！',
-   already:'我已經在你的隊伍裡了，一起出發吧！',full:'隊伍裡已經有兩位朋友了。你想讓誰先回家休息？'}[outcome];
+  const answer=invitationReply(outcome,required);
   if(outcome==='full')for(const member of party.members){
    const swap=talkButton('和'+neighborhoods[member].resident+'換班',()=>invitation(member));
    swap.prepend(partyFigure(member));swap.classList.add('party-swap');actions.push(swap);
   }
   actions.push(talkButton(outcome==='full'?'保留原隊伍':'繼續逛逛',goOn));
-  renderDialogue(panel,{name:resident,text:answer,actions,listen:speak});
+  renderDialogue(panel,{name:resident,text:answer,actions,speakerName:resident});
  }
  actor.hidden=away();
  function tell(index){
@@ -138,7 +137,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
   const final=index===lines.length-1,actions=[];
   if(canInvite)actions.push(talkButton('🤝 邀請同行',()=>invitation()));
   actions.push(talkButton(final?'繼續逛逛':'再聊一句',()=>final?goOn():tell(index+1)));
-  renderDialogue(panel,{name:resident+(home?'':' · '+area.work),text:lines[index],actions,listen:speak});
+  renderDialogue(panel,{name:resident+(home?'':' · '+area.work),text:lines[index],actions,speakerName:resident});
  }
  actor.onclick=()=>{
   if(!panel.hidden)return;

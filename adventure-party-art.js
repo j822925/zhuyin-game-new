@@ -1,3 +1,4 @@
+import {partyGoodbye} from './data/island-dialogue-cast.js';
 import {dialogueButton,renderDialogue,openDialogueDock} from './adventure-dialogue.js';
 import {neighborhoods} from './data/island-neighborhoods.js';
 import {walkingGround,roamingHeight} from './adventure-roaming-depth.js';
@@ -69,7 +70,7 @@ export function farewellParty(ids){
   const dock=openDialogueDock('隊友道別',()=>dock.close(),'party-farewell');
   const faces=document.createElement('div');faces.className='speech-portrait party-faces';faces.append(...ids.map(id=>partyFigure(id)));
   dock.addEventListener('close',resolve,{once:true});
-  renderDialogue(dock,{name:ids.map(id=>neighborhoods[id].resident).join('、'),text:'啊，這麼晚了！我也該回家了。下次出發，記得來找我喔！',
+  renderDialogue(dock,{name:ids.map(id=>neighborhoods[id].resident).join('、'),text:partyGoodbye,speakerName:neighborhoods[ids[0]].resident,
    portrait:faces,actions:[dialogueButton('👋 下次見',()=>dock.close())]});
  });
 }
