@@ -1,3 +1,4 @@
+import {showNameWritingPrompt} from './hanzi-name-prompt.js';
 import {currentClass,classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {createHandwriting} from './hanzi-handwriting.js?v=20261127-alltrace1';
@@ -58,7 +59,10 @@ async function openExercise(){
   updateTraceControls();$('symbols').hidden=mode!=='read';$('undo').textContent=mode==='read'?'退一格':'退一筆';
   try{if(mode==='read'){$('model').textContent=item.character;editReading();keypad();}
     else{const resp=await fetch('data/hanzi-strokes/U'+item.character.codePointAt(0).toString(16).toUpperCase()+'.json');if(!resp.ok)throw Error('暫時無法載入這個字的筆順，請再試一次。');
-      ref=await resp.json();if(mode==='imitate')$('model').append(example(ref));else $('model').textContent=item.reading;
+      ref=await resp.json();
+      if(mode==='imitate')$('model').append(example(ref));
+      else if(/^name:\d+$/.test(item.id))showNameWritingPrompt($('model'),item.reading);
+      else $('model').textContent=item.reading;
       board=createHandwriting($('board'),{allowDemo:mode==='imitate',traceFeedbackElement:$('trace-note'),loadReference:async()=>ref,onChange:i=>{interrupted=i.inputInterrupted;tooComplex=i.inputTooComplex;drawing=i.isDrawing;}});
       if(!await board.load(item.character))throw Error('暫時無法準備這個字的筆順，請再試一次。');
       updateTraceControls();

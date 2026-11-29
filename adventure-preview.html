@@ -6,6 +6,9 @@
 <style>
 html[data-adventure-boot] .app-shell{visibility:hidden;pointer-events:none}
 #adventure-boot{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;gap:12px;background:#f7f5ec;color:#365c48;font:20px system-ui,sans-serif;text-align:center;padding:24px}
+#adventure-test-release{position:fixed;top:50%;right:max(6px,env(safe-area-inset-right));transform:translateY(-50%)}
+.world-top #adventure-test-release{position:absolute;top:0;left:max(calc(100% + 8px),190px);right:auto;transform:none;pointer-events:auto}
+@media(max-width:520px){.world-top #adventure-test-release{left:0;top:calc(100% + 94px)}}
 #adventure-boot[hidden],#adventure-boot button[hidden]{display:none}
 #adventure-boot strong{font-size:28px}#adventure-boot p{margin:0 0 12px}#adventure-boot a,#adventure-boot button{font:inherit;color:inherit;background:#fff7dc;border:2px solid #c5b68b;border-radius:18px;padding:14px 24px;text-decoration:none}
 </style>
@@ -23,7 +26,7 @@ html[data-adventure-boot] .app-shell{visibility:hidden;pointer-events:none}
     <button id="fullscreen" class="hud-button" aria-pressed="false" aria-label="進入全螢幕">⛶ <span>全螢幕</span></button>
   </header>
   <section class="world-card" aria-label="森林冒險">
-    <div class="world-top"><div><span class="sun" aria-hidden="true">☀</span><strong id="location-name">暖陽村</strong><span class="weather" id="location-weather">家門口，就有小小冒險</span></div></div>
+    <div class="world-top"><div><span class="sun" aria-hidden="true">☀</span><strong id="location-name">暖陽村</strong><span class="weather" id="location-weather">家門口，就有小小冒險</span></div><button type="button" class="room-link kitchen-link" aria-label="廚房" hidden><span aria-hidden="true">🍲</span> 廚房</button><button type="button" class="room-link gallery-kitchen-door" aria-label="展示室" hidden><span aria-hidden="true">💎</span> 展示室</button></div>
     <div class="map-stage" id="map-stage">
       <canvas id="world" tabindex="0" aria-label="森林地圖。點地板或使用方向鍵走路；怪物需要點選才會開始戰鬥。"></canvas>
       <div class="map-loading" id="map-loading"><span>✿</span><strong>正在打開森林的小門…</strong><p>棉花兔就快準備好了</p><button id="load-retry" hidden>再試一次</button></div>
@@ -94,7 +97,7 @@ if(location.protocol==='file:'){
   loading.append(entrance);
 }
 </script>
-<link rel="stylesheet" href="adventure-gallery.css?v=20261129-gallery1">
-<script src="adventure-gallery-door.js?v=20261129-gallery1"></script>
-<script type="module" src="adventure-entry.bundle.js?v=20261129-exitsave1"></script>
+<link rel="stylesheet" href="adventure-gallery.css?v=20261129-galleryname1">
+<script src="adventure-gallery-door.js?v=20261129-galleryname1"></script>
+<script type="module" src="adventure-entry.bundle.js?v=20261129-galleryname1"></script>
 </body></html>

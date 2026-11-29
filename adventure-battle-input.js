@@ -4,6 +4,7 @@ import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
 import {answer as sumAnswer,hint as mathHint} from './arithmetic-core.js';
 import {audioSource} from './audio-source.js?v=20261102-a1';
 import {appendToneTarget} from './adventure-tone-question.js';
+import {showNameWritingPrompt} from './hanzi-name-prompt.js';
 import {writingWordElement} from './adventure-writing-prompt.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 const node=(tag,txt,cls)=>{const e=document.createElement(tag);e.textContent=txt||'';if(cls)e.className=cls;return e;};
@@ -22,7 +23,10 @@ export function mountLearningInput(r,q,onAnswer,current){
  const controller=new AbortController(),signal=controller.signal,mode=q.mode==='weekly'?'reading':q.mode;
  const hasWritingWord=mode==='writing'&&Boolean(q.word)&&Number.isInteger(q.targetIndex);
  r.controls.classList.toggle('study-word-layout',hasWritingWord);
- if(r.prompt)r.prompt.textContent=hasWritingWord?'':q.prompt;
+ if(r.prompt){
+  if(mode==='name')showNameWritingPrompt(r.prompt,q.prompt);
+  else r.prompt.textContent=hasWritingWord?'':q.prompt;
+ }
  let board=null,audio=null,utterance=null,soundGeneration=0;
  const alive=()=>!signal.aborted&&current()&&r.controls.isConnected;
  function answer(ok,hint){if(alive())onAnswer(ok,hint);}

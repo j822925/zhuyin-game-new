@@ -60,9 +60,8 @@ async function openIsland(page,mode){
       access:()=>({current:()=>true,load:()=>[{character:'手',prompt:'ㄕㄡˇ'},{character:'上',prompt:'ㄕㄤˋ'}]})});
     const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='adventure-island-study.css';document.head.append(sheet);
     await study.open({id:mode==='name'?'name-bird':'writing-beast',mode,name:'試寫',label:'試寫'});
-    const dialog=document.querySelector('.island-study');
-    if(!dialog.querySelector('.study-actions'))throw Error(dialog.innerText);
   },mode);
+  await page.locator('.island-study .study-actions').waitFor();
 }
 
 async function draw(pad,line) {
@@ -94,6 +93,15 @@ test('每個手寫入口逐筆描寫、保留正確筆畫，回到空白格才�
       character=(await page.locator('#character option:checked').innerText()).trim()[0];
       await page.locator('#start').click();
     }else if(item.start)await page.locator(item.start).first().click();
+    const prompt = page.locator(item.island ? '.island-study h2' : item.mode ? '#model' : '#prompt');
+    const testsName = item.island === 'name' || item.mode === 'write' || item.url.includes('mode=name-writing');
+    if (testsName) {
+      const reading = {手:'ㄕㄡˇ', 林:'ㄌㄧㄣˊ', 李:'ㄌㄧˇ', 子:'ㄗˇ'}[character];
+      await prompt.locator('span').waitFor();
+      assert.equal(await prompt.textContent(), '請寫出你的姓名中的 ' + reading);
+    } else if (await prompt.count()) {
+      assert.ok(!(await prompt.textContent()).includes('請寫出你的姓名中的'));
+    }
     const toggle=page.getByRole('button',{name:'開啟淡色底字',exact:true});
     await toggle.click();
     const pad=page.locator('.hanzi-handwriting canvas').first();
