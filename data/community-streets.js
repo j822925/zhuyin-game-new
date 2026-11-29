@@ -1,3 +1,5 @@
+import {communityDetails} from './community-backstreets.js';
+
 // Coordinates mark where feet touch the 3:2 paintings, including stair landings.
 export const communityStreets = {
   bud: {
@@ -150,3 +152,7 @@ export const communityStreets = {
     ]
   }
 };
+for (const [id, detail] of Object.entries(communityDetails)) {
+  communityStreets[id].roads.push(...detail.roads);
+  communityStreets[id].buildings=detail.buildings;
+}

@@ -1,3 +1,6 @@
+import {partyFigure} from './adventure-party-art.js';
+import {reconcilePartyRound} from './adventure-travel-party.js';
+import {neighborhoods} from './data/island-neighborhoods.js';
 import {mixedBattleWidget} from './adventure-mixed-widget.js';
 import {battleSnapshot} from './adventure-battle-presentation.js';
 import {allFriends,answerChallenge,beginChallenge,bridgeEntered,chapterEvent,cleanChapter,freshChapter,mailbox,prepareSkill,questOffer,QUESTS} from './adventure-chapter-model.js';
@@ -47,7 +50,7 @@ export function createChapter(api){
    const c=get(),clear=c.phase==='clear',body=page(clear?'白沙・通梁':'霧中的星光','map');
    const header=dialog.querySelector('header');button(header,'↩ 回長橋',returnHome);
    line(body,clear?'點一個地點，沿著已露出的路前進。':'跟著亮起的引路星，一步一步往前走。');
-   disposeMap=mountShore(body,{chapter:get,paintHero:api.paintHero,onArrive:id=>{
+   disposeMap=mountShore(body,{chapter:get,party:api.party,paintHero:api.paintHero,onArrive:id=>{
      if(id==='s0')return returnHome();
      if(id.startsWith('s')){
        if(clear)return;
@@ -107,19 +110,26 @@ export function createChapter(api){
  function leaveBattle(){get().island==='baisha'?shore():close();}
  async function battle(notice=''){
    const b=get().battle;if(!b)return;
+   const ids=api.party?.members??[];reconcilePartyRound(b,ids,'turn');
+   const active=b.support?.[0];
    const name=b.id==='empress'?'星翼女帝':b.id==='fog'?'捲霧獸':QUESTS.find(q=>q.id===b.id).name;
    const body=page(name,'battle'),box=document.createElement('article');
    const art=b.id==='empress'?(b.transformed?zoneById('bridge').beast:zoneById('bridge').human):
      b.id==='fog'?'assets/exploration/cloud-v1.webp':'assets/expedition/minions-'+(b.id==='sand'?2:0)+'.webp';
-   picture(body,art,name);body.append(box);line(box,(b.turn==='attack'?'⚔ 輪到你出招':'🛡 守住這一回合')+'　♥ '+b.heroHP+'　對手 ♥ '+b.hp);
+   picture(body,art,name);body.append(box);line(box,(b.turn==='attack'?(active?'🤝 '+neighborhoods[active].resident+'接力':'⚔ 輪到你出招'):'🛡 守住這一回合')+'　♥ '+b.heroHP+'　對手 ♥ '+b.hp);
    const hero=document.createElement('canvas');hero.className='bs-fighter';hero.width=180;hero.height=220;hero.setAttribute('aria-label','我的角色');body.append(hero);
    api.paintHero(hero.getContext('2d'),{x:90,y:205,height:170,direction:3,walking:false,phase:0});
+   if(ids.length){
+    const team=document.createElement('div');team.className='party-chapter-line';
+    for(const id of ids){const ally=partyFigure(id,true);ally.classList.toggle('party-ready',active===id);team.append(ally);}
+    body.append(team);
+   }
    if(notice)line(box,notice);
    button(dialog.querySelector('header'),'稍後再來',leaveBattle);
    const answers=document.createElement('div');
    if(api.presentation){
      const skill=structuredClone(b);if(prepareSkill(api.state(),skill))button(box,skill.skillReady==='fox'?'使出送信快步':'準備蜂巢護盾',()=>{if(write(c=>prepareSkill(api.state(),c.battle)))void battle('技能準備好了。');});
-     box.append(answers);void mixed.show(answers,[b.roundId,b.turn,b.hp,b.heroHP,b.transformed].join('/'),submit);return;
+     box.append(answers);void mixed.show(answers,[b.roundId,b.turn,b.hp,b.heroHP,b.transformed,active||'hero'].join('/'),submit);return;
    }
    if(!b.question){
      const token=revision;request=new AbortController();const signal=request.signal;
@@ -146,11 +156,18 @@ export function createChapter(api){
        const part={initial:'聲母',rime:'韻母',tone:'聲調'}[grade.errors[0]?.part];
        submit(grade.correct,part?'再聽聽看「'+part+'」這一格。':'');});
    }else for(const choice of q.choices)button(answers,choice||'∅',()=>submit(choice===q.answer,q.hint));
-   function submit(correct,hint){
-     if(get().battle?.roundId!==b.roundId||!answers.isConnected)return;
+   async function submit(correct,hint){
+     if(get().battle?.roundId!==b.roundId||!answers.isConnected||answers.inert)return;
      const before=battleSnapshot(api.state());
-     const result=write(c=>{if(api.presentation)c.battle.question={prompt:'隨機題',choices:['出招'],answer:'出招',retried:c.battle.question?.retried===true};return answerChallenge(api.state(),c,correct);});
+     const result=write(c=>{if(api.presentation)c.battle.question={prompt:'隨機題',choices:['出招'],answer:'出招',retried:c.battle.question?.retried===true};return answerChallenge(api.state(),c,correct,ids);});
      if(!result)return;
+     if(active&&correct&&result!=='retry'){
+      answers.inert=true;const revisionAtStrike=revision;
+      const striker=body.querySelector('.party-chapter-line [data-ally="'+active+'"]');
+      striker?.classList.add('party-strike');
+      await new Promise(done=>setTimeout(done,matchMedia('(prefers-reduced-motion:reduce)').matches?80:360));
+      if(revision!==revisionAtStrike||!dialog.open)return;
+     }
      if(result==='won'||result==='lost'){
        const won=result==='won';
        const next=()=>{

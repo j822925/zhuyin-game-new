@@ -1,7 +1,8 @@
+import {mapFollowers} from './adventure-party-art.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 import {walkingGround} from './adventure-roaming-depth.js';
 import {STUDY_BEASTS,beastPosition,drawStudyBeast} from './adventure-island-actors.js';
-import {ENEMIES,GROVE_WORLD,ISLAND_WORLD,DESTINATIONS} from './adventure-exploration-model.js';
+import {ENEMIES,GROVE_WORLD,ISLAND_WORLD,DESTINATIONS,islandWalkable} from './adventure-exploration-model.js';
 const pending=new WeakMap();
 export async function ensureExplorationArt(art,area){
  let jobs=pending.get(art);
@@ -66,6 +67,7 @@ export function drawExploration(c,art,state,scene,now,battle,star){
   if(ground.stride!==undefined)hero.phase=ground.stride*Math.PI;
  }
  things.push({y:hero.y,draw:()=>scene.drawPlayer(c,art,hero)});
+ if(!grove&&scene.travelParty)mapFollowers(c,things,scene,size,islandWalkable);
  if(!grove)scene.chapterPost?.draw(c,art,scene,things,clock);
  if(!grove)for(const b of STUDY_BEASTS){
    if(scene.studyBeastCooldown?.has(b.id))continue;

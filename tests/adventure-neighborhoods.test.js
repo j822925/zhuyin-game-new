@@ -117,7 +117,7 @@ test('Lighthouse Street connects both upper stairways behind the red roofs to th
  for(const [x,y] of [[45,53],[61,62],[48,28],[80,39],[33,90]])assert(!laneContains(port,{x,y},true));
  assert(streetActorLayer('port',58.8,42)<45);
  assert(streetActorLayer('port',53,88)>45);
- assert.equal(streetActorLayer('bud',53,78),78);
+ assert(streetActorLayer('bud',53,78)>streetActorLayer('bud',53,25));
 });
 
 test('walking into a district opens it once, with a separate landing on return',()=>{
@@ -129,5 +129,25 @@ test('walking into a district opens it once, with a separate landing on return',
   assert.equal(tracker.poll('island',d.entry),null,d.id);
   assert.equal(tracker.poll('island',d.threshold)?.id,d.id);
   assert.equal(tracker.poll('island',d.threshold),null,d.id);
+ }
+});
+
+test('the surveyed back lanes pass behind a painted house in every community and avoid the surrounding obstacles',()=>{
+ const checks={
+  bud:[[64.28,24.17],[50,73],[[17,45],[65,80]]],
+  stone:[[34.64,45.67],[36,74],[[19,41],[80,55]]],
+  sand:[[60.31,21.67],[42,86],[[21,58],[77,74]]],
+  sail:[[22.58,39.38],[48,73],[[19,65],[68,82]]],
+  shell:[[69.89,34.17],[27,84],[[49,69],[13,42]]],
+  whale:[[20.64,51.25],[24,84],[[67,19],[89,86]]],
+  watch:[[61.39,73.58],[39,89],[[61,62],[48,79]]],
+  bridge:[[82.33,69.83],[56,82],[[36,79],[93,89]]],
+  deep:[[26.25,45.13],[39,81],[[62,78],[41,67]]]
+ };
+ for(const [id,[rear,front,solid]] of Object.entries(checks)){
+   const layout=districtLayout(id),[x,y]=rear;
+   const route=laneRoute(layout,{x:front[0],y:front[1]},{x,y},true);
+   assert.deepEqual(route.at(-1),{x,y},id);assert(streetActorLayer(id,...rear)<streetActorLayer(id,...front),id);
+   for(const [x,y]of solid)assert.equal(laneContains(layout,{x,y},true),false,id+' '+x+','+y);
  }
 });

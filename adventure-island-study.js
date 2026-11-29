@@ -1,4 +1,5 @@
-import {regionalBattleArt} from './data/island-neighborhoods.js';
+import {drawPartyMember} from './adventure-party-art.js';
+import {neighborhoods,regionalBattleArt} from './data/island-neighborhoods.js';
 import {battleSnapshot} from './adventure-battle-presentation.js';
 import {studentAccess} from './adventure-learning-access.js';
 export {questionsFor,studentAccess} from './adventure-learning-access.js';
@@ -20,7 +21,7 @@ export function settleStudy(state,id,save){
   if(save())return true;
   state.stars=old.stars;state.wins=old.wins;state.settled=old.settled;state.life.nutrition.energy=old.energy;return false;
 }
-export function createIslandStudy({presentation,state,save,changed,stop,paintHero,onWon,access=studentAccess}){
+export function createIslandStudy({presentation,party,state,save,changed,stop,paintHero,onWon,access=studentAccess}){
   const dialog=document.createElement('dialog');dialog.className='island-study';dialog.ariaLabel='小怪答題挑戰';
   document.body.append(dialog);
   const node=(tag,txt,cls)=>{const e=document.createElement(tag);e.textContent=txt||'';if(cls)e.className=cls;return e;};
@@ -46,10 +47,12 @@ export function createIslandStudy({presentation,state,save,changed,stop,paintHer
     clearInput?.();
     const q=r.questions[r.index],mode=q.mode||r.b.mode;
     dialog.dataset.mode=mode==='weekly'?'reading':mode;
-    dialog.classList.remove('study-hit');r.count.textContent=(r.index+1)+' / '+r.questions.length;r.note.textContent='';
+    r.attacker=r.order[r.index%r.order.length];dialog.dataset.attacker=r.attacker||'hero';
+    const who=r.attacker?neighborhoods[r.attacker].resident+'接力':'我方攻擊';
+    dialog.classList.remove('study-hit');r.count.textContent=(r.order.length>1?who+'　':'')+(r.index+1)+' / '+r.questions.length;r.note.textContent='';
     clearInput=mountLearningInput(r,{...q,mode},(ok,hint)=>{
       if(!ok){r.note.textContent=hint;showRetry();return;}
-      clearInput();r.strike=performance.now();dialog.classList.add('study-hit');r.note.textContent='答對！星光擊中 '+r.b.name;
+      clearInput();r.strike=performance.now();dialog.classList.add('study-hit');r.note.textContent='答對！'+(r.attacker?neighborhoods[r.attacker].resident:'星光')+'擊中'+r.b.name;
       r.hp.value=r.questions.length-r.index-1;r.index++;r.controls.replaceChildren();
       timeout=setTimeout(()=>{if(run!==r)return;if(r.index===r.questions.length)finish(r);else showQuestion(r);},540);
     },()=>run===r&&r.access.current());
@@ -57,7 +60,7 @@ export function createIslandStudy({presentation,state,save,changed,stop,paintHer
   }
   async function open(b){
     if(run)return;stop();
-    const r={b,id:'island-'+crypto.randomUUID(),index:0,strike:-10000};run=r;
+    const r={b,id:'island-'+crypto.randomUUID(),index:0,strike:-10000,order:[null,...(party?.members??[])]};run=r;
     const fieldWriting=Boolean(presentation);
     dialog.dataset.mode=b.mode;
     const background=fieldWriting?regionalBattleArt(({writing:'sand',name:'sail',reading:'bud',math:'stone'})[b.mode]):null;
@@ -83,7 +86,13 @@ export function createIslandStudy({presentation,state,save,changed,stop,paintHer
     function frame(now){if(run!==r)return;raf=requestAnimationFrame(frame);if(document.hidden||now-last<42)return;last=now;
       const c=left.getContext('2d');c.clearRect(0,0,160,130);const dt=now-r.strike;
       drawStudyBeast(c,b,80,109,reduced?0:now/1000,{scale:1.36,label:false,hit:!reduced&&dt<330?-8*Math.sin(Math.PI*dt/330):0});
-      const h=right.getContext('2d');h.clearRect(0,0,160,130);paintHero(h,!reduced&&dt>=0&&dt<330?dt/330:0);
+      const h=right.getContext('2d');h.clearRect(0,0,160,130);
+      const casting=!reduced&&dt>=0&&dt<330?Math.sin(Math.PI*dt/330):0;
+      r.order.slice(1).forEach((id,i)=>{
+        const active=id===r.attacker,jump=active?casting:0;
+        drawPartyMember(h,id,(i?35:129)-jump*10,(i?85:77)-jump*7,63,{row:1,col:jump?2:0,flip:true});
+      });
+      paintHero(h,!r.attacker&&!reduced&&dt>=0&&dt<330?dt/330:0);
       if(dt<420){c.fillStyle='#f6c346';c.font='bold 32px sans-serif';c.fillText('✦',98,45);}
     }frame(performance.now());
     try{

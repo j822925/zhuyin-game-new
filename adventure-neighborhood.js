@@ -1,3 +1,5 @@
+import {zoneById} from './data/adventure-zones.js';
+import {partyFigure} from './adventure-party-art.js';
 import {neighborhoods} from './data/island-neighborhoods.js';
 import {communityStreets} from './data/community-streets.js';
 import {residentHomeFloors} from './data/resident-home-floors.js';
@@ -21,17 +23,30 @@ export function doorway(name,coords,action,kind){
  return place(door,coords);
 }
 
-// Sort figures on either side of the painted facade independently by their feet.
-export function streetActorLayer(id,x,y){
- const edge=communityStreets[id]?.foreground?.facade;
- if(!edge)return Math.round(y);
+function facadeHeight(edge,x){
  const index=edge.findIndex(point=>point[0]>=x);
- const [ax,ay]=edge[Math.max(0,index-1)],[bx,by]=index<0?edge.at(-1):edge[index];
- const frontY=bx===ax?ay:ay+(by-ay)*(x-ax)/(bx-ax);
- return (y<frontY?1:48)+Math.round(y*.35);
+ if(index<0)return edge.at(-1)[1];
+ if(index===0)return edge[0][1];
+ const [ax,ay]=edge[index-1],[bx,by]=edge[index];
+ return ay+(by-ay)*(x-ax)/(bx-ax);
+}
+const floorLayer=(index,count)=>Math.floor(82*(index+1)/(count+1));
+
+// Walkers pass behind the painted outline, then emerge at the base of the same building.
+export function streetActorLayer(id,x,y){
+ const street=communityStreets[id],buildings=street?.buildings;
+ if(buildings){
+  const index=buildings.findIndex(({facade})=>x>=facade[0][0]-3 && x<=facade.at(-1)[0]+3 && y<facadeHeight(facade,x));
+  const band=index<0?buildings.length:index;
+  const low=band?floorLayer(band-1,buildings.length):0;
+  const high=band===buildings.length?84:floorLayer(band,buildings.length);
+  return low+1+Math.round((high-low-2)*y/100);
+ }
+ const edge=street?.foreground?.facade;
+ return edge?(y<facadeHeight(edge,x)?1:48)+Math.round(y*.35):Math.round(y);
 }
 
-export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,leave,approach,stop,speak}){
+export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,leave,approach,stop,speak,party,level}){
  const area=neighborhoods[id],street=communityStreets[id];
  const resident=home?.host??area.resident, sprite=home?.sprite??area.sprite;
  const lines=home?[home.line]:area.lines;
@@ -45,10 +60,18 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  back.type='button';back.textContent=home?'↩ 回街上':'↩ 回野外';back.onclick=leave;nav.append(back);
  const exit=room?()=>{if(panel.hidden)approach(room.door,0,leave);}:leave;
  world.append(doorway(room?'回街上':'回野外',room?.door??layout.return,exit,'village-return'));
- if(!home&&street.foreground){
-  const foreground=document.createElement('div');foreground.className='street-foreground';
-  foreground.setAttribute('aria-hidden','true');foreground.style.clipPath=street.foreground.outline;
-  world.append(foreground);
+ if(!home){
+  const buildings=street.buildings??(street.foreground?[street.foreground]:[]);
+  buildings.forEach(({outline},index)=>{
+   const foreground=document.createElement('div');foreground.className='street-foreground';
+   foreground.setAttribute('aria-hidden','true');foreground.style.clipPath=outline;
+   if(street.buildings)foreground.style.zIndex=floorLayer(index,buildings.length);
+   world.append(foreground);
+  });
+ }
+ if(!home && id==='whale'){
+  const ladder=document.createElement('div');ladder.className='whale-rope-ladder';
+  ladder.setAttribute('aria-hidden','true');world.prepend(ladder);
  }
  if(!home && id==='bud'){
   const crossing=new Image();crossing.alt='';crossing.src='assets/resident-homes/orchard-crossing.webp';
@@ -84,6 +107,32 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
   figure.style.transform=mirror?'scaleX(-1)':'none';
  }
  let row=0,mirror=false;
+ const canInvite=!!party&&!home;
+ const away=()=>canInvite&&party.has(id);
+ function goOn(){
+  stop();panel.hidden=true;panel.replaceChildren();paused=false;waiting=.5;actor.hidden=away();
+  (actor.hidden?back:actor).focus({preventScroll:true});
+ }
+ function talkButton(label,action){
+  const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b;
+ }
+ function invitation(replace){
+  stop();paused=true;panel.replaceChildren();panel.hidden=false;
+  const outcome=party.invite(id,level(),replace),required=zoneById(id).level;
+  const line=document.createElement('p');line.dataset.forestDialogue='';
+  const title=document.createElement('strong');title.textContent=resident;
+  if(outcome==='joined'||outcome==='already')actor.hidden=true;
+  const answer={level:'我的招式很有威力，我怕一不小心傷到你。等你練到 '+required+' 級，我們就一起出發！',
+   joined:'好呀！我跟在你後面。輪到我時，你答對題目，我就來出招！',
+   already:'我已經在你的隊伍裡了，一起出發吧！',full:'隊伍裡已經有兩位朋友了。你想讓誰先回家休息？'}[outcome];
+  line.textContent=answer;panel.append(title,line,talkButton('🔊 聽對話',()=>speak(answer)));
+  if(outcome==='full')for(const member of party.members){
+   const swap=talkButton('和'+neighborhoods[member].resident+'換班',()=>invitation(member));
+   swap.prepend(partyFigure(member));swap.classList.add('party-swap');panel.append(swap);
+  }
+  const next=talkButton(outcome==='full'?'保留原隊伍':'繼續逛逛',goOn);panel.append(next);next.focus({preventScroll:true});
+ }
+ actor.hidden=away();
  function tell(index){
   stop();paused=true;paint(row,0,mirror);
   panel.hidden=false;panel.replaceChildren();
@@ -91,8 +140,10 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
   const line=document.createElement('p');line.textContent=lines[index];line.setAttribute('data-forest-dialogue','');
   const listen=document.createElement('button');listen.type='button';listen.textContent='🔊 聽對話';listen.onclick=()=>speak(lines[index]);
   const more=document.createElement('button');more.type='button';const final=index===lines.length-1;more.textContent=final?'繼續逛逛':'再聊一句';
-  more.onclick=()=>{if(final){stop();panel.hidden=true;panel.replaceChildren();paused=false;waiting=.5;actor.focus({preventScroll:true});}else tell(index+1);};
-  panel.append(title,line,listen,more);more.focus({preventScroll:true});
+  more.onclick=()=>{if(final)goOn();else tell(index+1);};
+  panel.append(title,line,listen);
+  if(canInvite)panel.append(talkButton('🤝 邀請同行',()=>invitation()));
+  panel.append(more);more.focus({preventScroll:true});
  }
  actor.onclick=()=>{
   if(!panel.hidden)return;
@@ -102,6 +153,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  };
  paint(0,0,false);
  return (dt,reduced)=>{
+  if(actor.hidden)return;
   if(paused||!panel.hidden||waiting>0){waiting=Math.max(0,waiting-dt);paint(row,0,mirror);return;}
   const [gx,gy]=patrol[next],dx=gx-x,dy=gy-y,d=Math.hypot(dx*1.5,dy);
   const speed=home?2.3:3.5;

@@ -1,3 +1,4 @@
+import {partyIds,finishPartyStrike,reconcilePartyRound} from './adventure-travel-party.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 import {islandMapPoint} from './data/island-map-space.js';
 import {ZONES,zoneById} from './data/adventure-zones.js';
@@ -68,8 +69,8 @@ export function beginChallenge(state,c,id){
    heroHP:id==='empress'?hero.hp:id==='sand'?hero.hp:4,goodAttacks:0,goodDefenses:0,skillReady:'',skillUsed:false,shield:0,turn:'attack',transformed:false,question:null};
  return true;
 }
-export function answerChallenge(state,c,correct){
- const b=c.battle;if(!b?.question)return null;
+export function answerChallenge(state,c,correct,members=[]){
+ const b=c.battle;if(!b?.question)return null;reconcilePartyRound(b,members,'turn');
  if(!correct&&!['empress','fog'].includes(b.id)){b.question.retried=true;return 'retry';}
  const first=correct&&!b.question.retried;
  b.question=null;
@@ -82,15 +83,16 @@ export function answerChallenge(state,c,correct){
      if(first&&b.goodAttacks===3&&c.mail.partner)amount+=9;
      b.hp-=amount;
    }else if(correct)b.hp-=b.id==='empress'?Math.max(1,hero.attack-foe.defense+(b.transformed?2:0)):1;
+   const another=finishPartyStrike(b,members);
    if(b.id==='empress'&&!b.transformed&&b.hp<=Math.ceil(foe.hp*.3)){
-     b.hp=Math.max(1,b.hp);b.transformed=true;b.turn='defend';return 'transform';
+     b.hp=Math.max(1,b.hp);b.transformed=true;b.turn=another?'attack':'defend';return 'transform';
    }
    if(b.hp<=0){
      if(b.id==='empress')c.phase='promise';
      else if(b.id==='fog')c.phase='clear';else c.quests[b.id]='item';
      c.battle=null;return 'won';
    }
-   b.turn='defend';
+   b.turn=another?'attack':'defend';
  }else{
    if(first)b.goodDefenses++;
    if(b.id==='sand'&&first&&b.skillReady==='bear'){b.shield=2;b.skillUsed=true;b.skillReady='';}
@@ -115,6 +117,7 @@ export function cleanChapter(raw){
  if(b&&typeof b.roundId==='string'&&b.roundId.length<=80&&Number.isSafeInteger(b.hp)&&b.hp>0&&b.hp<2000&&Number.isSafeInteger(b.heroHP)&&b.heroHP>0&&b.heroHP<1000&&['attack','defend'].includes(b.turn)&&
    (b.id==='empress'&&c.phase==='friends'||b.id==='fog'&&c.phase==='star'&&c.stars===3||c.quests[b.id]==='active')){
    c.battle={id:b.id,roundId:b.roundId,hp:b.hp,heroHP:b.heroHP,turn:b.turn,transformed:b.transformed===true,question:null};
+   if(b.turn==='attack'&&partyIds(b.support).length)c.battle.support=partyIds(b.support);
    for(const k of ['goodAttacks','goodDefenses','shield'])c.battle[k]=Number.isSafeInteger(b[k])?Math.max(0,Math.min(1000,b[k])):0;
    c.battle.skillReady=['fox','bear'].includes(b.skillReady)?b.skillReady:'';c.battle.skillUsed=b.skillUsed===true;
    const q=b.question;if(q&&typeof q.prompt==='string'&&q.prompt.length<=240&&Array.isArray(q.choices)&&q.choices.length<=12&&q.choices.every(x=>typeof x==='string'&&x.length<=48)&&q.choices.includes(q.answer)){

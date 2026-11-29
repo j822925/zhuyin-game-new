@@ -1,3 +1,5 @@
+import {createFootTrail,reconcilePartyRound} from './adventure-travel-party.js';
+import {partyFigure,fieldFollowers,fitPartyFighters} from './adventure-party-art.js';
 import {returnedCoinLine} from './adventure-ground-coins.js';
 import {communityStreets} from './data/community-streets.js';
 import {residentHomeFloors} from './data/resident-home-floors.js';
@@ -83,6 +85,8 @@ export function createExpedition(api){
  function canRoam(p){if(isVillage()&&currentHome)return onHomeFloor(homeFloor(),p);return isVillage()?laneContains(fieldLayout(z.id),p,true):fieldWalkable(z.id,p);}
  const state=()=>api.state(),exp=()=>state().expedition,run=()=>exp().runs[z?.id];
  const presentation=api.presentation;
+ const followerTrail=createFootTrail();
+ const team=()=>local?[]:(api.party?.members??[]);
  const mixed=mixedBattleWidget(api.questionSource);
  const placeName=()=>local?(z.id==='local-grove'?'星光林地':'暖陽村'):z.name;
  function battlefield(){
@@ -109,6 +113,7 @@ export function createExpedition(api){
   const layout=battleStageLayout(box.width,box.height,card.top-box.top,header.getBoundingClientRect().bottom-box.top,
    presentation?{left:card.left-box.left,right:card.right-box.left}:null);
   Object.assign(foe.style,{left:layout.foe.x+'px',right:'auto',top:layout.foe.y+'px',width:layout.foe.width+'px',height:layout.foe.height+'px'});
+  fitPartyFighters(foe.parentElement,layout.player,card.top-box.top,card.left-box.left,card.right-box.left,header.getBoundingClientRect().bottom-box.top);
   Object.assign(player.style,{left:layout.player.x+'px',top:layout.player.y+'px',width:layout.player.width+'px',height:layout.player.height+'px'});
  }
  function fitIntro(){
@@ -131,7 +136,7 @@ export function createExpedition(api){
  const layoutObserver=new ResizeObserver(()=>{fitBattle();fitIntro();});layoutObserver.observe(dialog);
  let releaseQuestionMusic=null,releaseSpeechMusic=null;
  function stopAudio(){audio?.pause();audio=null;releaseQuestionMusic?.();releaseQuestionMusic=null;releaseSpeechMusic?.();releaseSpeechMusic=null;if(globalThis.speechSynthesis?.speaking)speechSynthesis.cancel();}
- function close(){stopWalk();currentHome=null;updateResident=null;mixed.reset();presentation?.close();cards.close();forestMusic.setArea(api.scene()?.area||null);forestMusic.setBattle(false);motion?.dispose();motion=null;resolving=false;generation++;loading=false;cancelAnimationFrame(raf);dialog.close();if(local&&api.scene())api.scene().castAt=0;api.stop();}
+ function close(){followerTrail.reset();stopWalk();currentHome=null;updateResident=null;mixed.reset();presentation?.close();cards.close();forestMusic.setArea(api.scene()?.area||null);forestMusic.setBattle(false);motion?.dispose();motion=null;resolving=false;generation++;loading=false;cancelAnimationFrame(raf);dialog.close();if(local&&api.scene())api.scene().castAt=0;api.stop();}
  function depart(suspend=false){if(resolving||presentation?.busy)return;if(!local&&run()&&!transaction(()=>leaveExpedition(state(),{suspend}))){api.toast('💾 還沒存好，請再試一次');return;}const finish=()=>{close();if(suspend)completeAction('saved');};if(presentation&&run()?.battle)void presentation.changeScene(finish);else finish();}
  dialog.addEventListener('cancel',e=>{e.preventDefault();if(isVillage())leaveNeighborhood();else depart();});
  function button(label,action,cls=''){const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=action;return b;}
@@ -222,6 +227,11 @@ export function createExpedition(api){
    if(moving)playerFacing=walkingFacing(dx,dy,playerFacing);
    const ground=PAINTED_ISLAND&&roaming()?walkingGround(area,currentHome?.art??z.id,position.x,position.y,moving,dx,dy):null;
    if(ground?.onLadder)playerFacing=2;
+   if(ground&&!currentHome&&api.party&&team().length){
+    const groundLayer=(x,y)=>isVillage()?streetActorLayer(z.id,x,y):Math.round(y);
+    const poses=followerTrail.follow(z.id+'/'+area,position,playerFacing,ground.height*.78,team(),canRoam);
+    fieldFollowers(world,poses,area,z.id,api.scene().reduced.matches,groundLayer);
+   }
    if(view!=='battle'&&view!=='intro'){
     cv.style.left=(ground?.x??position.x)+'%';cv.style.top=(ground?.y??position.y)+'%';
    }
@@ -336,15 +346,17 @@ export function createExpedition(api){
  function render(){
   if(!dialog.open||!z)return;if(saveFailed)message='💾 暫時無法儲存，這次操作未生效。請再試一次。';shell();const panel=dialog.querySelector('.exp-panel'),r=run(),e=exp();if(!r)return;const b=r.battle;
   if(isVillage()){
-   updateResident=showNeighborhood({home:currentHome,enter:visitHome,approach,id:z.id,world:dialog.querySelector('.exp-world'),header:dialog.querySelector('header div'),nav:dialog.querySelector('nav'),panel,layout:fieldLayout(z.id),leave:leaveNeighborhood,stop:stopWalk,speak});
+   updateResident=showNeighborhood({party:api.party,level:()=>exp().level,home:currentHome,enter:visitHome,approach,id:z.id,world:dialog.querySelector('.exp-world'),header:dialog.querySelector('header div'),nav:dialog.querySelector('nav'),panel,layout:fieldLayout(z.id),leave:leaveNeighborhood,stop:stopWalk,speak});
    const field=dialog.querySelector('.exp-field');
    communityView=communityZoom(field,dialog.querySelector('nav'),stopWalk,(x,y)=>field.onclick({target:field,clientX:x,clientY:y}),()=>position,()=>joystick.input.active);
    return;
   }
   if(view==='food'){showFood(panel,b);return;}
-  if(b){view='battle';dialog.dataset.view='battle';const enemy=currentEnemy(state()),area=dialog.querySelector('.exp-field');if(!local||presentation){const hero=dialog.querySelector('.exp-player'),foe=portrait(foeArt(enemy),enemy.name,'exp-foe');area.append(foe,hero);api.scene().drawPlayer(hero.getContext('2d'),api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:PAINTED_ISLAND?3:1,walking:false,phase:0});motion=mountSparring({hero,foe,characterId:state().companions.active,zone:z,beast:b.transformed,boss:enemy.boss});requestAnimationFrame(fitBattle);}panel.innerHTML=`${local&&!presentation?'<small>Lv.'+e.level+'　♥ '+e.hp+'/'+playerStats(e.level).hp+'　EXP '+e.xp+'/'+nextXP(e.level)+'</small>':''}<strong>${enemy.boss?'👑 ':''}${enemy.name} · Lv.${enemy.level}</strong><label>♥ ${b.hp}/${enemy.hp}<progress max="${enemy.hp}" value="${b.hp}"></progress></label><p>${message}</p>`;supplyHint(panel);
+  if(b){reconcilePartyRound(b,team());view='battle';dialog.dataset.view='battle';const enemy=currentEnemy(state()),area=dialog.querySelector('.exp-field');if(!local||presentation){const hero=dialog.querySelector('.exp-player'),foe=portrait(foeArt(enemy),enemy.name,'exp-foe');area.append(foe,hero);for(const id of team()){
+    const ally=partyFigure(id,true);ally.classList.add('party-fighter');ally.classList.toggle('party-ready',b.phase==='attack'&&b.support?.[0]===id);area.append(ally);
+   }api.scene().drawPlayer(hero.getContext('2d'),api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:PAINTED_ISLAND?3:1,walking:false,phase:0});motion=mountSparring({hero,foe,characterId:state().companions.active,zone:z,beast:b.transformed,boss:enemy.boss});requestAnimationFrame(fitBattle);}panel.innerHTML=`${local&&!presentation?'<small>Lv.'+e.level+'　♥ '+e.hp+'/'+playerStats(e.level).hp+'　EXP '+e.xp+'/'+nextXP(e.level)+'</small>':''}<strong>${enemy.boss?'👑 ':''}${enemy.name} · Lv.${enemy.level}</strong><label>♥ ${b.hp}/${enemy.hp}<progress max="${enemy.hp}" value="${b.hp}"></progress></label><p>${message}</p>`;supplyHint(panel);
    if(b.phase==='transform'){area.classList.add('exp-transform');panel.append(button('🔊',()=>speak(z.transform)),Object.assign(document.createElement('p'),{className:'guardian-speech',textContent:z.transform}),button('🛡 準備好了',()=>{if(transaction(()=>acknowledgeTransform(state())))message='獸形：攻擊提升、防禦降低';render();}));panel.querySelector('.guardian-speech')?.setAttribute('data-forest-dialogue','');fitBattle();return;}
-   panel.insertAdjacentHTML('beforeend',`<h2>${b.phase==='attack'?'⚔ 我方攻擊':'🛡 守住這一回合'}</h2>`);
+   panel.insertAdjacentHTML('beforeend',`<h2>${b.phase==='attack'?(b.support?.length?'🤝 '+neighborhoods[b.support[0]].resident+'接力':'⚔ 我方攻擊'):'🛡 守住這一回合'}</h2>`);
    if(presentation){void mixed.show(panel,[generation,z.id,b.slot,b.turn].join('-'),(correct,hint)=>resolveAnswer(b,correct,hint));fitBattle();return;}
    if(b.question?.mode==='tone'&&!b.question.sourceId)b.question=null;
    if(b.question)showQuestion(panel,b);else{const retry=button(questionFailed?'↻ 重新載入題目':'⏳ 題目準備中',()=>{questionFailed=false;void prepareQuestion();});retry.dataset.questionLoad='';retry.disabled=loading;panel.append(retry,button('↩ 先離開挑戰',()=>depart(true)));if(!questionFailed)void prepareQuestion();}fitBattle();return;
@@ -415,7 +427,7 @@ export function createExpedition(api){
  }
  async function resolveAnswer(b,correct,hint){
    if(resolving||run()?.battle!==b)return;
-   const before=battleSnapshot(state()),previousLevel=before.level,previousPhase=b.phase,enemyName=currentEnemy(state()).name;const result=transaction(()=>answerExpedition(state(),correct));if(!result){if(saveFailed)render();return;}
+   const before=battleSnapshot(state()),previousLevel=before.level,previousPhase=b.phase,enemyName=currentEnemy(state()).name;const result=transaction(()=>answerExpedition(state(),correct,Math.random,team()));if(!result){if(saveFailed)render();return;}
    if(presentation)mixed.hide();
    const after=battleSnapshot(state());
    if(motion){resolving=true;dialog.dataset.resolving='true';dialog.focus({preventScroll:true});dialog.scrollTop=0;dialog.querySelectorAll('button').forEach(el=>el.disabled=true);const token=generation;const completed=await motion.play(result);resolving=false;dialog.dataset.resolving='false';if(!completed||token!==generation||!dialog.open)return;}

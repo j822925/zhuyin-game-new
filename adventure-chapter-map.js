@@ -1,3 +1,5 @@
+import {drawPartyMember} from './adventure-party-art.js';
+import {createFootTrail} from './adventure-travel-party.js';
 import {drawPaintedFrame} from './adventure-painted-actors.js';
 import {STARS,POS,QUESTS,openRoads} from './adventure-chapter-model.js';
 
@@ -24,13 +26,19 @@ export function routeTo(links,start,end){
  }
  return [];
 }
-export function mountShore(host,{chapter,paintHero,onArrive,onReturn}){
+export function mountShore(host,{chapter,party,paintHero,onArrive,onReturn}){
  const c=chapter(),clear=c.phase==='clear',world=document.createElement('div');world.className='bs-world';host.append(world);
  const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=650;canvas.setAttribute('aria-hidden','true');world.append(canvas);
  const {nodes,links}=graph(c),ctx=canvas.getContext('2d');
  let at=clear?fork:'s'+c.stars,xy=nodes.get(at).slice(),queue=[],destination=null,raf=0,last=0,dead=false,phase=0,face=0;
  const landscape=new Image();if(clear)landscape.src='assets/expedition/sand.webp';
  const point=id=>{const [x,y]=nodes.get(id);return [x*10,y*6.5];};
+ const trail=createFootTrail();
+ const onShore=p=>links.some(([a,b])=>{
+   const [x,y]=nodes.get(a),[bx,by]=nodes.get(b),dx=(bx-x)*1.5,dy=by-y;
+   const at=Math.max(0,Math.min(1,((p.x-x)*1.5*dx+(p.y-y)*dy)/(dx*dx+dy*dy||1)));
+   return Math.hypot((p.x-x)*1.5-dx*at,p.y-y-dy*at)<2.4;
+ });
  const markers=new Map();
  function walk(id){
    if(dead||destination)return;
@@ -79,7 +87,13 @@ export function mountShore(host,{chapter,paintHero,onArrive,onReturn}){
      const seconds=matchMedia('(prefers-reduced-motion: reduce)').matches?0:t/1000;
      drawPaintedFrame(ctx,id==='sand'?'crab':id==='bud'?'sprout':'cloud',Math.floor(seconds*6)%8,x*10+Math.sin(seconds)*18,y*6.5+13,60,Math.cos(seconds)>0);
    }
-   paintHero(ctx,{x:xy[0]*10,y:xy[1]*6.5+13,height:85,direction:face,phase,walking:!!queue.length});
+   const hero={y:xy[1],draw:()=>paintHero(ctx,{x:xy[0]*10,y:xy[1]*6.5+13,height:85,direction:face,phase,walking:!!queue.length})};
+   const walkers=[hero];
+   if(party?.members.length)for(const p of trail.follow('shore',{x:xy[0],y:xy[1]},face,6.7,party.members,onShore)){
+    const frame={row:p.direction===2?2:p.direction===0?0:1,col:p.moving&&!matchMedia('(prefers-reduced-motion: reduce)').matches?1+Math.floor(p.phase*7)%4:0,flip:p.direction===3};
+    walkers.push({y:p.y,draw:()=>drawPartyMember(ctx,p.id,p.x*10,p.y*6.5+13,77,frame)});
+   }
+   walkers.sort((a,b)=>a.y-b.y).forEach(p=>p.draw());
    raf=requestAnimationFrame(draw);
  }
  function key(e){

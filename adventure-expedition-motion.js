@@ -40,17 +40,19 @@ export function mountSparring({hero,foe,characterId,zone,beast=false,boss=true})
   const field=hero.parentElement,at=target==='hero'?hero:field.querySelector('.exp-foe'),r=at?.getBoundingClientRect(),base=field.getBoundingClientRect();if(!r)return;
   const el=document.createElement('span');el.className='spar-impact'+(guard?' spar-guard':'');el.textContent=text;el.style.cssText=`left:${r.left+r.width/2-base.left}px;top:${r.top+r.height*.45-base.top}px;--spar-color:${GUARDIAN_COLORS[zone.index]}`;field.append(el);later(()=>el.remove(),800);
  }
- function flight(target){
+ function flight(target,striker=hero){
   if(reduced.matches)return;const field=hero.parentElement,other=field.querySelector('.exp-foe');if(!other)return;
-  const a=(target==='hero'?other:hero).getBoundingClientRect(),b=(target==='hero'?hero:other).getBoundingClientRect(),base=field.getBoundingClientRect(),el=document.createElement('span');
+  const a=(target==='hero'?other:striker).getBoundingClientRect(),b=(target==='hero'?hero:other).getBoundingClientRect(),base=field.getBoundingClientRect(),el=document.createElement('span');
   el.className='spar-flight';el.textContent='✧';el.style.cssText=`left:${a.left+a.width/2-base.left}px;top:${a.top+a.height*.55-base.top}px;--fly-x:${b.left+b.width/2-a.left-a.width/2}px;--fly-y:${b.top+b.height*.55-a.top-a.height*.55}px;--spar-color:${GUARDIAN_COLORS[zone.index]}`;field.append(el);later(()=>el.remove(),500);
  }
  function release(ok){timers.forEach(clearTimeout);timers=[];const done=finish;finish=null;done?.(ok);}
  const hidden=()=>{if(document.hidden&&finish)release(true);};document.addEventListener('visibilitychange',hidden);
  return {
   play(result){release(false);const motion=turnMotion(result);return new Promise(resolve=>{
-   finish=resolve;playHero(motion.hero==='attack'?'attack':'idle');if(motion.foe==='attack')guardian?.play('attack');
-   if(result.damage)later(()=>flight(motion.target),reduced.matches?0:180);
+   const ally=result.ally&&hero.parentElement.querySelector('.party-fighter[data-ally="'+result.ally+'"]');
+   if(ally)ally.classList.add('party-strike');
+   finish=resolve;playHero(!ally&&motion.hero==='attack'?'attack':'idle');if(motion.foe==='attack')guardian?.play('attack');
+   if(result.damage)later(()=>flight(motion.target,ally||hero),reduced.matches?0:180);
    later(()=>{if(motion.foe==='hurt')guardian?.play('hurt');if(motion.hero==='hurt')playHero('hurt');effect(motion.target,result.damage?`${motion.guard?'🛡 ':''}−${result.damage}`:'再試試',motion.guard);},reduced.matches?0:520);
    if(result.won)later(()=>playHero('victory'),reduced.matches?0:1050);
    later(()=>release(true),reduced.matches?160:result.won?2200:1550);

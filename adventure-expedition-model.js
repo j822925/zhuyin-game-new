@@ -1,3 +1,4 @@
+import {partyIds,finishPartyStrike,reconcilePartyRound} from './adventure-travel-party.js';
 import {battleRewardLimit,earnedBattleReward} from './adventure-economy.js';
 import {zoneShop} from './data/zone-shops.js';
 import {ENEMIES,enemySpec} from './adventure-exploration-model.js';
@@ -36,6 +37,7 @@ export function sanitizeExpedition(raw){
   const r=raw.runs?.[z.id];if(!r||!Array.isArray(r.monsters)||![3,4,5].includes(r.monsters.length))continue;
   const run={id:typeof r.id==='string'?r.id.slice(0,80):z.id,visitClosed:r.visitClosed===true,monsters:r.monsters.map((m,i)=>({art:integer(m.art,0,5,i%6),mode:['single','spelling','tone'].includes(m.mode)?m.mode:'single',done:m.done===true})),complete:r.complete===true,battle:null};
   if(r.battle&&!run.complete){const b=r.battle,slot=integer(b.slot,0,run.monsters.length),boss=slot===run.monsters.length,spec=enemyStats(z,boss);if((boss&&run.monsters.every(m=>m.done))||(!boss&&!run.monsters[slot].done))run.battle={slot,hp:integer(b.hp,1,spec.hp,spec.hp),phase:['attack','defend','transform'].includes(b.phase)?b.phase:'attack',transformed:boss&&b.transformed===true,turn:integer(b.turn,0,99999),...(b.rewardRule===2?{rewardRule:2,correctAnswers:integer(b.correctAnswers,0,integer(b.turn,0,99999))}:{}),question:b.question&&typeof b.question==='object'?b.question:null};}
+  if(run.battle && run.battle.phase!=='defend' && partyIds(r.battle.support).length)run.battle.support=partyIds(r.battle.support);
   e.runs[z.id]=run;
  }
  for(const key of ['local-forest','local-grove']){const r=raw.runs?.[key],spec=ENEMIES.find(m=>m.id===r?.encounter);if(!spec||!r?.battle)continue;const b=r.battle,stats=enemyStats({...ZONES[0],level:spec.level===2?3:1});e.runs[key]={id:key,encounter:spec.id,monsters:[{art:0,mode:spec.mode,done:false}],complete:false,battle:{slot:0,hp:integer(b.hp,1,stats.hp,stats.hp),phase:b.phase==='defend'?'defend':'attack',transformed:false,turn:integer(b.turn,0,99999),...(b.rewardRule===2?{rewardRule:2,correctAnswers:integer(b.correctAnswers,0,integer(b.turn,0,99999))}:{}),question:b.question&&typeof b.question==='object'?b.question:null}};}
@@ -62,14 +64,17 @@ export function currentEnemy(state){
  return {...stats,stars:z.local?battleRewardLimit({mode:enemySpec(r.encounter).mode,chief:enemySpec(r.encounter).level===2}):battleRewardLimit({mode:boss?z.mode:m.mode,level:z.level,boss}),boss,name:z.local?enemySpec(r.encounter).name:boss?z.boss:MINIONS[m.art].name,mode:boss?z.mode:m.mode,art:boss?(b.transformed?z.beast:z.human):`assets/expedition/minions-${m.art}.webp`,attack:b.transformed?Math.ceil(stats.attack*1.15):stats.attack,defense:b.transformed?Math.max(0,stats.defense-2):stats.defense};
 }
 function gainXP(e,amount){e.xp+=amount;while(e.level<30&&e.xp>=nextXP(e.level)){e.xp-=nextXP(e.level);e.level++;e.hp=Math.min(playerStats(e.level).hp,e.hp+6);}if(e.level===30)e.xp=0;}
-export function answerExpedition(state,correct,rng=Math.random){
+export function answerExpedition(state,correct,rng=Math.random,members=[]){
  const e=state.expedition,r=e.runs[e.active],b=r?.battle,spec=currentEnemy(state);if(!b||!spec||b.phase==='transform')return {ok:false};
- const z=expeditionZone(e),stats=playerStats(e.level),result={ok:true,correct,phase:b.phase,damage:0,transformed:false,won:false,lost:false};
+ const z=expeditionZone(e),team=z.local?[]:members;reconcilePartyRound(b,team);
+ const stats=playerStats(e.level),result={ok:true,correct,phase:b.phase,damage:0,transformed:false,won:false,lost:false};
  if(b.phase==='attack'){
+  if(b.support?.length)result.ally=b.support[0];
+  const another=finishPartyStrike(b,team);
   result.damage=correct?Math.max(1,stats.attack-spec.defense):0;b.hp=Math.max(0,b.hp-result.damage);
   // A powerful hit still reveals the second form once, without restoring HP.
   if(spec.boss&&!b.transformed&&b.hp<=Math.ceil(spec.hp*.3)){b.hp=Math.max(1,b.hp);b.transformed=true;b.phase='transform';result.transformed=true;}
-  else b.phase='defend';
+  else b.phase=another?'attack':'defend';
  }else{result.damage=Math.max(1,spec.attack-stats.defense);if(correct)result.damage=Math.ceil(result.damage*.25);e.hp=Math.max(0,e.hp-result.damage);b.phase='attack';}
  b.correctAnswers=(b.correctAnswers||0)+Number(correct);b.turn++;b.question=null;
  if(e.hp<=0){result.lost=true;e.hp=stats.hp;state.life.nutrition.energy=0;delete e.runs[e.active];e.active=null;return result;}
@@ -77,11 +82,11 @@ export function answerExpedition(state,correct,rng=Math.random){
   if(spec.boss){r.complete=true;result.newFriend=!bossIsFriend(state,z.id);e.cards[z.id]={wins:Math.min(9999,(e.cards[z.id]?.wins||0)+1)};if(result.newFriend)result.card=z.id;result.friend=z.id;const gift=zoneShop(z.id)?.gift;if(gift&&rng()<BOSS_GIFT_CHANCE){if(state.furnitureOwned.includes(gift))result.giftOwned=gift;else{state.furnitureOwned.push(gift);result.gift=gift;}}}else {r.monsters[b.slot].done=true;if(z.local){r.complete=true;state.wins=Math.min(9999,state.wins+1);}}r.battle=null;}
  return result;
 }
-export function acknowledgeTransform(state){const b=state.expedition.runs[state.expedition.active]?.battle;if(b?.phase!=='transform')return false;b.phase='defend';return true;}
+export function acknowledgeTransform(state){const b=state.expedition.runs[state.expedition.active]?.battle;if(b?.phase!=='transform')return false;b.phase=b.support?.length?'attack':'defend';return true;}
 export function expeditionFood(state,id,cooked=false){
  const e=state.expedition,r=e.runs[e.active],b=r?.battle;if(b&&b.phase!=='attack')return false;
  const food=(cooked?RECIPES:RAW_FOOD)[id],stock=cooked?state.life.nutrition.meals:state.life.harvest,n=state.life.nutrition,max=playerStats(e.level).hp;
  decayEnergy(n);if(!food||!stock[id]||(n.energy>=100&&e.hp>=max))return false;
  stock[id]--;n.energy=Math.min(100,n.energy+food.energy);e.hp=Math.min(max,e.hp+Math.ceil(max*(cooked?.5:.1)));
- if(b){b.phase='defend';b.turn++;b.question=null;}return true;
+ if(b){delete b.support;b.phase='defend';b.turn++;b.question=null;}return true;
 }

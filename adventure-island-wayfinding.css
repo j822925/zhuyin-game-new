@@ -313,3 +313,29 @@ body .painted-gate[data-near=true] small,body .painted-gate:focus-visible small,
 .ground-star-dot:focus-visible{outline:2px solid #805d19}
 @media(prefers-reduced-motion:no-preference){.ground-star-dot span{animation:found-star-glow 2.7s ease-in-out infinite}}
 @keyframes found-star-glow{0%,100%{opacity:.72;transform:scale(.65)}50%{opacity:1;transform:scale(1.06)}}
+/* A rope ladder hangs from the cave's painted hoist down to the stone bridge. */
+#expedition .whale-rope-ladder{
+ position:absolute;left:85.08%;top:22.85%;width:1.95%;height:19.65%;pointer-events:none;
+ transform:skewX(1.45deg);border-inline:2px solid #796444;box-shadow:inset 1px 0 #cbb593,1px 0 #504536;
+ background:repeating-linear-gradient(to top,transparent 0% 6.2%,#503e2a 6.2% 6.9%,#b79b73 6.9% 7.69%);
+}
+
+/* Keep each resident's feet at the same anchor in streets, battles and dialogue. */
+.party-figure{display:inline-block;position:relative;aspect-ratio:120/144;pointer-events:none;vertical-align:middle}
+.party-figure>span{display:block;width:100%;height:100%;background-size:500% 300%;background-repeat:no-repeat}
+.party-follower,.party-fighter{position:absolute;transform:translate(-50%,-100%)}
+.party-fighter{z-index:7;filter:drop-shadow(0 2px 2px #40352e66)}
+.party-ready{filter:drop-shadow(0 0 4px #ffdc60)}
+@keyframes party-assist{0%,100%{translate:0 0}45%{translate:-16% -13%}72%{translate:-8% -4%}}
+.party-strike{animation:party-assist .52s ease-out;filter:drop-shadow(0 0 5px #ffe699)}
+#expedition .district-resident[hidden]{display:none}
+#expedition .party-swap .party-figure{height:2.4em;margin-right:.35em}
+.party-farewell{box-sizing:border-box;width:min(24rem,calc(100vw - 28px));padding:20px;border:2px solid #afaa86;border-radius:18px;text-align:center;color:#314c40;background:#fff9e9}
+.party-farewell::backdrop{background:#283e385c}
+.party-faces{display:flex;justify-content:center;gap:12px;margin-bottom:5px}
+.party-faces .party-figure{height:64px}
+.party-farewell strong{display:block}.party-farewell p{line-height:1.65;margin:8px auto 16px;max-width:21em}
+.party-farewell button{min-height:44px;padding:8px 24px;border-radius:12px}
+.baisha-chapter .party-chapter-line{display:flex;position:absolute;right:2%;bottom:21%;gap:3px;pointer-events:none}
+.party-chapter-line .party-figure{height:clamp(35px,7vh,78px)}
+@media(prefers-reduced-motion:reduce){.party-strike{animation:none;outline:2px solid #d7aa39;border-radius:50%}}
