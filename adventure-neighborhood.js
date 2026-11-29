@@ -1,5 +1,6 @@
 import {neighborhoods} from './data/island-neighborhoods.js';
 import {communityStreets} from './data/community-streets.js';
+import {walkingGround,stairPace} from './adventure-roaming-depth.js';
 
 function place(node,[x,y]){
  node.style.left=x+'%';
@@ -27,6 +28,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  const area=neighborhoods[id],street=communityStreets[id];
  const resident=home?.host??area.resident, sprite=home?.sprite??area.sprite;
  const lines=home?[home.line]:area.lines;
+ const terrain=home?'home':'community';
  const patrol=home?[[48,76],[54,77],[59,80],[54,82]]:street.patrol;
  let x=patrol[0][0],y=patrol[0][1],next=1,sign=1,waiting=0,paused=false,phase=0;
  header.replaceChildren(Object.assign(document.createElement('strong'),{textContent:home?.name??area.name}));
@@ -53,14 +55,17 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  const figure=document.createElement('span');
  Object.assign(figure.style,{display:'block',height:'100%',aspectRatio:'120 / 144',backgroundImage:'url("assets/resident-homes/walk-'+sprite+'.webp")',backgroundSize:'500% 300%',backgroundRepeat:'no-repeat',position:'relative',pointerEvents:'none'});
  const shadow=document.createElement('span');
- Object.assign(shadow.style,{position:'absolute',width:'43%',height:'7%',bottom:'-1%',borderRadius:'50%',background:'#403b4638',pointerEvents:'none'});
+ Object.assign(shadow.style,{position:'absolute',width:'43%',height:'7%',bottom:'-2%',borderRadius:'50%',background:'#403b4638',pointerEvents:'none'});
  const name=document.createElement('small');name.textContent='💬 '+resident;
  actor.append(shadow,figure,name);world.append(actor);panel.hidden=true;
- function paint(row,col,mirror){
-  place(actor,[x,y]);actor.style.zIndex=String(Math.round(y));
+ function paint(row,col,mirror,dx=0,dy=0){
+  const ground=walkingGround(terrain,id,x,y,!!(dx||dy),dx,dy);
+  place(actor,[ground.x,ground.y]);actor.style.zIndex=String(Math.round(ground.y));
   actor.dataset.footX=x.toFixed(2);actor.dataset.footY=y.toFixed(2);
-  actor.style.height=(home?11+y*.035:3.8+y*.036)+'%';
-  actor.style.width='auto';actor.style.aspectRatio='120 / 144';
+  // The walking atlas fits a 138px figure in a 144px frame.
+  actor.style.height=ground.height*144/138+'%';
+  if(col&&ground.stride!==undefined)col=1+Math.floor(ground.stride*2)%4;
+  if(ground.onLadder){row=2;mirror=false;}
   figure.style.backgroundPosition=(col*25)+'% '+(row*50)+'%';
   figure.style.transform=mirror?'scaleX(-1)':'none';
  }
@@ -84,9 +89,11 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  return (dt,reduced)=>{
   if(paused||!panel.hidden||waiting>0){waiting=Math.max(0,waiting-dt);paint(row,0,mirror);return;}
   const [gx,gy]=patrol[next],dx=gx-x,dy=gy-y,d=Math.hypot(dx*1.5,dy);
-  const step=Math.min(dt*(home?2.3:3.5),d);
+  const speed=home?2.3:3.5;
+  const pace=d?stairPace(terrain,id,x,y,dx/d*speed,dy/d*speed):1;
+  const step=Math.min(dt*speed*pace,d);
   if(d){x+=dx*step/d;y+=dy*step/d;row=Math.abs(dx)*1.5>Math.abs(dy)?1:dy>0?0:2;mirror=row===1&&dx<0;}
-  phase+=dt;paint(row,reduced?0:1+Math.floor(phase*5)%4,mirror);
+  phase+=dt;paint(row,reduced?0:1+Math.floor(phase*5)%4,mirror,dx,dy);
   if(step>=d){if(next===patrol.length-1||next===0){sign=-sign;waiting=1.4;}next+=sign;}
  };
 }

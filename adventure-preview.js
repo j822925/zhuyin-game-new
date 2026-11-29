@@ -1,5 +1,6 @@
 import {createGroundCoins} from './adventure-ground-coins.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
+import {stairPace} from './adventure-roaming-depth.js';
 import {furnitureFor} from './data/home-furniture.js';
 import {STUDY_BEASTS,beastPosition,hitStudyBeast} from './adventure-island-actors.js';
 import {createIslandStudy} from './adventure-island-study.js';
@@ -129,7 +130,7 @@ function syncEnergyAccess(){
 $('companions-open').addEventListener('click',e=>{e.preventDefault();if(!hasEnergy(state)){needFood();return;}companions.open();});
 installAdventureControls();
 if(PAINTED_ISLAND){
- const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./adventure-island-wayfinding.css?v=20261129-groundstars',import.meta.url);document.head.append(sheet);
+ const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./adventure-island-wayfinding.css?v=20261129-depth1',import.meta.url);document.head.append(sheet);
  monsterButton.textContent='⚔';monsterButton.classList.add('near-challenge');
 }
 function stopMoving(){route=[];arrival=null;keys.clear();joystick.reset();if(scene){scene.player.moving=false;scene.player.phase=0;scene.marker=null;}}
@@ -170,23 +171,31 @@ function move(dt){
   if(chapter?.busy||studyBattle.busy||mapZoom.active){scene.player.moving=false;return;}
   if(switching||scene.editing||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||(life.busy||(kitchen.busy||rest?.busy))||(round&&round.phase!=='approach')){scene.player.moving=false;return;}
   const p=scene.player,before={x:p.x,y:p.y};
+  function walkTime(vx,vy){
+    if(!PAINTED_ISLAND||scene.area!=='island')return dt;
+    const ux=100/ISLAND_WORLD.width,uy=100/ISLAND_WORLD.height;
+    return dt*stairPace('island',null,p.x*ux,p.y*uy,vx*ux,vy*uy);
+  }
   let dx=joystick.input.x,dy=joystick.input.y;
   if(!joystick.input.active){
     dx=0;dy=0;for(const key of keys){const direction=directions[keyDirections[key]];if(direction){dx+=direction[0];dy+=direction[1];}}
     const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
   }
   if((joystick.input.active||dx||dy)&&!round){
-    route=[];arrival=null;scene.marker=null;const step=150*dt,mx=dx*step,my=dy*step;
+    route=[];arrival=null;scene.marker=null;const step=150*walkTime(dx*150,dy*150),mx=dx*step,my=dy*step;
     if(canWalk(p.x+mx,p.y+my)){p.x+=mx;p.y+=my;}
     else {if(canWalk(p.x+mx,p.y))p.x+=mx;if(canWalk(p.x,p.y+my))p.y+=my;}
     if(dx||dy)p.direction=face(dx,dy);
   }else if(route.length){
-    const q=route[0],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),step=Math.min(d,155*dt);
+    const q=route[0],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),step=d?Math.min(d,155*walkTime(dx/d*155,dy/d*155)):0;
     if(d>.01){p.direction=face(dx,dy);p.x+=dx/d*step;p.y+=dy/d*step;}
     if(d<=step+.1){p.x=q.x;p.y=q.y;route.shift();}
     if(!route.length){scene.marker=null;const cb=arrival;arrival=null;cb?.();}
   }
   const distance=Math.hypot(p.x-before.x,p.y-before.y);p.moving=distance>.001;p.phase+=distance*Math.PI*2/WALK_CYCLE_DISTANCE;if(!p.moving)p.phase=0;walked+=distance;
+  if(PAINTED_ISLAND&&scene.area==='island'){
+    p.groundDX=(p.x-before.x)/ISLAND_WORLD.width;p.groundDY=(p.y-before.y)/ISLAND_WORLD.height;
+  }
   if(chapter&&scene.area==='island'&&distance>0&&!exitsBlocked())chapter.step(before,p);
   if(walked>90&&!state.visited){state.visited=true;save();renderState();}
 }

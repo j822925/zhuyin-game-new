@@ -1,5 +1,6 @@
 import {returnedCoinLine} from './adventure-ground-coins.js';
 import {communityStreets} from './data/community-streets.js';
+import {walkingGround,stairPace,ladderVelocityX} from './adventure-roaming-depth.js';
 import {mixedBattleWidget} from './adventure-mixed-widget.js';
 import {communityZoom} from './adventure-community-camera.js';
 import {battleSnapshot} from './adventure-battle-presentation.js';
@@ -144,10 +145,6 @@ export function createExpedition(api){
    world.style.width=(village?.width??width)+'px';world.style.height=(village?.height??height)+'px';
    world.style.left=(village?.left??camera(fw,width,position.x,.5))+'px';world.style.top=(village?.top??camera(fh,height,position.y,.62))+'px';
    if(view==='intro'&&world.dataset.introWidth!==fw+','+fh){world.dataset.introWidth=fw+','+fh;fitIntro();}
-   if(village){
-    cv.style.height=(village.height*(currentHome ? .135+position.y*.0004 : .041+position.y*.0004))+'px';cv.style.width='auto';
-    world.style.setProperty('--resident-height',(village.height*(.036+fieldLayout(z.id).resident[1]*.00035))+'px');
-   }
   }
   refreshCoins?.();
   if(updateResident)updateResident(dt,api.scene().reduced.matches);
@@ -155,7 +152,32 @@ export function createExpedition(api){
    const {action}=arrival;arrival=null;action();cancelAnimationFrame(raf);raf=requestAnimationFrame(drawPlayer);return;
   }
   if(cv&&!local&&!(view==='battle'&&motion)){let moving=false,dx=0,dy=0;
-   if(roaming()&&(!isVillage()||dialog.querySelector('.exp-panel').hidden)){dx=(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0);dy=(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0);if(joystick){dx=joystick.x;dy=joystick.y;}if(dx||dy){cancelArrival();steps=[];target=null;const len=Math.hypot(dx,dy),p={x:position.x+dx/len*dt*16,y:position.y+dy/len*dt*22};const old=position;for(const step of [p,{x:p.x,y:old.y},{x:old.x,y:p.y}]){if((step.x!==old.x||step.y!==old.y)&&canRoam(step)){position=step;moving=true;break;}}dx=position.x-old.x;dy=position.y-old.y;}else if(target){dx=target.x-position.x;dy=target.y-position.y;const d=Math.hypot(dx,dy);if(d>.3){const step=Math.min(d,dt*18),p={x:position.x+dx/d*step,y:position.y+dy/d*step};if(canRoam(p)){position=p;moving=true;}else {cancelArrival();target=null;steps=[];}}else target=steps.shift()||null;}
+   const area=currentHome?'home':view;
+   if(roaming()&&(!isVillage()||dialog.querySelector('.exp-panel').hidden)){
+    dx=(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0);
+    dy=(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0);
+    if(joystick){dx=joystick.x;dy=joystick.y;}
+    const old=position;
+    const pace=(vx,vy)=>PAINTED_ISLAND?stairPace(area,z.id,old.x,old.y,vx,vy):1;
+    if(dx||dy){
+     cancelArrival();steps=[];target=null;
+     const len=Math.hypot(dx,dy),vy=dy/len*22;
+     const vx=PAINTED_ISLAND?ladderVelocityX(area,z.id,old.x,old.y,dx/len*16,vy):dx/len*16;
+     const time=dt*pace(vx,vy);
+     const p={x:old.x+vx*time,y:old.y+vy*time};
+     for(const step of [p,{x:p.x,y:old.y},{x:old.x,y:p.y}]){
+      if((step.x!==old.x||step.y!==old.y)&&canRoam(step)){position=step;break;}
+     }
+    }else if(target){
+     const tx=target.x-old.x,ty=target.y-old.y,d=Math.hypot(tx,ty);
+     if(d>.001){
+      const step=Math.min(d,dt*18*pace(tx/d*18,ty/d*18));
+      const p=step===d?target:{x:old.x+tx/d*step,y:old.y+ty/d*step};
+      if(canRoam(p)){position=p;if(step===d)target=steps.shift()||null;}
+      else{cancelArrival();target=null;steps=[];}
+     }else target=steps.shift()||null;
+    }
+    dx=position.x-old.x;dy=position.y-old.y;moving=!!(dx||dy);
     if(isVillage()){
      const [x,y]=currentHome?[50,94]:fieldLayout(z.id).return;
      if(moving&&Math.hypot(position.x-x,position.y-y)<2.3){leaveNeighborhood();return;}
@@ -174,7 +196,19 @@ export function createExpedition(api){
    }
    paintFieldFigure(dialog.querySelector('.painted-guardian'), api.scene().reduced.matches ? 0 : now/1000);
    if(moving)playerFacing=walkingFacing(dx,dy,playerFacing);
-   if(view!=='battle'&&view!=='intro'){cv.style.left=position.x+'%';cv.style.top=position.y+'%';}cv.style.zIndex=Math.round(view==='battle'?54:position.y);const c=cv.getContext('2d');c.clearRect(0,0,180,200);api.scene().drawPlayer(c,api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:view==='intro'?3:playerFacing,walking:moving,phase:now/100});
+   const ground=PAINTED_ISLAND&&roaming()?walkingGround(area,z.id,position.x,position.y,moving,dx,dy):null;
+   if(ground?.onLadder)playerFacing=2;
+   if(view!=='battle'&&view!=='intro'){
+    cv.style.left=(ground?.x??position.x)+'%';cv.style.top=(ground?.y??position.y)+'%';
+   }
+   if(ground){
+    // The feet in this 200px frame are at row 192. The drawing is 166px tall.
+    cv.style.height=ground.height*200/166+'%';cv.style.width='auto';
+    cv.style.transform='translate(-50%,-96%)';
+   }
+   cv.style.zIndex=Math.round(view==='battle'?54:ground?.y??position.y);
+   const c=cv.getContext('2d');c.clearRect(0,0,180,200);
+   api.scene().drawPlayer(c,api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:view==='intro'?3:playerFacing,walking:moving&&!api.scene().reduced.matches,phase:ground?.stride===undefined?now/100:ground.stride*Math.PI});
    dialog.dataset.playerFacing=String(playerFacing);dialog.dataset.playerX=position.x.toFixed(1);dialog.dataset.playerY=position.y.toFixed(1);
   }else if(cv&&local&&!presentation){const at=api.scene().toScreen(api.scene().player.x,api.scene().player.y);cv.style.left=at.x+'px';cv.style.top=at.y+'px';}
   raf=requestAnimationFrame(drawPlayer);

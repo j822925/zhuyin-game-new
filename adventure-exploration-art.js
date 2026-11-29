@@ -1,4 +1,5 @@
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
+import {walkingGround} from './adventure-roaming-depth.js';
 import {STUDY_BEASTS,beastPosition,drawStudyBeast} from './adventure-island-actors.js';
 import {ENEMIES,GROVE_WORLD,ISLAND_WORLD,DESTINATIONS} from './adventure-exploration-model.js';
 const pending=new WeakMap();
@@ -53,7 +54,18 @@ export function drawExploration(c,art,state,scene,now,battle,star){
  c.drawImage(art.exploration[grove?'grove':'island'],0,0,size.width,size.height);
  if(!grove&&!PAINTED_ISLAND){const im=art.exploration.seeds,shop=DESTINATIONS.find(d=>d.id==='seeds'),h=246;c.drawImage(im,shop.x-im.width/im.height*h/2,shop.y-h,im.width/im.height*h,h);}
  const things=[],casting=scene.castAt?Math.min(1,(now-scene.castAt)/1050):0;
- things.push({y:p.y,draw:()=>scene.drawPlayer(c,art,{x:p.x,y:p.y,height:grove?116:90,outfit:state.outfit,direction:p.direction,walking:p.moving&&!scene.reduced.matches,phase:p.phase,wand:state.wand,casting})});
+ const hero={
+  x:p.x,y:p.y,height:grove?116:90,direction:p.direction,phase:p.phase,
+  walking:p.moving&&!scene.reduced.matches,outfit:state.outfit,wand:state.wand,casting
+ };
+ if(PAINTED_ISLAND&&!grove){
+  const ground=walkingGround('island',null,p.x/size.width*100,p.y/size.height*100,p.moving,p.groundDX,p.groundDY);
+  hero.x=ground.x*size.width/100;
+  hero.y=ground.y*size.height/100;
+  hero.height=ground.height*size.height/100;
+  if(ground.stride!==undefined)hero.phase=ground.stride*Math.PI;
+ }
+ things.push({y:hero.y,draw:()=>scene.drawPlayer(c,art,hero)});
  if(!grove)scene.chapterPost?.draw(c,art,scene,things,clock);
  if(!grove)for(const b of STUDY_BEASTS){
    if(scene.studyBeastCooldown?.has(b.id))continue;

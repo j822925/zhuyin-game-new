@@ -154,7 +154,15 @@ body .painted-gate[data-near=true] small,body .painted-gate:focus-visible small,
 @media(max-height:520px){.writing-battle[data-mode=reading] .study-keys{grid-template-columns:repeat(10,1fr)}.writing-battle .study-keys button{min-height:25px}}
 
 #expedition[data-view=community] .exp-field{touch-action:none;background:#727e66}
-#expedition[data-view=community] .district-resident img{height:var(--resident-height);width:auto}
+#expedition[data-view=community] .district-resident{
+ min-height:0;min-width:0;width:auto;aspect-ratio:120/144;
+ /* The standing sole is at row 142 in a 144px frame. */
+ transform:translate(-50%,-98.6111%);
+}
+#expedition[data-view=community] .district-resident::before{
+ content:'';position:absolute;left:50%;bottom:0;transform:translateX(-50%);
+ width:max(100%,44px);height:max(100%,44px);
+}
 #expedition[data-view=community] .district-resident small{position:absolute;top:100%;font-size:12px}
 #expedition[data-view=community] .district-resident .work-prop{font-size:clamp(10px,1vw,15px)}
 
