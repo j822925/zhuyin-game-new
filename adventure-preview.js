@@ -28,7 +28,7 @@ import {ensureExplorationArt} from './adventure-exploration-art.js';
 import {createShop} from './adventure-cart-ui.js';
 import {createExplorationUI} from './adventure-exploration-ui.js';
 import {encounterDeck,challengeChoices,expectedAnswer,challengePrompt} from './adventure-encounters.js';
-import {AREA_EXITS,createExitProximity} from './adventure-exits.js';
+import {AREA_EXITS,createExitProximity,atDistrictGate} from './adventure-exits.js';
 const exitProximity=createExitProximity();
 const studyBeastCooldown=new Set();
 import {createBattlePresentation} from './adventure-battle-presentation.js';
@@ -151,6 +151,7 @@ function exitsBlocked(){return studyBattle.busy||!scene||switching||scene.editin
 function enterExit(id){
  if(exitsBlocked())return;
  const e=AREA_EXITS[scene.area]?.find(e=>e.id===id);if(!e)return;
+ if(e.approach&&!atDistrictGate(scene.player,e)){exploration.hideOffer();return;}
  stopMoving();
  if(e.target==='destination'){const landing=DESTINATIONS.find(d=>d.id===id)?.entry||e;scene.player.x=landing.x;scene.player.y=landing.y;exitProximity.reset(scene.area,scene.player);exploration.openDestination(id);return;}
  if(e.target==='pond'||e.target==='farm'){life.visit(e.target);return;}
@@ -235,13 +236,11 @@ function tick(now){
   if(expedition?.busy&&!expedition.localBattle||shop?.busy)return;
   if(chapter?.busy)return;
   move(dt);
-  const nearby=exitProximity.poll(scene.area,scene.player,exitsBlocked()||mapZoom.active);
+  // A walk to a point beyond a gate can pass it without entering or latching it.
+  const walkGoal=PAINTED_ISLAND&&scene.area==='island'&&route.at(-1);
+  const nearby=exitProximity.poll(scene.area,scene.player,exitsBlocked()||mapZoom.active,walkGoal);
   if(nearby){
-    // A tap beyond a doorway can follow its road without interrupting the walk.
-    const goal=PAINTED_ISLAND&&scene.area==='island'&&route.at(-1);
-    if(!goal||Math.hypot(goal.x-nearby.x,goal.y-nearby.y)<=nearby.radius){
-      if(nearby.interaction==='offer')exploration.offerDestination(nearby.id,true);else enterExit(nearby.id);
-    }
+    if(nearby.interaction==='offer')exploration.offerDestination(nearby.id,true);else enterExit(nearby.id);
   }
   if(scene.area==='grove')advanceEncounters(scene.encounters,dt,!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||switching);
   else if(scene.area==='forest')advanceMonster(scene.monster,dt,!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||(life.busy||(kitchen.busy||rest?.busy))||isInterior(scene.area)||scene.area==='farm'||monsterHovered||switching);
@@ -263,6 +262,13 @@ async function init(){
 }
 $('load-retry').addEventListener('click',init);
 function tapIsland(at){
+  if(PAINTED_ISLAND){
+   if(exitsBlocked()||chapter?.busy)return;
+   const door=DESTINATIONS.find(d=>{const p=d.threshold||d;return Math.abs(at.x-p.x)<45&&Math.abs(at.y-p.y)<48;});
+   if(door){exploration.selectDestination(door.id);return;}
+   stopMoving();
+   exploration.hideOffer();
+  }
   if(chapterPost?.tap(at))return;
   const t=scene.reduced.matches?0:performance.now()/1000,hit=hitStudyBeast(at,t,studyBeastCooldown);
   if(hit){
@@ -270,10 +276,6 @@ function tapIsland(at){
     if(!PAINTED_ISLAND||Math.hypot(p.x-scene.player.x,p.y-scene.player.y)<=145)approachStudyBeast(hit);
     else walkTo({x:p.x,y:p.y+24});
     return;
-  }
-  if(PAINTED_ISLAND){
-   const door=DESTINATIONS.find(d=>{const p=d.threshold||d;return Math.abs(at.x-p.x)<45&&Math.abs(at.y-p.y)<48;});
-   if(door){exploration.offerDestination(door.id);return;}
   }
   walkTo(at);
 }
@@ -397,7 +399,7 @@ expedition=createExpedition({chapter,presentation,groundCoins,openShop:(id,onRet
 const guardianCardsButton=document.createElement('button');guardianCardsButton.id='guardian-cards-open';guardianCardsButton.className='adventure-control';guardianCardsButton.dataset.uiIcon='🃏';guardianCardsButton.dataset.uiLabel='好友卡';guardianCardsButton.textContent='守護者好友卡';guardianCardsButton.setAttribute('aria-label','守護者好友卡');guardianCardsButton.onclick=()=>expedition.openCards();document.querySelector('.world-actions').append(guardianCardsButton);
 shop=createShop({state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||wardrobe.open||companions?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||visits?.busy||exploration?.busy});
 visits=createIslandVisits({state:()=>state,art:()=>art,save,stop:stopMoving,toast,apply:next=>{state=sanitizeState(next);renderState();}});
-exploration=createExplorationUI({study:approachStudyBeast,visits:()=>visits.open(),state:()=>state,scene:()=>scene,enter:enterExit,switchArea,shop:id=>shop.open(id),expedition:(id,options)=>expedition.open(id,options),battle:m=>startBattle(m),stop:stopMoving,blocked:()=>!scene||!!round||switching||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||visits?.busy||exploration?.busy});
+exploration=createExplorationUI({study:approachStudyBeast,visits:()=>visits.open(),state:()=>state,scene:()=>scene,enter:enterExit,switchArea,shop:id=>shop.open(id),expedition:(id,options)=>expedition.open(id,options),battle:m=>startBattle(m),stop:stopMoving,walkTo,toast,blocked:()=>exitsBlocked()||chapter?.busy});
 function openDecor(){decor.open();}
 function closeDecor(){decor.close();decorPointer=null;}
 function selectFurniture(id){decor.select(id);}
