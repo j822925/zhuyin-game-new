@@ -1,4 +1,6 @@
 import {GUARDIAN_EYES,GUARDIAN_COLORS,blinkAmount,guardianPose,turnMotion} from './data/expedition-motion.js';
+import {GUARDIAN_PORTRAITS} from './data/guardian-portraits.js';
+import {createPortraitCloth,drawGuardianBlink} from './adventure-guardian-portrait.js';
 import {battleCharacter} from './data/battle-catalog.js';
 
 // A local puppet, not a new image sequence. The original face/art stays intact;
@@ -6,20 +8,19 @@ import {battleCharacter} from './data/battle-catalog.js';
 export function mountGuardian(image,{zone,beast=false,boss=true}={}){
  const canvas=document.createElement('canvas');canvas.className='guardian-motion';canvas.setAttribute('aria-hidden','true');
  const host=document.createElement('span');host.className=image.className+' guardian-art';image.className='guardian-picture';image.replaceWith(host);host.append(image,canvas);
- const c=canvas.getContext('2d'),eyes=boss?(GUARDIAN_EYES[zone?.id]?.[beast?'beast':'human']||[]):[],seed=(zone?.index||0)+(beast?13:0),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const human=boss&&!beast&&GUARDIAN_PORTRAITS[zone?.id];
+ const portrait=human&&human.art===zone.human?human:null;
+ let cloth=null;
+ const c=canvas.getContext('2d'),eyes=portrait?portrait.eyes:boss?(GUARDIAN_EYES[zone?.id]?.[beast?'beast':'human']||[]):[],seed=(zone?.index||0)+(beast?13:0),reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let dead=false,raf=0,last=0,action='idle',started=0,ready=false;
- function loaded(){if(dead||!image.naturalWidth)return;canvas.width=image.naturalWidth+80;canvas.height=image.naturalHeight+40;ready=true;host.classList.add('guardian-ready');}
+ function loaded(){if(dead||!image.naturalWidth)return;canvas.width=image.naturalWidth+80;canvas.height=image.naturalHeight+40;cloth=portrait?createPortraitCloth(image,portrait):null;ready=true;host.classList.add('guardian-ready');}
  image.addEventListener('load',loaded);if(image.complete)loaded();
  function draw(now){if(dead)return;raf=requestAnimationFrame(draw);if(document.hidden||now-last<1000/24||!host.getClientRects().length||!ready)return;last=now;
   const t=Math.min(1,(now-started)/900);if(t===1)action='idle';const clock=now/1000,p=guardianPose(action,t,clock,reduced.matches),w=image.naturalWidth,h=image.naturalHeight;
-  c.clearRect(0,0,canvas.width,canvas.height);c.save();c.translate(canvas.width/2+p.x,h+20+p.y);c.rotate(p.angle);c.scale(1,p.stretch);c.translate(-w/2,-h);c.drawImage(image,0,0);
+  c.clearRect(0,0,canvas.width,canvas.height);c.save();c.translate(canvas.width/2+p.x,h+20+p.y);c.rotate(p.angle);c.scale(1,p.stretch);c.translate(-w/2,-h);c.drawImage(cloth&&!reduced.matches?cloth(clock):image,0,0);
   const blink=reduced.matches?0:blinkAmount(clock,seed);canvas.dataset.blink=blink>.75?'closed':'open';canvas.dataset.action=action;
-  if(blink>0)for(const [x,y,ew,eh] of eyes){
-   c.save();c.beginPath();c.ellipse(x+ew/2,y+eh/2,ew/2,eh/2+.6,0,0,Math.PI*2);c.clip();
-   const lid=eh*blink*.52,open=Math.max(.8,eh-lid*2);
-   c.drawImage(image,x,y-2,ew,2,x,y,ew,lid+.5);c.drawImage(image,x,y+eh,ew,2,x,y+eh-lid,ew,lid+.5);
-   c.drawImage(image,x,y,ew,eh,x,y+lid,ew,open);c.restore();
-  }c.restore();
+  drawGuardianBlink(c,image,eyes,blink);
+  c.restore();
  }
  raf=requestAnimationFrame(draw);
  return {play(next){action=next;started=performance.now();},dispose(){dead=true;cancelAnimationFrame(raf);image.removeEventListener('load',loaded);host.replaceWith(image);}};

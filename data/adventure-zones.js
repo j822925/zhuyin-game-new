@@ -1,3 +1,5 @@
+import {PAINTED_ISLAND} from '../adventure-island-pilot.js';
+import {GUARDIAN_PORTRAITS} from './guardian-portraits.js';
 const rows=[
  ['bud','花芽原野',1,3,500,445,'stone','花冠之主','single','先聽聽森林的聲音吧。','讓你看看花冠下的祕密！'],
  ['stone','咕咕石巷',3,6,622,345,'stone','石堡公爵','spelling','石巷的謎題，你準備好了嗎？','石翼，展開！'],
@@ -12,6 +14,10 @@ const rows=[
 ];
 export const ZONES=rows.map(([id,name,level,maxLevel,x,y,scene,boss,mode,intro,transform],i)=>({id,name,level,maxLevel,x:x*2,y:y*2,scene,boss,mode,intro,transform,index:i,minions:3,icon:['🌿','🏰','🐚','⛵','🦪','🐋','🪨','🏮','🌟','🐉'][i],human:`assets/expedition/jrpg-${i<5?'a':'b'}-${i%5}.webp`,beast:`assets/expedition/boss-${i<5?'a':'b'}-${i%5}.webp`}));
 export const zoneById=id=>ZONES.find(z=>z.id===id);
+if(PAINTED_ISLAND)for(const zone of ZONES){
+ const portrait=GUARDIAN_PORTRAITS[zone.id];
+ if(portrait)zone.human=portrait.art;
+}
 ZONES.find(z=>z.id==='shell').beast='assets/expedition/shell-beast.webp';
 export const MINIONS=[
  {name:'嫩芽團子',art:0},{name:'咕咕石寶',art:1},{name:'沙沙蟹',art:2},

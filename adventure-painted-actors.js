@@ -1,3 +1,7 @@
+import {PAINTED_ISLAND} from './adventure-island-pilot.js';
+import {GUARDIAN_PORTRAITS} from './data/guardian-portraits.js';
+import {paintGuardianPortrait} from './adventure-guardian-portrait.js';
+
 // Every sheet has four columns and two rows with a shared ground line.
 export const FIELD_CREATURES = ['sprout','pebble','crab','cloud','snail','calf'];
 const sheets = new Map();
@@ -44,6 +48,11 @@ export function paintFieldFigure(host, seconds, faceRight = false) {
   if (!host) return;
   const canvas = host.lastElementChild;
   const guardian = host.classList.contains('painted-guardian');
+  const profile = PAINTED_ISLAND && guardian && GUARDIAN_PORTRAITS[canvas.dataset.figure];
+  if (profile) {
+    paintGuardianPortrait(host,seconds,faceRight,profile);
+    return;
+  }
   const frame = Math.floor(seconds * (guardian ? 3.5 : 7)) % 8;
   const key = frame + '/' + faceRight;
   if (canvas.dataset.pose === key) return;
