@@ -8,7 +8,7 @@ import {BRIDGE_END,BRIDGE_RETURN,QUESTS,allFriends,bridgeEntered,openRoads,quest
 
 const fixture=()=>{const s=freshState();s.expedition.level=30;return s;};
 const question={prompt:'選星光',choices:['✦','☀'],answer:'✦',audio:''};
-function finish(s,c){let n=0;while(c.battle&&n++<65){c.battle.question={...question};assert.notEqual(answerChallenge(s,c,true),'lost');}assert(!c.battle);return n;}
+function finish(s,c){let n=0;while(c.battle&&n++<65){c.battle.question={...question};assert.notEqual(answerChallenge(s,c,true,['bud']),'lost');}assert(!c.battle);return n;}
 
 test('ten distinct friends, bridge end and optional promise',()=>{
  const s=fixture(),c=freshChapter(),base=structuredClone(s);
@@ -48,12 +48,12 @@ test('two devices finishing different errands retain both and the latest wallet'
  live.state.chapter.quests.sand='done';live.stars=25;live.revision++;
  assert(await sync.flush());assert(rebased);assert.equal(live.state.stars,25);assert.deepEqual(live.state.chapter.quests,{bud:'done',sand:'done'});
 });
-test('mail collection in either order and fixed skill damage',()=>{
+test('mail collection and legacy in-progress sand battles keep their existing rewards and skills',()=>{
  for(const order of [['leaf','mud'],['mud','leaf']]){const c=freshChapter();assert(mailbox(c,'accept'));for(const id of order){assert(mailbox(c,id));assert(!mailbox(c,id));}
  assert(mailbox(c,'post'));assert(mailbox(c,'recruit'));assert(cleanChapter(c).mail.partner);assert(mailbox(c,'toggle'));assert(!c.mail.partner);}
  for(const [level,partner,skill,count] of [[1,false,false,11],[6,false,true,9],[6,true,true,7],[15,false,false,9],[15,false,true,7],[15,true,true,5]]){
    const s=fixture();s.companions.active='fox';s.expedition.level=level;const c=freshChapter();Object.assign(c,{phase:'clear',island:'baisha',quests:{sand:'active'}});
-   if(partner)Object.assign(c.mail,{stage:'friend',partner:true,letters:3});assert(beginChallenge(s,c,'sand'));let n=0;
+   if(partner)Object.assign(c.mail,{stage:'friend',partner:true,letters:3});assert(beginChallenge(s,c,'sand'));delete c.battle.balanceVersion;c.battle.hp=81;let n=0;
    while(c.battle&&n++<20){if(skill)prepareSkill(s,c.battle);c.battle.question={...question};answerChallenge(s,c,true);}
    assert.equal(n,count);assert.equal(c.quests.sand,'item');
  }

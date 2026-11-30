@@ -56,9 +56,10 @@ test('footprint followers turn along the actual L-shaped road, stop and reset at
  assert.deepEqual(trail.follow('new',{x:20,y:40},1,3,[],lane),[]);
 });
 test('existing bridge encounters give each resident a separately answered strike before enemy defense',()=>{
- const s=freshState(),c=freshChapter();c.phase='star';c.island='baisha';c.stars=3;assert(beginChallenge(s,c,'fog'));
+ const s=freshState(),c=freshChapter();s.expedition.level=30;c.phase='star';c.island='baisha';c.stars=3;assert(beginChallenge(s,c,'fog'));
  const solve=(ok)=>{c.battle.question={prompt:'題',answer:'答',choices:['答']};return answerChallenge(s,c,ok,team);};
- assert.equal(solve(true),'hit');assert.equal(c.battle.hp,2);assert.deepEqual(cleanChapter(c).battle.support,team);
- assert.equal(solve(false),'miss');assert.equal(c.battle.hp,2);assert.deepEqual(c.battle.support,['stone']);assert.equal(solve(true),'hit');assert.equal(c.battle.turn,'defend');assert.equal(c.battle.hp,1);
- assert.equal(solve(true),'hit');assert.equal(solve(true),'won');assert.equal(c.phase,'clear');
+ assert.equal(solve(true),'hit');assert.equal(c.battle.hp,430);assert.deepEqual(cleanChapter(c).battle.support,team);
+ assert.equal(solve(false),'miss');assert.equal(c.battle.hp,430);assert.deepEqual(c.battle.support,['stone']);
+ assert.equal(solve(true),'hit');assert.equal(c.battle.turn,'defend');assert.equal(c.battle.hp,380);
+ assert.equal(solve(true),'hit');assert.equal(c.battle.heroHP,190);assert.equal(c.battle.turn,'attack');
 });

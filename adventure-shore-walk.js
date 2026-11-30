@@ -1,0 +1,132 @@
+import {drawPartyMember} from './adventure-party-art.js';
+import {createFootTrail} from './adventure-travel-party.js';
+
+const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
+const xyDistance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const button=(name,cls,action)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=name;b.onclick=action;return b;};
+function fogLayer(w,h,visibility){
+ const sheet=document.createElement('canvas');sheet.width=480;sheet.height=Math.round(480*h/w);
+ const ctx=sheet.getContext('2d'),im=ctx.createImageData(sheet.width,sheet.height),data=im.data;
+ for(let j=0;j<sheet.height;j++)for(let i=0;i<sheet.width;i++){
+  const x=(i+.5)*w/sheet.width,y=(j+.5)*h/sheet.height;
+  const n=Math.sin(x*.034+y*.017+Math.sin(y*.024)*2.4)*.44+Math.cos(y*.054-x*.019)*.22+Math.sin(x*.013-y*.02)*.31;
+  const v=visibility(x,y),alpha=clamp((.99-v+n*.085)*1.28,0,1),t=4*n+3*Math.sin((x+y)*.012);
+  const k=(j*sheet.width+i)*4;data[k]=240+t;data[k+1]=245+t;data[k+2]=246+t;data[k+3]=Math.round(255*alpha);
+ }
+ ctx.putImageData(im,0,0);return sheet;
+}
+
+export function mountWalk(host,scene,api){
+ const world=document.createElement('div');world.className='bs-world bs-walk';world.tabIndex=0;world.setAttribute('aria-label',scene.name+'，點地或用方向鍵走動');
+ const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');
+ const bar=document.createElement('div');bar.className='bs-map-controls';
+ const meters=document.createElement('output');meters.className='bs-zoom-number';
+ const toast=document.createElement('output');toast.className='bs-field-note';toast.setAttribute('aria-live','polite');
+ host.append(world);world.append(canvas,bar,toast);
+ const ctx=canvas.getContext('2d'),land=new Image();land.src=scene.image;
+ land.onerror=()=>say('地圖暫時讀不到，請再進入一次。');
+ const fog=scene.visibility?fogLayer(scene.w,scene.h,scene.visibility):null;
+ const held=new Set(),touches=new Map(),trail=createFootTrail(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const previous=api.memory[scene.id]||{},saved=previous.foot;
+ const foot=saved&&scene.ok(...saved)?saved.slice():scene.spawn.slice();
+ let zoom=clamp(previous.zoom||scene.zoom,1,4),facing=0,phase=0,path=[],target=null,frame=0,dead=false,last=0;
+ let boxW=1,boxH=1,scale=1,left=0,top=0,tap=null,pinch=null,quietUntil=0,hot=null;
+ const pins=scene.pins.map(p=>{
+  const b=button(p.icon,'bs-site',()=>go(p.xy,p));b.setAttribute('aria-label',p.name);
+  const label=document.createElement('small');label.textContent=p.name;b.append(label);world.append(b);
+  let picture;if(p.sprite){picture=new Image();picture.src=p.sprite;}return {...p,button:b,picture};
+ });
+ function say(message){toast.textContent=message;quietUntil=performance.now()+2400;}
+ function setZoom(n){zoom=clamp(n,1,4);meters.value=Math.round(zoom*100)+'%';out.disabled=zoom<=1;closer.disabled=zoom>=4;}
+ const out=button('−','',()=>setZoom(zoom/1.35)),closer=button('＋','',()=>setZoom(zoom*1.35));
+ out.setAttribute('aria-label','縮小地圖');closer.setAttribute('aria-label','放大地圖');bar.append(out,meters,closer);setZoom(zoom);
+ function clear(){path=[];target=null;}
+ function go(dest,pin){
+  if(dead)return;
+  world.focus({preventScroll:true});
+  if(pin&&xyDistance(foot,dest)<scene.reach){clear();api.onArrive(pin.id);return;}
+  const route=scene.path(...foot,...dest);
+  if(!route.length){clear();say(scene.blockedHint||'這裡走不過去，沿旁邊的空地找找看。');return;}
+  path=route;target=pin||null;
+ }
+ function finish(){if(target){const current=target;clear();api.onArrive(current.id);}}
+ function move(dx,dy,distance){
+  const mag=Math.hypot(dx,dy);if(!mag)return;
+  const x=foot[0]+dx/mag*distance,y=foot[1]+dy/mag*distance;
+  if(scene.ok(x,y)){foot[0]=x;foot[1]=y;}
+  else if(scene.ok(x,foot[1]))foot[0]=x;
+  else if(scene.ok(foot[0],y))foot[1]=y;
+  facing=Math.abs(dx)>Math.abs(dy)?dx>0?1:3:dy>0?0:2;
+ }
+ function tick(t){
+  if(dead)return;
+  const dt=Math.min(.06,(t-(last||t))/1000);last=t;
+  const kx=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft')),ky=Number(held.has('ArrowDown'))-Number(held.has('ArrowUp'));
+  const moving=!!(kx||ky||path.length);
+  let distance=dt*scene.speed;
+  if(kx||ky)move(kx,ky,distance);
+  else while(distance>0&&path.length){
+   const [x,y]=path[0],dx=x-foot[0],dy=y-foot[1],len=Math.hypot(dx,dy);
+   if(len<=distance){foot[0]=x;foot[1]=y;distance-=len;path.shift();if(!path.length)finish();}
+   else{move(dx,dy,distance);distance=0;}
+  }
+  if(dead)return;
+  if(moving&&!reduced)phase+=dt*8;
+  boxW=world.clientWidth||1;boxH=world.clientHeight||1;const dpi=Math.min(2,devicePixelRatio||1);
+  const w=Math.round(boxW*dpi),h=Math.round(boxH*dpi);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  scale=Math.min(boxW/scene.w,boxH/scene.h)*zoom;
+  const camera=(f,sz,view)=>sz*scale<=view?(sz-view/scale)/2:clamp(f-view/scale/2,0,sz-view/scale);
+  left=camera(foot[0],scene.w,boxW);top=camera(foot[1],scene.h,boxH);
+  ctx.setTransform(dpi*scale,0,0,dpi*scale,-left*dpi*scale,-top*dpi*scale);
+  if(land.complete&&land.naturalWidth)ctx.drawImage(land,0,0,scene.w,scene.h);
+  else{ctx.fillStyle='#adc8bd';ctx.fillRect(0,0,scene.w,scene.h);}
+  hot=null;
+  const walkers=[{y:foot[1],draw:()=>api.paintHero(ctx,{x:foot[0],y:foot[1],height:scene.actor,direction:facing,phase,walking:moving})}];
+  const party=api.party?.members||[];
+  if(party.length){const allyHeight=scene.actor*.93;for(const p of trail.follow(scene.id,{x:foot[0],y:foot[1]},facing,scene.actor*.57,party,q=>scene.ok(q.x,q.y))){
+   const frame={row:p.direction===2?2:p.direction===0?0:1,col:p.moving&&!reduced?1+Math.floor(p.phase*7)%4:0,flip:p.direction===3};
+   walkers.push({y:p.y,draw:()=>drawPartyMember(ctx,p.id,p.x,p.y,allyHeight,frame)});
+  }}
+  for(const pin of pins){
+   const [x,y]=pin.xy,dist=xyDistance(foot,pin.xy),px=(x-left)*scale,py=(y-top)*scale;
+   const visible=dist<=scene.discover&&px>=10&&py>=18&&px<=boxW-10&&py<=boxH-5;
+   pin.button.hidden=!visible;
+   if(visible){
+    const near=dist<=scene.reach,side=near&&!pin.picture?Math.min(72,scene.actor*scale*.8):0;
+    pin.button.style.left=clamp(px+side,25,boxW-25)+'px';
+    pin.button.style.top=Math.max(36,py-(pin.picture?scene.actor*1.62*scale:4))+'px';
+    pin.button.classList.toggle('near',dist<=scene.reach);
+    if(dist<=scene.reach&&(!hot||dist<xyDistance(foot,hot.xy)))hot=pin;
+   }
+   if(visible&&pin.picture?.complete&&pin.picture.naturalWidth)walkers.push({y,draw:()=>{
+    const size=scene.actor*1.62,ratio=pin.picture.naturalWidth/pin.picture.naturalHeight;
+    const bob=reduced?0:Math.sin(t*.002)*1.5;ctx.drawImage(pin.picture,x-size*ratio*.5,y-size+bob,size*ratio,size);
+   }});
+  }
+  for(const thing of walkers.sort((a,b)=>a.y-b.y))thing.draw();
+  if(fog){
+   const dx=reduced?0:2*Math.sin(t*.00019),dy=reduced?0:1.5*Math.sin(t*.00013);
+   ctx.drawImage(fog,dx-3,dy-3,scene.w+6,scene.h+6);
+  }
+  if(t>quietUntil){const msg=hot?'點「'+hot.name+'」或按空白鍵':scene.hint;if(toast.textContent!==msg)toast.textContent=msg;}
+  frame=requestAnimationFrame(tick);
+ }
+ function key(e){
+  if(e.key.startsWith('Arrow')){e.preventDefault();e.stopPropagation();held.add(e.key);clear();}
+  else if((e.key===' '||e.key==='Enter')&&hot&&e.target===world&&!e.repeat){e.preventDefault();api.onArrive(hot.id);}
+ }
+ const pointer=e=>[e.clientX,e.clientY],spread=()=>{const [a,b]=[...touches.values()];return xyDistance(a,b);};
+ canvas.onpointerdown=e=>{e.preventDefault();world.focus({preventScroll:true});touches.set(e.pointerId,pointer(e));canvas.setPointerCapture(e.pointerId);
+  if(touches.size===1)tap=pointer(e);else if(touches.size===2){pinch={base:Math.max(1,spread()),zoom};tap=null;clear();}
+ };
+ canvas.onpointermove=e=>{if(!touches.has(e.pointerId))return;touches.set(e.pointerId,pointer(e));if(pinch&&touches.size===2)setZoom(pinch.zoom*spread()/pinch.base);};
+ canvas.onpointerup=e=>{if(!touches.has(e.pointerId))return;const end=pointer(e);touches.delete(e.pointerId);
+  if(tap&&xyDistance(tap,end)<15){const box=canvas.getBoundingClientRect();go([left+(end[0]-box.left)/scale,top+(end[1]-box.top)/scale]);}
+  if(touches.size<2)pinch=null;tap=null;
+ };
+ canvas.onpointercancel=e=>{touches.delete(e.pointerId);pinch=null;tap=null;};
+ world.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-clamp(e.deltaY,-100,100)*.0025));},{passive:false});
+ world.addEventListener('keydown',key);world.addEventListener('keyup',e=>held.delete(e.key));
+ world.addEventListener('focusout',()=>held.clear());world.focus({preventScroll:true});frame=requestAnimationFrame(tick);
+ return ()=>{dead=true;api.memory[scene.id]={foot:foot.slice(),zoom};cancelAnimationFrame(frame);world.remove();};
+}

@@ -1,4 +1,5 @@
 import {partyIds,finishPartyStrike,reconcilePartyRound} from './adventure-travel-party.js';
+import {shoreEnemies} from './data/baisha-enemies.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 import {islandMapPoint} from './data/island-map-space.js';
 import {ZONES,zoneById} from './data/adventure-zones.js';
@@ -18,7 +19,7 @@ export const QUESTS=[
 ].map(([id,name,place,request,mode,requires,ending])=>({id,name,place,request,mode,requires,ending}));
 export const STARS=[[25,78],[38,65],[48,54],[55,46]];
 export const POS={bud:[34,36],sand:[70,65],stone:[24,24],sail:[79,51],shell:[88,37],whale:[34,16],watch:[47,15],port:[69,26],deep:[56,11]};
-export const freshChapter=()=>({version:1,phase:'friends',island:'xiyu',stars:0,quests:{},mail:{stage:'new',letters:0,partner:false},battle:null});
+export const freshChapter=()=>({version:1,phase:'friends',island:'xiyu',stars:0,quests:{},seals:{},mail:{stage:'new',letters:0,partner:false},battle:null});
 export const allFriends=state=>ZONES.every(({id})=>state.expedition?.cards?.[id]?.wins>0);
 export function bridgeEntered(before,after){
  const near=p=>Math.hypot(p.x-BRIDGE_END.x,p.y-BRIDGE_END.y)<62;
@@ -53,6 +54,7 @@ export function mailbox(c,action){
  return true;
 }
 export function prepareSkill(state,b){
+ if(b.balanceVersion===2)return false;
  const role=state.companions.active,lv=state.expedition.level;
  if(b.id!=='sand'||b.skillUsed||b.skillReady)return false;
  if(role==='fox'&&lv>=6&&b.goodDefenses>0&&b.turn==='attack')b.skillReady='fox';
@@ -63,10 +65,11 @@ export function beginChallenge(state,c,id){
  if(c.battle)return c.battle.id===id;
  const valid=id==='empress'?c.island==='xiyu'&&c.phase==='friends'&&allFriends(state):
    c.island==='baisha'&&(id==='fog'?c.phase==='star'&&c.stars===3:c.quests[id]==='active');
- if(!valid)return false;
+ if(!valid||id!=='empress'&&!Object.prototype.hasOwnProperty.call(shoreEnemies,id))return false;
  const hero=playerStats(state.expedition.level),foe=enemyStats(zoneById('bridge'),true);
- c.battle={id,roundId:crypto.randomUUID(),hp:id==='empress'?foe.hp:id==='fog'?3:id==='sand'?81:1,
-   heroHP:id==='empress'?hero.hp:id==='sand'?hero.hp:4,goodAttacks:0,goodDefenses:0,skillReady:'',skillUsed:false,shield:0,turn:'attack',transformed:false,question:null};
+ c.battle={id,roundId:crypto.randomUUID(),hp:id==='empress'?foe.hp:shoreEnemies[id].hp,
+   heroHP:hero.hp,goodAttacks:0,goodDefenses:0,skillReady:'',skillUsed:false,shield:0,turn:'attack',transformed:false,question:null};
+ if(id!=='empress')c.battle.balanceVersion=2;
  return true;
 }
 export function eatEmpressFood(state,id,cooked,save){
@@ -85,12 +88,15 @@ export function eatEmpressFood(state,id,cooked,save){
 }
 export function answerChallenge(state,c,correct,members=[]){
  const b=c.battle;if(!b?.question)return null;reconcilePartyRound(b,members,'turn');
- if(!correct&&!['empress','fog'].includes(b.id)){b.question.retried=true;return 'retry';}
+ const shore=b.balanceVersion===2?shoreEnemies[b.id]:null;
+ if(!shore&&!correct&&!['empress','fog'].includes(b.id)){b.question.retried=true;return 'retry';}
  const first=correct&&!b.question.retried;
  b.question=null;
  const hero=playerStats(state.expedition.level),foe=enemyStats(zoneById('bridge'),true);
  if(b.turn==='attack'){
-   if(b.id==='sand'&&correct){
+   if(shore){
+     if(correct)b.hp-=Math.max(1,hero.attack-shore.defense);
+   }else if(b.id==='sand'&&correct){
      if(first)b.goodAttacks++;
      let amount=Math.min(20,Math.max(16,hero.attack-3));
      if(first&&b.skillReady==='fox'){amount+=12;b.skillUsed=true;b.skillReady='';}
@@ -103,20 +109,30 @@ export function answerChallenge(state,c,correct,members=[]){
    }
    if(b.hp<=0){
      if(b.id==='empress')c.phase='promise';
-     else if(b.id==='fog')c.phase='clear';else c.quests[b.id]='item';
+     else{if(b.id==='fog')c.phase='clear';else c.quests[b.id]='item';(c.seals??={})[b.id]=true;}
      c.battle=null;return 'won';
    }
    b.turn=another?'attack':'defend';
  }else{
-   if(first)b.goodDefenses++;
-   if(b.id==='sand'&&first&&b.skillReady==='bear'){b.shield=2;b.skillUsed=true;b.skillReady='';}
-   const power=b.id==='sand'?Math.max(1,12-hero.defense-(first&&b.shield>0?6:0)):b.id==='empress'?Math.max(1,Math.ceil(foe.attack*(b.transformed?1.15:1))-hero.defense):1;
-   if(b.shield>0)b.shield--;
-   b.heroHP-=correct?(['empress','sand'].includes(b.id)?Math.max(1,Math.ceil(power/4)):0):power;
+   if(shore){
+     const power=Math.max(1,shore.attack-hero.defense);
+     b.heroHP-=correct?Math.ceil(power/4):power;
+   }else{
+     if(first)b.goodDefenses++;
+     if(b.id==='sand'&&first&&b.skillReady==='bear'){b.shield=2;b.skillUsed=true;b.skillReady='';}
+     const power=b.id==='sand'?Math.max(1,12-hero.defense-(first&&b.shield>0?6:0)):b.id==='empress'?Math.max(1,Math.ceil(foe.attack*(b.transformed?1.15:1))-hero.defense):1;
+     if(b.shield>0)b.shield--;
+     b.heroHP-=correct?(['empress','sand'].includes(b.id)?Math.max(1,Math.ceil(power/4)):0):power;
+   }
    if(b.heroHP<=0){c.battle=null;return 'lost';}
    b.turn='attack';
  }
  return correct?'hit':'miss';
+}
+function reportStats(snap){
+ if(!snap||!['level','hp','xp','energy','stars'].every(k=>Number.isSafeInteger(snap[k])&&snap[k]>=0)||snap.level<1||snap.level>30)return null;
+ if(!['hp','attack','defense'].every(k=>Number.isSafeInteger(snap.stats?.[k])&&snap.stats[k]>=0))return null;
+ return {level:snap.level,hp:snap.hp,xp:snap.xp,energy:snap.energy,stars:snap.stars,stats:{hp:snap.stats.hp,attack:snap.stats.attack,defense:snap.stats.defense}};
 }
 export function cleanChapter(raw){
  const c=freshChapter();if(raw?.version!==1)return c;
@@ -126,11 +142,20 @@ export function cleanChapter(raw){
    if(Number.isInteger(raw.stars))c.stars=Math.min(3,Math.max(0,raw.stars));
  }
  for(const q of QUESTS)if(c.phase==='clear'&&['active','item','done'].includes(raw.quests?.[q.id]))c.quests[q.id]=raw.quests[q.id];
+ // Completed legacy missions are entitled to exactly the same single display piece.
+ if(c.phase==='clear')c.seals.fog=true;
+ for(const q of QUESTS)if(['item','done'].includes(c.quests[q.id]))c.seals[q.id]=true;
+ const report=raw.report;
+ if(report&&typeof report.roundId==='string'&&report.roundId.length<=80&&typeof report.won==='boolean'&&(report.id==='empress'||Object.prototype.hasOwnProperty.call(shoreEnemies,report.id))){
+  const before=reportStats(report.snapshot),after=reportStats(report.after)||before;
+  if(before)c.report={roundId:report.roundId,id:report.id,won:report.won,snapshot:before,after,remainingHP:Math.min(after.stats.hp,Math.max(0,Number.isSafeInteger(report.remainingHP)?report.remainingHP:after.hp))};
+ }
  if(['search','sent','friend'].includes(raw.mail?.stage))c.mail={stage:raw.mail.stage,letters:Number.isInteger(raw.mail.letters)?raw.mail.letters&3:0,partner:raw.mail.stage==='friend'&&raw.mail.partner===true};
  const b=raw.battle;
  if(b&&typeof b.roundId==='string'&&b.roundId.length<=80&&Number.isSafeInteger(b.hp)&&b.hp>0&&b.hp<2000&&Number.isSafeInteger(b.heroHP)&&b.heroHP>0&&b.heroHP<1000&&['attack','defend'].includes(b.turn)&&
    (b.id==='empress'&&c.phase==='friends'||b.id==='fog'&&c.phase==='star'&&c.stars===3||c.quests[b.id]==='active')){
    c.battle={id:b.id,roundId:b.roundId,hp:b.hp,heroHP:b.heroHP,turn:b.turn,transformed:b.transformed===true,question:null};
+   if(b.balanceVersion===2&&Object.prototype.hasOwnProperty.call(shoreEnemies,b.id))c.battle.balanceVersion=2;
    if(b.turn==='attack'&&partyIds(b.support).length)c.battle.support=partyIds(b.support);
    for(const k of ['goodAttacks','goodDefenses','shield'])c.battle[k]=Number.isSafeInteger(b[k])?Math.max(0,Math.min(1000,b[k])):0;
    c.battle.skillReady=['fox','bear'].includes(b.skillReady)?b.skillReady:'';c.battle.skillUsed=b.skillUsed===true;

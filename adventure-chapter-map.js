@@ -1,108 +1,35 @@
-import {drawPartyMember} from './adventure-party-art.js';
-import {createFootTrail} from './adventure-travel-party.js';
-import {drawPaintedFrame} from './adventure-painted-actors.js';
-import {STARS,POS,QUESTS,openRoads} from './adventure-chapter-model.js';
+import {openRoads} from './adventure-chapter-model.js';
+import {HEIGHT,WIDTH,WORLD_SCALE,places,makeTerrain} from './adventure-shore-terrain.js';
+import {mountWalk} from './adventure-shore-walk.js';
+import {missions,startingFoot,missionGround} from './data/baisha-places.js';
+import {shoreEnemies} from './data/baisha-enemies.js';
+import {floorRoute} from './adventure-floor-route.js';
 
-const dock='s0',fork='s3';
-function graph(c){
- const nodes=new Map(),links=[];
- for(let i=0;i<=(c.phase==='clear'?3:Math.min(3,c.stars+1));i++){
-   nodes.set('s'+i,STARS[i]);if(i)links.push(['s'+(i-1),'s'+i]);
- }
- for(const id of openRoads(c)){
-   const q=QUESTS.find(x=>x.id===id);
-   nodes.set(id,POS[id]);links.push([q.requires[0]||fork,id]);
- }
- return {nodes,links};
+const icons={fog:'✦',bud:'🌱',sand:'⚓',stone:'◆',sail:'⚑',shell:'🐚',whale:'☾',watch:'⚑',port:'☼',deep:'✧'};
+const site=(id,name,xy,icon)=>({id,name,xy,icon});
+export function mountShore(host,api){
+ const c=api.chapter(),terrain=makeTerrain(c),cleared=c.phase==='clear';
+ const pins=[site('s0','回星門長橋',places.s0,'↩'),site('shop','建屋材料行',places.shop,'⌂')];
+ if(cleared||c.stars>=3)pins.push(site('fog',missions.fog.place,places.s3,icons.fog));
+ else{const id='s'+(c.stars+1);pins.push(site(id,'引路星',places[id],'✦'));}
+ for(const id of openRoads(c))pins.push(site(id,missions[id].place,places[id],icons[id]));
+ const spawn=cleared?places.s0:places['s'+c.stars];
+ return mountWalk(host,{id:'shore',name:'白沙',w:WIDTH,h:HEIGHT,zoom:3.35,spawn,
+  image:'assets/exploration/baisha-shore-v1.webp',...terrain,pins,discover:165,reach:26,actor:144/WORLD_SCALE,speed:420/WORLD_SCALE,
+  hint:cleared?'點地走走，靠近地點會看見入口。':'在白霧邊找找發光的引路星。',blockedHint:'白霧和海水擋住了去路。試著走走亮處。'},api);
 }
-export function routeTo(links,start,end){
- const paths=[[start]],seen=new Set([start]);
- for(const path of paths){
-   const tail=path.at(-1);if(tail===end)return path.slice(1);
-   for(const [a,b] of links){
-     const next=a===tail?b:b===tail?a:null;
-     if(next&&!seen.has(next)){seen.add(next);paths.push([...path,next]);}
-   }
+export function mountMission(host,id,api){
+ const shop=id==='shop',m=missions[id],c=api.chapter(),step=c.quests[id],sealed=id==='fog'?c.phase==='clear':step==='item'||step==='done';
+ const name=shop?'建屋材料行':m.place,pins=[site('exit','回白沙大地圖',startingFoot,'↩')];
+ const active=!shop&&(id==='fog'?c.stars===3:step==='active');
+ if(shop)pins.push(site('counter','木工櫃檯',[355,178],'⌂'));
+ else{
+  if(!sealed){const p=site('foe',shoreEnemies[id].name,m.foe,'✦');p.sprite='assets/baisha-minions/'+id+'.webp';pins.push(p);}
+  if(sealed)pins.push(site('goal',m.object,m.goal,'✧'));
  }
- return [];
-}
-export function mountShore(host,{chapter,party,paintHero,onArrive,onReturn}){
- const c=chapter(),clear=c.phase==='clear',world=document.createElement('div');world.className='bs-world';host.append(world);
- const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=650;canvas.setAttribute('aria-hidden','true');world.append(canvas);
- const {nodes,links}=graph(c),ctx=canvas.getContext('2d');
- let at=clear?fork:'s'+c.stars,xy=nodes.get(at).slice(),queue=[],destination=null,raf=0,last=0,dead=false,phase=0,face=0;
- const landscape=new Image();if(clear)landscape.src='assets/expedition/sand.webp';
- const point=id=>{const [x,y]=nodes.get(id);return [x*10,y*6.5];};
- const trail=createFootTrail();
- const onShore=p=>links.some(([a,b])=>{
-   const [x,y]=nodes.get(a),[bx,by]=nodes.get(b),dx=(bx-x)*1.5,dy=by-y;
-   const at=Math.max(0,Math.min(1,((p.x-x)*1.5*dx+(p.y-y)*dy)/(dx*dx+dy*dy||1)));
-   return Math.hypot((p.x-x)*1.5-dx*at,p.y-y-dy*at)<2.4;
- });
- const markers=new Map();
- function walk(id){
-   if(dead||destination)return;
-   if(id===at){onArrive(id);return;}
-   queue=routeTo(links,at,id);if(queue.length)destination=id;
- }
- const names=id=>id===dock?'回長橋':id===fork?(clear?'通梁橋頭':'引路星'):id.startsWith('s')?'引路星':QUESTS.find(q=>q.id===id).place;
- const visible=id=>clear?(id===dock||id===fork||!id.startsWith('s')):id==='s'+Math.min(3,c.stars+1);
- for(const [id,[x,y]] of nodes){
-   if(!visible(id))continue;
-   const b=document.createElement('button');b.className='bs-pin';b.style.left=x+'%';b.style.top=y+'%';
-   b.textContent=id===dock?'↩':id.startsWith('s')?(clear?'⚓':'✦'):({bud:'🌱',sand:'🐚',stone:'🪨',sail:'⛵',shell:'🐚',whale:'🐋',watch:'🚩',port:'🏮',deep:'✉'})[id];
-   b.setAttribute('aria-label',names(id));if(clear){const label=document.createElement('small');label.textContent=names(id);b.append(label);}
-   b.onclick=()=>walk(id);world.append(b);markers.set(id,b);
- }
- function draw(t){
-   if(dead)return;
-   const dt=Math.min(.055,(t-(last||t))/1000);last=t;
-   if(!document.hidden&&queue.length){
-     const next=nodes.get(queue[0]),dx=next[0]-xy[0],dy=next[1]-xy[1],dist=Math.hypot(dx,dy*.65),step=dt*24;
-     face=Math.abs(dx)>Math.abs(dy*.65)?(dx>0?1:3):(dy>0?0:2);
-     phase+=dt*9;
-     if(dist<=step){xy=next.slice();at=queue.shift();if(!queue.length){destination=null;onArrive(at);if(dead)return;}}
-     else {xy[0]+=dx*step/dist;xy[1]+=dy*step/dist;}
-   }
-   const gradient=ctx.createLinearGradient(0,0,860,650);gradient.addColorStop(0,'#25364a');gradient.addColorStop(.55,'#647880');gradient.addColorStop(1,'#34495b');
-   ctx.fillStyle=gradient;ctx.fillRect(0,0,1000,650);
-   if(clear){
-     ctx.save();ctx.beginPath();
-     for(const [a,b] of links){
-       const [x,y]=point(a),[u,v]=point(b),ang=Math.atan2(v-y,u-x),w=42;
-       ctx.moveTo(x+w*Math.sin(ang),y-w*Math.cos(ang));ctx.lineTo(u+w*Math.sin(ang),v-w*Math.cos(ang));
-       ctx.arc(u,v,w,ang-Math.PI/2,ang+Math.PI/2);ctx.lineTo(x-w*Math.sin(ang),y+w*Math.cos(ang));ctx.arc(x,y,w,ang+Math.PI/2,ang+1.5*Math.PI);ctx.closePath();
-     }
-     ctx.clip();ctx.fillStyle='#acc8aa';ctx.fillRect(0,0,1000,650);
-     if(landscape.complete&&landscape.naturalWidth)ctx.drawImage(landscape,0,0,1000,650);
-     ctx.strokeStyle='#e5cf9c';ctx.lineWidth=13;ctx.lineCap='round';
-     for(const [a,b] of links){ctx.beginPath();ctx.moveTo(...point(a));ctx.lineTo(...point(b));ctx.stroke();}
-     ctx.restore();
-   }else{
-     const next=nodes.get('s'+Math.min(3,c.stars+1)),glow=ctx.createRadialGradient(next[0]*10,next[1]*6.5,3,next[0]*10,next[1]*6.5,70);
-     glow.addColorStop(0,'#ffe6a9aa');glow.addColorStop(1,'#ffe6a900');ctx.fillStyle=glow;ctx.fillRect(0,0,1000,650);
-   }
-   if(clear)for(const [id,[x,y]] of nodes){
-     if(c.quests[id]!=='active')continue;
-     const seconds=matchMedia('(prefers-reduced-motion: reduce)').matches?0:t/1000;
-     drawPaintedFrame(ctx,id==='sand'?'crab':id==='bud'?'sprout':'cloud',Math.floor(seconds*6)%8,x*10+Math.sin(seconds)*18,y*6.5+13,60,Math.cos(seconds)>0);
-   }
-   const hero={y:xy[1],draw:()=>paintHero(ctx,{x:xy[0]*10,y:xy[1]*6.5+13,height:85,direction:face,phase,walking:!!queue.length})};
-   const walkers=[hero];
-   if(party?.members.length)for(const p of trail.follow('shore',{x:xy[0],y:xy[1]},face,6.7,party.members,onShore)){
-    const frame={row:p.direction===2?2:p.direction===0?0:1,col:p.moving&&!matchMedia('(prefers-reduced-motion: reduce)').matches?1+Math.floor(p.phase*7)%4:0,flip:p.direction===3};
-    walkers.push({y:p.y,draw:()=>drawPartyMember(ctx,p.id,p.x*10,p.y*6.5+13,77,frame)});
-   }
-   walkers.sort((a,b)=>a.y-b.y).forEach(p=>p.draw());
-   raf=requestAnimationFrame(draw);
- }
- function key(e){
-   const directions={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
-   if(!directions[e.key]||destination)return;e.preventDefault();e.stopPropagation();
-   const [dx,dy]=directions[e.key],neighbors=links.filter(pair=>pair.includes(at)).map(pair=>pair.find(id=>id!==at));
-   const score=id=>{const [x,y]=nodes.get(id),vx=x-xy[0],vy=(y-xy[1])*.65;return (vx*dx+vy*dy)/Math.hypot(vx,vy);};
-   neighbors.sort((a,b)=>score(b)-score(a));if(neighbors.length&&score(neighbors[0])>.3)walk(neighbors[0]);
- }
- world.tabIndex=0;world.addEventListener('keydown',key);world.focus({preventScroll:true});raf=requestAnimationFrame(draw);
- return ()=>{dead=true;cancelAnimationFrame(raf);world.remove();};
+ const ok=(x,y)=>missionGround(id,x,y,!shop&&!sealed);
+ const path=(x,y,tx,ty)=>floorRoute({x,y},{x:tx,y:ty},512,512,8,ok).map(p=>[p.x,p.y]);
+ const hint=shop?'走到櫃檯看看木料和石材。':sealed?'走過剛才霧獸守住的地方，找找任務物件。':active?'走近攔路的霧獸，和夥伴一起封印牠。':'這裡有霧獸。西嶼的守護者可能知道原因。';
+ return mountWalk(host,{id,name,w:512,h:512,zoom:1.6,spawn:startingFoot,image:'assets/baisha-missions/'+id+'.webp',ok,path,pins,
+  ...(!shop&&!sealed?{visibility:(_x,y)=>Math.max(.42,Math.min(1,.70+(y-m.foe[1]+16)/120))}:{}),discover:160,reach:27,actor:51,speed:78,hint,blockedHint:!sealed&&!shop?'這一帶的霧還很濃。霧獸守在前方。':'這裡走不過去，試試旁邊的空地。'},api);
 }

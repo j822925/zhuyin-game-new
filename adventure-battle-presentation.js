@@ -5,6 +5,12 @@ export function battleSnapshot(state){
  return {level,hp,xp,stats:playerStats(level),energy:state.life.nutrition.energy,stars:state.stars};
 }
 
+export function earnedBetween(before,after){
+ let xp=after.xp-before.xp;
+ for(let level=before.level;level<after.level;level++)xp+=nextXP(level)||0;
+ return {xp:Math.max(0,xp),stars:Math.max(0,after.stars-before.stars)};
+}
+
 function element(tag,text,className){
  const node=document.createElement(tag);
  if(text!==undefined)node.textContent=text;
@@ -21,8 +27,8 @@ export function createBattlePresentation(){
  curtain.setAttribute('aria-label','切換場景');
  curtain.addEventListener('cancel',e=>e.preventDefault());
  document.body.append(report,curtain);
- let switching=false,advance=null;
- report.addEventListener('cancel',e=>{e.preventDefault();advance?.();});
+ let switching=false,advance=null,requireContinue=false;
+ report.addEventListener('cancel',e=>{e.preventDefault();if(!requireContinue)advance?.();});
  async function changeScene(change,src){
   if(switching)return;
   switching=true;
@@ -38,7 +44,8 @@ export function createBattlePresentation(){
    curtain.close();curtain.showModal();await fade(1,0);
   }finally{curtain.close();switching=false;}
  }
- function show({before,after,result,enemy,place,keepsake,drawHero,onReturn,returnHint}){
+ function show({before,after,result,enemy,place,keepsake,drawHero,onReturn,returnHint,outcomeTitle,earnedOnly=false,explicitContinue=false}){
+  requireContinue=explicitContinue;
   const leveled=after.level>before.level;
   const delta=(a,b)=>b>a?'　+'+(b-a):'';
   function row(grid,icon,label,value){
@@ -46,12 +53,12 @@ export function createBattlePresentation(){
   }
   function page(celebrating){
    report.replaceChildren();report.dataset.page=celebrating?'level':'summary';
-   const article=element('article'),heading=element('h2',celebrating?'升級了！':result.won?'切磋成功！':'切磋結束');heading.id='spar-report-title';
+   const article=element('article'),heading=element('h2',celebrating?'升級了！':outcomeTitle||(result.won?'切磋成功！':'切磋結束'));heading.id='spar-report-title';
    article.append(element('small',place+' · '+enemy),heading);
    if(celebrating){
     const crown=element('div','✦　♛　✦','spar-crown');crown.ariaHidden='true';article.append(crown);
     const hero=element('canvas');hero.width=156;hero.height=156;hero.ariaHidden='true';drawHero(hero);article.append(hero,element('strong','Lv.'+before.level+' → Lv.'+after.level,'spar-new-level'));
-   }else{
+   }else if(!earnedOnly||result.stars||result.xp){
     const prizes=element('div',undefined,'spar-prizes');
     prizes.append(element('b','⭐ 星幣 +'+(result.stars||0)),element('b','🌱 經驗 +'+(result.xp||0)));article.append(prizes);
    }

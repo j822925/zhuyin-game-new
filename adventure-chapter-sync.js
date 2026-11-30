@@ -9,6 +9,11 @@ export function rebaseChapter(base,local,remote){
  out.stars=Math.max(local.stars,remote.stars);
  if(local.island!==base?.island&&remote.island===(base?.island||'xiyu'))out.island=local.island;
  for(const [id,step] of Object.entries(local.quests))out.quests[id]=higher(['active','item','done'],step,remote.quests[id]);
+ if(local.seals||out.seals)out.seals={...out.seals,...local.seals};
+ // Acknowledging a result only clears that same battle's saved receipt.
+ if(eq(remote.report??null,base?.report??null)){
+  if(local.report)out.report=structuredClone(local.report);else delete out.report;
+ }
  if(Object.values(out.quests).filter(v=>v!=='done').length>2)return null;
  out.mail.stage=higher(['new','search','sent','friend'],local.mail.stage,remote.mail.stage);
  out.mail.letters|=local.mail.letters;

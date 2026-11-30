@@ -1,0 +1,11 @@
+.bs-walk{background:#e4ede9;min-height:150px;touch-action:none}
+.bs-walk:focus-visible{outline:3px solid #e6b567;outline-offset:-3px}
+.baisha-chapter .bs-walk canvas{pointer-events:auto;touch-action:none}
+.bs-map-controls{position:absolute;top:10px;right:12px;z-index:3;display:flex;align-items:center;gap:1px;border-radius:22px;padding:2px;background:#fff8e6f0;box-shadow:0 2px 12px #143f4540;color:#244844}
+.baisha-chapter .bs-map-controls button{min-width:42px;min-height:42px;padding:2px;border:0;border-radius:50%;font-size:22px;background:transparent;margin:0}
+.bs-zoom-number{min-width:3.5em;text-align:center;font:700 14px system-ui}
+.baisha-chapter .bs-site{position:absolute;z-index:1;transform:translate(-50%,-100%);display:grid;place-items:center;min-width:40px;min-height:36px;padding:2px 8px;margin:0;font:700 21px system-ui;color:#523a16;background:#fff8d5ec;border:2px solid #e0b468;border-radius:18px;box-shadow:0 3px 7px #2e42394d}
+.bs-site[hidden]{display:none!important}.bs-site small{display:none;white-space:nowrap;font:700 13px system-ui}
+.bs-site.near small,.bs-site:focus-visible small,.bs-site:hover small{display:block}
+.bs-field-note{position:absolute;z-index:2;bottom:max(5px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:white;background:#233d39eb;border-radius:16px;text-align:center;width:max-content;max-width:92%;padding:5px 14px;pointer-events:none;font:600 clamp(13px,1.7vw,17px) system-ui}
+@media(max-height:500px){.bs-map-controls{top:4px;right:4px}.bs-field-note{padding:2px 8px}.baisha-chapter .bs-site{min-width:36px;min-height:33px}}
