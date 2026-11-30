@@ -1,10 +1,12 @@
 import {dialogueButton,openDialogueDock,renderDialogue} from './adventure-dialogue.js';
 import {partyFigure} from './adventure-party-art.js';
 import {reconcilePartyRound} from './adventure-travel-party.js';
-import {neighborhoods} from './data/island-neighborhoods.js';
+import {fillBattleFoodGrid} from './adventure-battle-food-ui.js';
+import {playerStats} from './adventure-expedition-model.js';
+import {neighborhoods,regionalBattleArt} from './data/island-neighborhoods.js';
 import {mixedBattleWidget} from './adventure-mixed-widget.js';
 import {battleSnapshot} from './adventure-battle-presentation.js';
-import {allFriends,answerChallenge,beginChallenge,bridgeEntered,chapterEvent,cleanChapter,freshChapter,mailbox,prepareSkill,questOffer,QUESTS} from './adventure-chapter-model.js';
+import {allFriends,answerChallenge,beginChallenge,bridgeEntered,chapterEvent,cleanChapter,eatEmpressFood,freshChapter,mailbox,prepareSkill,questOffer,QUESTS} from './adventure-chapter-model.js';
 import {gradeReading} from './hanzi-bank.js';
 import {zoneById} from './data/adventure-zones.js';
 import {audioSource} from './audio-source.js';
@@ -14,7 +16,8 @@ import {mountShore} from './adventure-chapter-map.js';
 export function createChapter(api){
  const dialog=document.createElement('dialog');dialog.className='baisha-chapter';dialog.setAttribute('aria-label','跨越星門長橋');document.body.append(dialog);
  const get=()=>api.state().chapter||freshChapter();
- let shortcutVisit=false,conversation=null,shoreState=null;
+ const bridgeBattleArt=regionalBattleArt('bridge');
+ let shortcutVisit=false,conversation=null,shoreState=null,foodBag=null;
  function endConversation(){conversation?.close();conversation=null;}
  const mixed=mixedBattleWidget(api.questionSource);
  let disposeMap=null,request=null,audio=null,revision=0,busy=false;
@@ -24,7 +27,11 @@ export function createChapter(api){
    state.chapter=next;if(api.save())return result;
    if(before)state.chapter=before;else delete state.chapter;api.toast('進度還在保存，請稍後再試。');return false;
  }
- function stop(){mixed.hide();revision++;disposeMap?.();disposeMap=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
+ function closeFood(){
+   if(!foodBag)return;
+   foodBag.close();foodBag.remove();foodBag=null;
+ }
+ function stop(){closeFood();mixed.hide();revision++;disposeMap?.();disposeMap=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
  function close(){endConversation();mixed.reset();stop();dialog.close();api.stop();}
  function page(title,kind='talk'){
    endConversation();stop();api.stop();dialog.replaceChildren();dialog.dataset.page=kind;
@@ -119,12 +126,42 @@ export function createChapter(api){
    try{
      if(!(await (globalThis.ForestAccess?.check()??true))||generation!==revision)return;
      if(write(c=>beginChallenge(api.state(),c,id))){
-       if(api.presentation)await api.presentation.changeScene(()=>{void battle();});else await battle();
+       if(api.presentation)await api.presentation.changeScene(()=>battle(),id==='empress'?bridgeBattleArt:undefined);else await battle();
      }
      else api.toast('先完成原來的挑戰，再來幫忙。');
    }finally{busy=false;}
  }
  function leaveBattle(){get().island==='baisha'?shore():close();}
+ function showFood(){
+   const state=api.state(),b=get().battle;
+   if(foodBag||b?.id!=='empress')return;
+   const bag=document.createElement('dialog');
+   bag.className='chapter-food';bag.setAttribute('aria-label','切磋食物背包');
+   const head=document.createElement('header'),title=document.createElement('h2');
+   title.textContent='🎒 食物背包';head.append(title);bag.append(head);
+   button(head,'回到切磋',closeFood);
+   const maxHP=playerStats(state.expedition.level).hp;
+   line(bag,'♥ 生命 '+b.heroHP+'／'+maxHP+'　體力 '+state.life.nutrition.energy+'／100');
+   line(bag,'料理補一半生命，原食材補一成。吃一份會用掉這個攻擊回合。');
+   const notice=line(bag,'');notice.setAttribute('role','status');
+   const grid=document.createElement('div');grid.className='exp-food-grid';bag.append(grid);
+   fillBattleFoodGrid(grid,state.life,api.art?.(),(id,cooked)=>{
+     if(foodBag!==bag||!bag.open||get().battle?.roundId!==b.roundId)return;
+     const result=eatEmpressFood(api.state(),id,cooked,api.save);
+     if(result==='used'){
+       const after=get().battle;
+       api.changed?.();
+       void battle('吃好了！生命 '+after.heroHP+'／'+maxHP+'。輪到對手出招。');
+     }else if(result==='save-failed')notice.textContent='還沒存好，食物仍在背包裡。請再試一次。';
+     else if(result==='defend')notice.textContent='這回合先防禦，輪到我方攻擊時可以吃。';
+     else notice.textContent=result==='full'?'生命和體力都補滿了。':'背包裡已經沒有這份食物了。';
+   });
+   if(!grid.childElementCount)notice.textContent='背包裡還沒有食物。';
+   else if(b.turn!=='attack')notice.textContent='這回合先防禦，輪到我方攻擊時可以吃。';
+   bag.addEventListener('cancel',e=>{e.preventDefault();closeFood();});
+   bag.addEventListener('keydown',e=>e.stopPropagation());
+   foodBag=bag;document.body.append(bag);bag.showModal();
+ }
  async function battle(notice=''){
    const b=get().battle;if(!b)return;
    const ids=api.party?.members??[];reconcilePartyRound(b,ids,'turn');
@@ -134,6 +171,7 @@ export function createChapter(api){
    const art=b.id==='empress'?(b.transformed?zoneById('bridge').beast:zoneById('bridge').human):
      b.id==='fog'?'assets/exploration/cloud-v1.webp':'assets/expedition/minions-'+(b.id==='sand'?2:0)+'.webp';
    body.dataset.opponent=b.id;
+   if(b.id==='empress')body.style.setProperty('--chapter-scene','url("'+bridgeBattleArt+'")');
    picture(body,art,name);body.append(box);line(box,(b.turn==='attack'?(active?'🤝 '+neighborhoods[active].resident+'接力':'⚔ 輪到你出招'):'🛡 守住這一回合')+'　♥ '+b.heroHP+'　對手 ♥ '+b.hp);
    const hero=document.createElement('canvas');hero.className='bs-fighter';hero.width=180;hero.height=220;hero.setAttribute('aria-label','我的角色');body.append(hero);
    api.paintHero(hero.getContext('2d'),{x:90,y:205,height:170,direction:3,walking:false,phase:0});
@@ -143,7 +181,11 @@ export function createChapter(api){
     body.append(team);
    }
    if(notice)line(box,notice);
-   button(dialog.querySelector('header'),'稍後再來',leaveBattle);
+   const header=dialog.querySelector('header');
+   if(b.id==='empress'){
+     const bagButton=button(header,'🎒 食物',showFood);bagButton.setAttribute('aria-label','食物背包');
+   }
+   button(header,'稍後再來',leaveBattle);
    const answers=document.createElement('div');
    if(api.presentation){
      const skill=structuredClone(b);if(prepareSkill(api.state(),skill))button(box,skill.skillReady==='fox'?'使出送信快步':'準備蜂巢護盾',()=>{if(write(c=>prepareSkill(api.state(),c.battle)))void battle('技能準備好了。');});

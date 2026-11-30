@@ -140,7 +140,7 @@ $('companions-open').addEventListener('click',e=>{e.preventDefault();if(!hasEner
 installAdventureControls();
 if(PAINTED_ISLAND){
  loadDialogueStyle();
- const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./adventure-island-wayfinding.css?v=20261129-voiceundo1',import.meta.url);document.head.append(sheet);
+ const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./adventure-island-wayfinding.css?v=20261130-empressfood1',import.meta.url);document.head.append(sheet);
  monsterButton.textContent='⚔';monsterButton.classList.add('near-challenge');
 }
 function stopMoving(){route=[];arrival=null;keys.clear();joystick.reset();if(scene){scene.player.moving=false;scene.player.phase=0;scene.marker=null;}}
@@ -170,7 +170,7 @@ function enterExit(id){
 }
 function face(dx,dy){if(Math.abs(dx)>Math.abs(dy))return dx>=0?1:3;return dy>=0?0:2;}
 const chapter=typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__?createChapter({presentation,party:travelParty,
-  state:()=>state,save,stop:stopMoving,toast,
+  state:()=>state,save,art:()=>art,changed:renderState,stop:stopMoving,toast,
   paintHero:(c,pose)=>scene.drawPlayer(c,art,{outfit:state.outfit,wand:state.wand,...pose}),
   direct:globalThis.ForestStudent?.chapterShortcut===true,
   available:()=>!!scene&&!exitsBlocked()&&!mapZoom.active,

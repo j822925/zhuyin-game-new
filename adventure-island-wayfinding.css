@@ -421,3 +421,21 @@ body:has(>.exp-exit-dialog[open]) #expedition[open] {
   grid-template-columns:min(38vw,326px) minmax(0,1fr) minmax(68px,15%);
  }
 }
+
+.baisha-chapter[data-page=battle] .bs-body[data-opponent=empress]{
+ background-color:#afc9dd;
+ background-image:var(--chapter-scene),linear-gradient(#8ec5ea 0%,#d9e7ef 42%,#cabea4 60%,#c7b695 100%);
+ background-position:center;background-size:cover;background-repeat:no-repeat;
+}
+.baisha-chapter[data-page=battle]>header h2{margin-right:auto}
+dialog.chapter-food{
+ box-sizing:border-box;width:min(94vw,540px);max-height:88vh;max-height:88dvh;
+ padding:clamp(12px,2vw,24px);overflow:auto;overscroll-behavior:contain;
+ background:#fff8e5;color:#264d42;border:2px solid #bca775;border-radius:18px;
+}
+.chapter-food::backdrop{background:#1a303675}
+.chapter-food header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chapter-food h2,.chapter-food p{margin:4px 0 8px}
+.chapter-food [role=status]:empty{display:none}
+.chapter-food button{min-height:44px;border:1px solid #ac986a;border-radius:10px;background:#fffdf0;color:#23493e;padding:6px 10px;font:inherit;cursor:pointer}
+.chapter-food .exp-food-card{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}

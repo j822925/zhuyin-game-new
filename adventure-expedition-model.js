@@ -83,10 +83,21 @@ export function answerExpedition(state,correct,rng=Math.random,members=[]){
  return result;
 }
 export function acknowledgeTransform(state){const b=state.expedition.runs[state.expedition.active]?.battle;if(b?.phase!=='transform')return false;b.phase=b.support?.length?'attack':'defend';return true;}
+// The expedition and the chapter duel track their own current HP, but share the pantry.
+export function restoreBattleFood(life,id,cooked,hp,maxHP){
+ const catalog=cooked?RECIPES:RAW_FOOD;
+ const nutrition=life.nutrition,stock=cooked?nutrition.meals:life.harvest;
+ decayEnergy(nutrition);
+ if(!Object.hasOwn(catalog,id)||!(stock[id]>0))return null;
+ if(nutrition.energy>=100&&hp>=maxHP)return null;
+ stock[id]--;
+ nutrition.energy=Math.min(100,nutrition.energy+catalog[id].energy);
+ return Math.min(maxHP,hp+Math.ceil(maxHP*(cooked?.5:.1)));
+}
 export function expeditionFood(state,id,cooked=false){
  const e=state.expedition,r=e.runs[e.active],b=r?.battle;if(b&&b.phase!=='attack')return false;
- const food=(cooked?RECIPES:RAW_FOOD)[id],stock=cooked?state.life.nutrition.meals:state.life.harvest,n=state.life.nutrition,max=playerStats(e.level).hp;
- decayEnergy(n);if(!food||!stock[id]||(n.energy>=100&&e.hp>=max))return false;
- stock[id]--;n.energy=Math.min(100,n.energy+food.energy);e.hp=Math.min(max,e.hp+Math.ceil(max*(cooked?.5:.1)));
+ const hp=restoreBattleFood(state.life,id,cooked,e.hp,playerStats(e.level).hp);
+ if(hp===null)return false;
+ e.hp=hp;
  if(b){delete b.support;b.phase='defend';b.turn++;b.question=null;}return true;
 }

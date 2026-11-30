@@ -2,7 +2,7 @@ import {partyIds,finishPartyStrike,reconcilePartyRound} from './adventure-travel
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 import {islandMapPoint} from './data/island-map-space.js';
 import {ZONES,zoneById} from './data/adventure-zones.js';
-import {enemyStats,playerStats} from './adventure-expedition-model.js';
+import {enemyStats,playerStats,restoreBattleFood} from './adventure-expedition-model.js';
 
 export const BRIDGE_END=islandMapPoint(1490,PAINTED_ISLAND?28:54), BRIDGE_RETURN=islandMapPoint(1403,75);
 export const QUESTS=[
@@ -68,6 +68,20 @@ export function beginChallenge(state,c,id){
  c.battle={id,roundId:crypto.randomUUID(),hp:id==='empress'?foe.hp:id==='fog'?3:id==='sand'?81:1,
    heroHP:id==='empress'?hero.hp:id==='sand'?hero.hp:4,goodAttacks:0,goodDefenses:0,skillReady:'',skillUsed:false,shield:0,turn:'attack',transformed:false,question:null};
  return true;
+}
+export function eatEmpressFood(state,id,cooked,save){
+ const chapter=state.chapter,battle=chapter?.battle;
+ if(battle?.id!=='empress'||battle.turn!=='attack')return 'defend';
+ const previousLife=state.life,life=structuredClone(previousLife);
+ const maxHP=playerStats(state.expedition.level).hp;
+ const hp=restoreBattleFood(life,id,cooked,battle.heroHP,maxHP);
+ if(hp===null)return battle.heroHP>=maxHP&&life.nutrition.energy>=100?'full':'empty';
+ const next={...battle,heroHP:hp,turn:'defend',question:null};
+ delete next.support;
+ // Save the portion, healing and spent turn together. A rejected save can be retried.
+ state.chapter={...chapter,battle:next};state.life=life;
+ try{if(save())return 'used';}catch{}
+ state.chapter=chapter;state.life=previousLife;return 'save-failed';
 }
 export function answerChallenge(state,c,correct,members=[]){
  const b=c.battle;if(!b?.question)return null;reconcilePartyRound(b,members,'turn');

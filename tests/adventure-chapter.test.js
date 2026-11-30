@@ -4,7 +4,7 @@ import {ZONES} from '../data/adventure-zones.js';
 import {openForestSync} from '../adventure-sync.js';
 import {freshState,sanitizeState} from '../adventure-model.js';
 import {islandWalkable,ISLAND_ROUTES} from '../adventure-exploration-model.js';
-import {BRIDGE_END,BRIDGE_RETURN,QUESTS,allFriends,bridgeEntered,openRoads,questOffer,beginChallenge,chapterEvent,answerChallenge,freshChapter,cleanChapter,mailbox,prepareSkill} from '../adventure-chapter-model.js';
+import {BRIDGE_END,BRIDGE_RETURN,QUESTS,allFriends,bridgeEntered,openRoads,questOffer,beginChallenge,eatEmpressFood,chapterEvent,answerChallenge,freshChapter,cleanChapter,mailbox,prepareSkill} from '../adventure-chapter-model.js';
 
 const fixture=()=>{const s=freshState();s.expedition.level=30;return s;};
 const question={prompt:'選星光',choices:['✦','☀'],answer:'✦',audio:''};
@@ -57,4 +57,35 @@ test('mail collection in either order and fixed skill damage',()=>{
    while(c.battle&&n++<20){if(skill)prepareSkill(s,c.battle);c.battle.question={...question};answerChallenge(s,c,true);}
    assert.equal(n,count);assert.equal(c.quests.sand,'item');
  }
+});
+
+test('the empress duel saves one portion, its own HP and the spent attack together',()=>{
+ const s=fixture();s.expedition.level=26;s.expedition.hp=32;
+ for(const z of ZONES)s.expedition.cards[z.id]={wins:1};
+ s.chapter=freshChapter();assert.ok(beginChallenge(s,s.chapter,'empress'));
+ const max=s.chapter.battle.heroHP,round=s.chapter.battle.roundId;
+ s.life.harvest.carrot=2;s.life.nutrition.meals.soup=2;s.life.nutrition.energy=50;
+ Object.assign(s.chapter.battle,{heroHP:20,transformed:true,support:['bud','sand'],question:{...question}});
+ const before=structuredClone(s);
+ assert.equal(eatEmpressFood(s,'soup',true,()=>false),'save-failed');assert.deepEqual(s,before);
+ assert.equal(eatEmpressFood(s,'soup',true,()=>{throw Error('storage unavailable');}),'save-failed');assert.deepEqual(s,before);
+ const saved=()=>true;
+ assert.equal(eatEmpressFood(s,'soup',true,saved),'used');
+ assert.equal(s.chapter.battle.heroHP,20+Math.ceil(max/2));
+ assert.equal(s.life.nutrition.meals.soup,1);assert.equal(s.life.nutrition.energy,85);
+ assert.equal(s.chapter.battle.turn,'defend');assert.equal(s.chapter.battle.support,undefined);assert.equal(s.chapter.battle.question,null);
+ const restored=sanitizeState(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(restored.chapter,cleanChapter(s.chapter));assert.equal(restored.life.nutrition.meals.soup,1);
+ assert.equal(restored.chapter.battle.roundId,round);assert.equal(restored.chapter.battle.transformed,true);
+ assert.equal(eatEmpressFood(s,'soup',true,()=>assert.fail()),'defend');assert.equal(s.life.nutrition.meals.soup,1);
+ s.chapter.battle.question={...question};assert.equal(answerChallenge(s,s.chapter,true),'hit');
+ const hp=s.chapter.battle.heroHP;
+ assert.equal(eatEmpressFood(s,'carrot',false,saved),'used');assert.equal(s.life.harvest.carrot,1);
+ assert.equal(s.chapter.battle.heroHP,hp+Math.ceil(max/10));assert.equal(s.expedition.hp,32);
+ assert.deepEqual(s.expedition.cards,before.expedition.cards);
+ s.chapter.battle.turn='attack';s.chapter.battle.heroHP=max;s.life.nutrition.energy=100;
+ assert.equal(eatEmpressFood(s,'soup',true,()=>assert.fail()),'full');assert.equal(s.chapter.battle.turn,'attack');assert.equal(s.life.nutrition.meals.soup,1);
+ s.chapter.battle.heroHP=max-1;
+ assert.equal(eatEmpressFood(s,'tomatoFish',true,()=>assert.fail()),'empty');
+ assert.equal(eatEmpressFood(s,'soup',true,saved),'used');assert.equal(s.chapter.battle.heroHP,max);
 });
