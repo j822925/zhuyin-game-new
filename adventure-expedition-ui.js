@@ -1,4 +1,5 @@
 import {openDialogueDock,renderDialogue,stopDialogueVoice} from './adventure-dialogue.js';
+import {advanceWalkPhase,groundDistance,DISTRICT_STRIDE} from './adventure-animation.js';
 import {createFootTrail,reconcilePartyRound} from './adventure-travel-party.js';
 import {partyFigure,fieldFollowers,fitPartyFighters} from './adventure-party-art.js';
 import {returnedCoinLine} from './adventure-ground-coins.js';
@@ -84,6 +85,7 @@ export function createExpedition(api){
  const state=()=>api.state(),exp=()=>state().expedition,run=()=>exp().runs[z?.id];
  const presentation=api.presentation;
  const followerTrail=createFootTrail();
+ let walkPhase=0;
  const team=()=>local?[]:(api.party?.members??[]);
  const mixed=mixedBattleWidget(api.questionSource);
  const placeName=()=>local?(z.id==='local-grove'?'星光林地':'暖陽村'):z.name;
@@ -296,6 +298,7 @@ export function createExpedition(api){
     }
    }
    paintFieldFigure(dialog.querySelector('.painted-guardian'), api.scene().reduced.matches ? 0 : now/1000);
+   walkPhase=moving?advanceWalkPhase(walkPhase,groundDistance(dx,dy),DISTRICT_STRIDE):0;
    if(moving)playerFacing=walkingFacing(dx,dy,playerFacing);
    const ground=PAINTED_ISLAND&&roaming()?walkingGround(area,currentHome?.art??z.id,position.x,position.y,moving,dx,dy):null;
    if(ground?.onLadder)playerFacing=2;
@@ -314,7 +317,7 @@ export function createExpedition(api){
    }
    cv.style.zIndex=isVillage()&&!currentHome?streetActorLayer(z.id,position.x,position.y):Math.round(view==='battle'?54:ground?.y??position.y);
    const c=cv.getContext('2d');c.clearRect(0,0,180,200);
-   api.scene().drawPlayer(c,api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:view==='intro'?3:playerFacing,walking:moving&&!api.scene().reduced.matches,phase:ground?.stride===undefined?now/100:ground.stride*Math.PI});
+   api.scene().drawPlayer(c,api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:view==='intro'?3:playerFacing,walking:moving&&!api.scene().reduced.matches,phase:ground?.stride===undefined?walkPhase:ground.stride*Math.PI});
    dialog.dataset.playerFacing=String(playerFacing);dialog.dataset.playerX=position.x.toFixed(1);dialog.dataset.playerY=position.y.toFixed(1);
   }else if(cv&&local&&!presentation){const at=api.scene().toScreen(api.scene().player.x,api.scene().player.y);cv.style.left=at.x+'px';cv.style.top=at.y+'px';}
   raf=requestAnimationFrame(drawPlayer);

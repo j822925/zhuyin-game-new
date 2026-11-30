@@ -1,3 +1,4 @@
+import {DISTRICT_STRIDE,advanceWalkPhase,groundDistance} from './adventure-animation.js';
 import {neighborhoods} from './data/island-neighborhoods.js';
 import {zoneById} from './data/adventure-zones.js';
 
@@ -41,8 +42,8 @@ export function reconcilePartyRound(battle,ids,phaseKey='phase'){
 
 // Keep a distance-indexed footprint trail. On corners and stairs a follower visits
 // the same ground the leader crossed, even when the camera pans or is zoomed.
-const distance=(a,b)=>Math.hypot((b.x-a.x)*1.5,b.y-a.y);
-export function createFootTrail(){
+export function createFootTrail(stride=DISTRICT_STRIDE,xScale=1.5){
+ const distance=(a,b)=>groundDistance(b.x-a.x,b.y-a.y,xScale);
  let track=[],sceneKey,poses=[];
  const forward=[[0,1],[1,0],[0,-1],[-1,0]];
  function seed(key,foot,facing,space,walkable){
@@ -52,7 +53,7 @@ export function createFootTrail(){
   for(let d=step;d<=space*(PARTY_LIMIT+.5);d+=step){
    let next;
    for(const turn of [0,.35,-.35,.7,-.7,1.1,-1.1,1.55,-1.55]){
-    const a=angle+turn,p={x:tip.x+Math.cos(a)*step/1.5,y:tip.y+Math.sin(a)*step,d:-d};
+    const a=angle+turn,p={x:tip.x+Math.cos(a)*step/xScale,y:tip.y+Math.sin(a)*step,d:-d};
     if(walkable(p)&&!track.slice(1).some(n=>distance(n,p)<step*.75)){next=p;angle=a;break;}
    }
    if(!next)break;track.unshift(next);tip=next;
@@ -71,7 +72,7 @@ export function createFootTrail(){
    // Remove redundant collinear samples; preserve bends even when moving very slowly.
    const prev=track.at(-2);
    if(prev&&distance(prev,last)<.27){
-    const ax=(last.x-prev.x)*1.5,ay=last.y-prev.y,bx=(foot.x-last.x)*1.5,by=foot.y-last.y;
+    const ax=(last.x-prev.x)*xScale,ay=last.y-prev.y,bx=(foot.x-last.x)*xScale,by=foot.y-last.y;
     if(ax*bx+ay*by>0&&Math.abs(ax*by-ay*bx)<.012*distance(prev,last)*delta)track.pop();
    }
    track.push({...foot,d:last.d+delta});last=track.at(-1);
@@ -79,11 +80,19 @@ export function createFootTrail(){
   }
   const available=last.d-track[0].d,gap=Math.min(space,available/members.length);
   const next=members.map((id,i)=>{
-   const p=sample(last.d-gap*(i+1)),old=poses.find(v=>v.id===id);
-   const moving=!!old&&distance(old,p)>.0001;
+   const old=poses.find(v=>v.id===id),target=last.d-gap*(i+1);
+   // Let perspective change the gap gradually. An existing teammate never
+   // jumps backwards or rushes to a new slot when another resident joins.
+   const d=old?Math.max(old.d,Math.min(target,old.d+delta*1.04)):target;
+   const p=sample(d),travel=old?d-old.d:0,moving=travel>.0001;
    const dx=moving?p.x-old.x:p.dx,dy=moving?p.y-old.y:p.dy;
-   const direction=Math.abs(dx*1.5)>Math.abs(dy)?(dx<0?3:1):Math.abs(dy)>.00001?(dy<0?2:0):(old?.direction??facing);
-   return {...p,id,direction,moving,phase:(old?.phase??0)+(moving?distance(old,p)/space:0)};
+   let direction=old?.direction??facing;
+   if(moving||!old){
+    if(Math.abs(dx*xScale)>Math.abs(dy))direction=dx<0?3:1;
+    else if(Math.abs(dy)>.00001)direction=dy<0?2:0;
+   }
+   const phase=moving?advanceWalkPhase(old.phase,travel,stride):0;
+   return {...p,id,d,direction,moving,phase};
   });poses=next;return next;
  }};
 }

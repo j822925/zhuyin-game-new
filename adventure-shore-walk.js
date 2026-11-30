@@ -1,4 +1,5 @@
-import {drawPartyMember} from './adventure-party-art.js';
+import {advanceWalkPhase} from './adventure-animation.js';
+import {drawPartyMember,partyWalkFrame} from './adventure-party-art.js';
 import {createFootTrail} from './adventure-travel-party.js';
 
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
@@ -26,7 +27,9 @@ export function mountWalk(host,scene,api){
  const ctx=canvas.getContext('2d'),land=new Image();land.src=scene.image;
  land.onerror=()=>say('地圖暫時讀不到，請再進入一次。');
  const fog=scene.visibility?fogLayer(scene.w,scene.h,scene.visibility):null;
- const held=new Set(),touches=new Map(),trail=createFootTrail(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ // Shore and mission coordinates are art pixels on both axes.
+ const stride=scene.speed*Math.PI/4;
+ const held=new Set(),touches=new Map(),trail=createFootTrail(stride,1),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const previous=api.memory[scene.id]||{},saved=previous.foot;
  const foot=saved&&scene.ok(...saved)?saved.slice():scene.spawn.slice();
  let zoom=clamp(previous.zoom||scene.zoom,1,4),facing=0,phase=0,path=[],target=null,frame=0,dead=false,last=0;
@@ -62,7 +65,7 @@ export function mountWalk(host,scene,api){
   if(dead)return;
   const dt=Math.min(.06,(t-(last||t))/1000);last=t;
   const kx=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft')),ky=Number(held.has('ArrowDown'))-Number(held.has('ArrowUp'));
-  const moving=!!(kx||ky||path.length);
+  const before=foot.slice();
   let distance=dt*scene.speed;
   if(kx||ky)move(kx,ky,distance);
   else while(distance>0&&path.length){
@@ -71,7 +74,8 @@ export function mountWalk(host,scene,api){
    else{move(dx,dy,distance);distance=0;}
   }
   if(dead)return;
-  if(moving&&!reduced)phase+=dt*8;
+  const walked=xyDistance(before,foot),moving=walked>.0001&&!reduced;
+  phase=moving?advanceWalkPhase(phase,walked,stride):0;
   boxW=world.clientWidth||1;boxH=world.clientHeight||1;const dpi=Math.min(2,devicePixelRatio||1);
   const w=Math.round(boxW*dpi),h=Math.round(boxH*dpi);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
   scale=Math.min(boxW/scene.w,boxH/scene.h)*zoom;
@@ -84,7 +88,7 @@ export function mountWalk(host,scene,api){
   const walkers=[{y:foot[1],draw:()=>api.paintHero(ctx,{x:foot[0],y:foot[1],height:scene.actor,direction:facing,phase,walking:moving})}];
   const party=api.party?.members||[];
   if(party.length){const allyHeight=scene.actor*.93;for(const p of trail.follow(scene.id,{x:foot[0],y:foot[1]},facing,scene.actor*.57,party,q=>scene.ok(q.x,q.y))){
-   const frame={row:p.direction===2?2:p.direction===0?0:1,col:p.moving&&!reduced?1+Math.floor(p.phase*7)%4:0,flip:p.direction===3};
+   const frame=partyWalkFrame(p,reduced);
    walkers.push({y:p.y,draw:()=>drawPartyMember(ctx,p.id,p.x,p.y,allyHeight,frame)});
   }}
   for(const pin of pins){

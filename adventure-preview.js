@@ -68,7 +68,7 @@ import {loadArt,ForestScene,drawDoll} from './adventure-art.js?v=20261010-light2
 import {ensureTerrain} from './adventure-terrain.js?v=20261010-light2';
 import {drawFurnitureThumb} from './adventure-room.js';
 import {createJoystick} from './adventure-joystick.js';
-import {WALK_CYCLE_DISTANCE,walkFrame} from './adventure-animation.js';
+import {WALK_CYCLE_DISTANCE,advanceWalkPhase,walkFrame} from './adventure-animation.js';
 import {poolFor,questionDeck,optionsFor} from './core.js';
 import {audioSource} from './audio-source.js?v=20261102-a1';
 import {loadWalker,drawWalker,walkerFrameCount} from './adventure-characters.js';
@@ -203,7 +203,7 @@ function move(dt){
     if(d<=step+.1){p.x=q.x;p.y=q.y;route.shift();}
     if(!route.length){scene.marker=null;const cb=arrival;arrival=null;cb?.();}
   }
-  const distance=Math.hypot(p.x-before.x,p.y-before.y);p.moving=distance>.001;p.phase+=distance*Math.PI*2/WALK_CYCLE_DISTANCE;if(!p.moving)p.phase=0;walked+=distance;
+  const distance=Math.hypot(p.x-before.x,p.y-before.y);p.moving=distance>.001;p.phase=p.moving?advanceWalkPhase(p.phase,distance):0;walked+=distance;
   if(PAINTED_ISLAND&&scene.area==='island'){
     p.groundDX=(p.x-before.x)/ISLAND_WORLD.width;p.groundDY=(p.y-before.y)/ISLAND_WORLD.height;
   }
@@ -260,7 +260,7 @@ function tick(now){
 async function init(){
   $('load-retry').hidden=true;
   try{
-    art=await loadArt();scene=new ForestScene(canvas,art);scene.studyBeastCooldown=studyBeastCooldown;scene.chapterPost=chapterPost;scene.travelParty=travelParty;scene.partyTrail=createFootTrail();
+    art=await loadArt();scene=new ForestScene(canvas,art);scene.studyBeastCooldown=studyBeastCooldown;scene.chapterPost=chapterPost;scene.travelParty=travelParty;scene.partyTrail=createFootTrail(WALK_CYCLE_DISTANCE*100/ISLAND_WORLD.height);
     const roleId=new URLSearchParams(location.search).get('character'),rabbitDraw=scene.drawPlayer;
     await restoreCompanion(roleId);save();
     if(roleId&&!canUseCompanion(state,roleId,companionCards()))toast('🔒 點選夥伴，先解鎖小屋使用權');

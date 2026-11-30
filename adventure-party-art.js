@@ -1,3 +1,4 @@
+import {walkFrame} from './adventure-animation.js';
 import {partyGoodbye} from './data/island-dialogue-cast.js';
 import {dialogueButton,renderDialogue,openDialogueDock} from './adventure-dialogue.js';
 import {neighborhoods} from './data/island-neighborhoods.js';
@@ -9,9 +10,10 @@ function atlas(id){
  if(!images.has(id)){const image=new Image();image.src=imageFor(id);images.set(id,image);}
  return images.get(id);
 }
-function cell(p,reduced,ground){
+export function partyWalkFrame(p,reduced,ground){
  const dir=ground?.onLadder?2:p.direction;
- return {row:dir===2?2:dir===0?0:1,flip:dir===3,col:reduced||!p.moving?0:1+(ground?.stride!==undefined?Math.floor(ground.stride*2):Math.floor(p.phase*7))%4};
+ const phase=ground?.stride===undefined?p.phase:ground.stride*Math.PI;
+ return {row:dir===2?2:dir===0?0:1,flip:dir===3,col:walkFrame(!reduced&&p.moving,phase,4)};
 }
 export function partyFigure(id,side=false){
  const e=document.createElement('span');e.className='party-figure';e.dataset.ally=id;e.setAttribute('role','img');e.ariaLabel=neighborhoods[id].resident;
@@ -29,7 +31,7 @@ export function fieldFollowers(world,poses,terrain,id,reduced,layer){
   if(!n){n=partyFigure(p.id);n.classList.add('party-follower');world.append(n);}
   const g=walkingGround(terrain,id,p.x,p.y,p.moving,p.dx,p.dy);
   Object.assign(n.style,{left:g.x+'%',top:g.y+'%',height:g.height*144/138+'%',zIndex:String(layer(p.x,p.y))});
-  paint(n.firstChild,cell(p,reduced,g));
+  paint(n.firstChild,partyWalkFrame(p,reduced,g));
  }
 }
 export function drawPartyMember(c,id,x,y,height,frame={row:0,col:0,flip:false}){
@@ -46,7 +48,7 @@ export function mapFollowers(c,things,scene,size,walkable){
  for(const p of poses){
   const g=walkingGround('island',null,p.x,p.y,p.moving,p.dx,p.dy);
   const x=g.x*size.width/100,y=g.y*size.height/100,h=g.height*size.height/100*144/138;
-  const frame=cell(p,scene.reduced.matches,g);
+  const frame=partyWalkFrame(p,scene.reduced.matches,g);
   things.push({y,draw:()=>drawPartyMember(c,p.id,x,y,h,frame)});
  }
 }

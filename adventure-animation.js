@@ -1,4 +1,9 @@
 export const WALK_CYCLE_DISTANCE=100;
+// District coordinates are percentages of a 3:2 painting. One stride covers
+// 15 percent of its height, matching the existing full-speed hero cadence.
+export const DISTRICT_STRIDE=15;
+export const groundDistance=(dx,dy,xScale=1.5)=>Math.hypot(dx*xScale,dy);
+export const advanceWalkPhase=(phase,distance,stride=WALK_CYCLE_DISTANCE)=>phase+2*Math.PI*distance/stride;
 // Legacy sheets use four poses; expanded sheets include down/up in-betweens.
 // Phase is advanced by actual distance travelled, not by elapsed time.
 export function walkFrame(walking,phase,frameCount=4){

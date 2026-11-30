@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {advanceWalkPhase,walkFrame} from '../adventure-animation.js';
+import {partyWalkFrame} from '../adventure-party-art.js';
 import {freshState} from '../adventure-model.js';
 import {ZONES} from '../data/adventure-zones.js';
 import {createTravelParty,createFootTrail,partyIds,reconcilePartyRound} from '../adventure-travel-party.js';
@@ -62,4 +64,51 @@ test('existing bridge encounters give each resident a separately answered strike
  assert.equal(solve(false),'miss');assert.equal(c.battle.hp,430);assert.deepEqual(c.battle.support,['stone']);
  assert.equal(solve(true),'hit');assert.equal(c.battle.turn,'defend');assert.equal(c.battle.hp,380);
  assert.equal(solve(true),'hit');assert.equal(c.battle.heroHP,190);assert.equal(c.battle.turn,'attack');
+});
+
+test('four and eight pictures complete one stride over the same ground for both teammates',()=>{
+ const members=['bud','stone'];
+ for(const [stride,xScale] of [[15,1.5],[100*100/3840,1.5],[78*Math.PI/4,1]]){
+  for(const fps of [20,60,120]){
+   const trail=createFootTrail(stride,xScale),space=stride*.4,walkable=()=>true;
+   let phase=0,foot={x:30,y:60};
+   trail.follow('flat',foot,1,space,members,walkable);
+   for(let i=1;i<=3*fps;i++){
+    const distance=stride*1.5/fps;
+    phase=advanceWalkPhase(phase,distance,stride);
+    foot={x:30+distance*i/xScale,y:60};
+    const poses=trail.follow('flat',foot,1,space,members,walkable);
+    for(const pose of poses){
+     assert.ok(Math.abs(pose.phase-phase)<1e-9);
+     const frame=partyWalkFrame(pose,false);
+     assert.equal(frame.col,walkFrame(true,pose.phase,4));
+     assert.equal(frame.col,Math.ceil(walkFrame(true,pose.phase,8)/2));
+     assert.equal(partyWalkFrame(pose,true).col,0);
+    }
+   }
+   const stopped=trail.follow('flat',foot,1,space,members,walkable);
+   assert(stopped.every(p=>!p.moving&&partyWalkFrame(p,false).col===0));
+  }
+ }
+});
+test('joining or changing depth does not make an existing walker slide or sprint to their new place',()=>{
+ const party=['bud'],trail=createFootTrail(),walkable=()=>true;
+ const leader={x:50,y:60};
+ let [first]=trail.follow('street',leader,1,3,party,walkable);
+ let [same]=trail.follow('street',leader,1,5,[...party,'stone'],walkable);
+ assert.deepEqual([same.x,same.y],[first.x,first.y]);
+ for(let i=0;i<50;i++){
+  leader.x+=.1;
+  [first]=trail.follow('street',leader,1,i<25?5:2,[...party,'stone'],walkable);
+  assert(first.d>=same.d&&first.d-same.d<=.15*1.04+1e-10);
+  same=first;
+ }
+ const still=trail.follow('street',leader,1,2,[...party,'stone'],walkable);
+ assert(still.every(p=>!p.moving));
+ for(const stride of [0,.4,1,1.7,4.1]){
+  const p={direction:1,moving:true,phase:1000};
+  const stairFrame=partyWalkFrame(p,false,{stride,onLadder:true});
+  assert.equal(stairFrame.col,Math.ceil(walkFrame(true,stride*Math.PI,8)/2));
+  assert.equal(stairFrame.row,2);
+ }
 });

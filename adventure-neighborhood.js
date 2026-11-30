@@ -1,3 +1,4 @@
+import {advanceWalkPhase,groundDistance,walkFrame} from './adventure-animation.js';
 import {invitationReply} from './data/island-dialogue-cast.js';
 import {renderDialogue} from './adventure-dialogue.js';
 import {zoneById} from './data/adventure-zones.js';
@@ -103,7 +104,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
   actor.dataset.footX=x.toFixed(2);actor.dataset.footY=y.toFixed(2);
   // The walking atlas fits a 138px figure in a 144px frame.
   actor.style.height=ground.height*144/138+'%';
-  if(col&&ground.stride!==undefined)col=1+Math.floor(ground.stride*2)%4;
+  if(col&&ground.stride!==undefined)col=walkFrame(true,ground.stride*Math.PI);
   if(ground.onLadder){row=2;mirror=false;}
   figure.style.backgroundPosition=(col*25)+'% '+(row*50)+'%';
   figure.style.transform=mirror?'scaleX(-1)':'none';
@@ -149,12 +150,14 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  return (dt,reduced)=>{
   if(actor.hidden)return;
   if(paused||!panel.hidden||waiting>0){waiting=Math.max(0,waiting-dt);paint(row,0,mirror);return;}
-  const [gx,gy]=patrol[next],dx=gx-x,dy=gy-y,d=Math.hypot(dx*1.5,dy);
+  const [gx,gy]=patrol[next],dx=gx-x,dy=gy-y,d=groundDistance(dx,dy);
   const speed=home?2.3:3.5;
   const pace=d?stairPace(terrain,id,x,y,dx/d*speed,dy/d*speed):1;
   const step=Math.min(dt*speed*pace,d);
   if(d){x+=dx*step/d;y+=dy*step/d;row=Math.abs(dx)*1.5>Math.abs(dy)?1:dy>0?0:2;mirror=row===1&&dx<0;}
-  phase+=dt;paint(row,reduced?0:1+Math.floor(phase*5)%4,mirror,dx,dy);
+  // Residents strolling on their own take shorter, slower steps than an adventuring party.
+  phase=advanceWalkPhase(phase,step,home?2.6:4);
+  paint(row,walkFrame(!reduced&&step>0,phase),mirror,dx,dy);
   if(step>=d){if(next===patrol.length-1||next===0){sign=-sign;waiting=1.4;}next+=sign;}
  };
 }
