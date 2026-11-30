@@ -87,3 +87,18 @@ test('eligible students can switch both ways while other students have no switch
     assert.equal(doc.nodes.length,0);
   }
 });
+
+test('both published editions include the full painted Xiyu island and the chapter shortcut stays in the trial',()=>{
+  const bundle=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
+  const stable=bundle('adventure-play.bundle.js'),trial=bundle('adventure-candidate-baisha-v1.bundle.js');
+  for(const edition of [stable,trial]){
+    for(const art of ['island-xiyu-open-v5.webp','xiyu-outer-sea-v1.webp','assets/regions-coast/','assets/resident-homes/','assets/expedition/guardian-portraits-v1/']){
+      assert(edition.includes(art),art);
+    }
+    assert(edition.includes('邀請同行'));
+  }
+  for(const chapterOnly of ['baisha-shortcut','baisha-chapter','assets/exploration/baisha-shore-v1.webp','assets/baisha-missions/']){
+    assert(!stable.includes(chapterOnly),chapterOnly);
+    assert(trial.includes(chapterOnly),chapterOnly);
+  }
+});

@@ -112,6 +112,7 @@ body .painted-gate[data-near=true] small,body .painted-gate:focus-visible small,
 #expedition:is([data-view=field],[data-view=community]) .exp-header{background:transparent}
 #expedition:is([data-view=field],[data-view=community]) .exp-header>div{pointer-events:none}
 #expedition[data-low-controls]:is([data-view=field],[data-view=community]) .exp-header{top:auto;bottom:max(6px,env(safe-area-inset-bottom));align-items:end;padding-left:calc(20px + clamp(76px,10vmin,96px))}
+#expedition[data-low-controls][data-view=field] .exp-header{bottom:max(calc(7% + 30px),env(safe-area-inset-bottom))}
 #expedition[data-low-controls][data-view=field] .exp-panel{top:max(6px,env(safe-area-inset-top));bottom:auto}
 #expedition[data-low-controls][data-view=community] .exp-panel:not([hidden]){bottom:90px}
 

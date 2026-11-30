@@ -13,6 +13,7 @@ import {ensureWardrobeArt} from './adventure-wardrobe-art.js';
 import {ensureRoomShell} from './home-room-shells.js';
 import {drawFurnitureThumb} from './adventure-room.js';
 import {WALLPAPERS,ensureWallpaperThumbs,applyWallpaper} from './adventure-wallpaper.js';
+const diagonalTurns=typeof __HOME_TURN_PREVIEW__==='undefined'||__HOME_TURN_PREVIEW__;
 export function createHomeDecor(api){
  const $=id=>document.getElementById(id);let style='all',version=0,wallpaperChoice=0,loading=false,category='furniture',wallpaper=null,autoOrient=true,autoSurfaceFacing=true,placementSnapshot=null;
  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href=new URL('./home-spatial.css?v=20261129-hometurn1',import.meta.url).href;document.head.append(stylesheet);
@@ -80,10 +81,11 @@ export function createHomeDecor(api){
  function update(){
   const placing=!!scene()?.placement&&category==='furniture';document.body.classList.toggle('decor-placing',placing);choose.hidden=!placing;controls.hidden=!placing;rooms.hidden=placing;rooms.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.room===area())));controls.replaceChildren();
   if(placing){const p=scene().placement,f=furnitureFor(p.id);const label=document.createElement('strong');label.textContent=f.name;controls.append(label);
-   if(f.small && !f.wall)for(const direction of facingOptions(f)){
+   if(!f.wall&&!f.corner&&(f.small||!diagonalTurns))for(const direction of facingOptions(f)){
     const button=document.createElement('button');button.type='button';
-    button.textContent=({front:'↓ 正面',left:'← 向左',right:'→ 向右'})[direction];
-    button.onclick=()=>{p.facing=direction;p.turn=({front:0,left:6,right:2})[direction];autoOrient=false;autoSurfaceFacing=false;delete p.mount;update();};controls.append(button);
+    button.textContent=({front:'↓ 正面',left:'← 向左',right:'→ 向右',back:'↑ 背面'})[direction];
+    button.setAttribute('aria-pressed',String(effectiveTurn(p)===({front:0,right:2,back:4,left:6})[direction]));
+    button.onclick=()=>{p.facing=direction;if(diagonalTurns)p.turn=({front:0,left:6,right:2,back:4})[direction];else delete p.turn;autoOrient=false;autoSurfaceFacing=false;delete p.mount;update();};controls.append(button);
    }
    if(f.corner)for(const direction of facingOptions(f)){
     const button=document.createElement('button');button.type='button';
@@ -91,7 +93,7 @@ export function createHomeDecor(api){
     button.setAttribute('aria-pressed',String(p.facing===direction));
     button.onclick=()=>{Object.assign(p,floorPosition({...p,x:direction==='left'?360:920},f));update();};controls.append(button);
    }
-   if(!f.corner){
+   if(!f.corner&&diagonalTurns){
    const turns=document.createElement('div');turns.className='decor-turns';
    const dir=document.createElement('strong');dir.textContent=TURN_NAMES[effectiveTurn(p)];dir.ariaLive='polite';
    function rotate(step){const b=document.createElement('button');b.type='button';b.textContent=step<0?'↶ 左轉 45°':'右轉 45° ↷';b.onclick=()=>{p.turn=(effectiveTurn(p)+step+8)%8;if(!f.wall)delete p.mount;autoSurfaceFacing=false;autoOrient=false;update();};return b;}

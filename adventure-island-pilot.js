@@ -1,2 +1,2 @@
-// The server grants access to the chapter candidate before this build is loaded.
-export const PAINTED_ISLAND=typeof __BAISHA_BUILD__==='undefined'||__BAISHA_BUILD__;
+// The painted Xiyu island is available in both editions. Baisha has its own release gate.
+export const PAINTED_ISLAND=true;
