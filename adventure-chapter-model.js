@@ -3,7 +3,7 @@ import {shoreEnemies} from './data/baisha-enemies.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 import {islandMapPoint} from './data/island-map-space.js';
 import {ZONES,zoneById} from './data/adventure-zones.js';
-import {enemyStats,playerStats,restoreBattleFood} from './adventure-expedition-model.js';
+import {enemyStats,playerStats,restoreBattleFood,MAX_HERO_LEVEL} from './adventure-expedition-model.js';
 
 export const BRIDGE_END=islandMapPoint(1490,PAINTED_ISLAND?28:54), BRIDGE_RETURN=islandMapPoint(1403,75);
 export const QUESTS=[
@@ -130,7 +130,7 @@ export function answerChallenge(state,c,correct,members=[]){
  return correct?'hit':'miss';
 }
 function reportStats(snap){
- if(!snap||!['level','hp','xp','energy','stars'].every(k=>Number.isSafeInteger(snap[k])&&snap[k]>=0)||snap.level<1||snap.level>30)return null;
+ if(!snap||!['level','hp','xp','energy','stars'].every(k=>Number.isSafeInteger(snap[k])&&snap[k]>=0)||snap.level<1||snap.level>MAX_HERO_LEVEL)return null;
  if(!['hp','attack','defense'].every(k=>Number.isSafeInteger(snap.stats?.[k])&&snap.stats[k]>=0))return null;
  return {level:snap.level,hp:snap.hp,xp:snap.xp,energy:snap.energy,stars:snap.stars,stats:{hp:snap.stats.hp,attack:snap.stats.attack,defense:snap.stats.defense}};
 }

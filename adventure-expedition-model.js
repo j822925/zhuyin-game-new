@@ -5,9 +5,10 @@ import {ENEMIES,enemySpec} from './adventure-exploration-model.js';
 import {ZONES,zoneById,MINIONS} from './data/adventure-zones.js';
 import {RAW_FOOD,RECIPES,spendEnergy,decayEnergy} from './adventure-food-model.js';
 const integer=(n,min,max,fallback=min)=>Number.isSafeInteger(n)?Math.max(min,Math.min(max,n)):fallback;
+export const MAX_HERO_LEVEL=100;
 export const playerStats=l=>({hp:40+6*(l-1),attack:10+2*(l-1),defense:3+l-1});
 export const monsterXP=l=>8+2*(l-1);
-export const nextXP=l=>l>=30?0:monsterXP(l)*(l<=5?4:l<=10?6:l<=15?8:l<=20?10:l<=25?12:16);
+export const nextXP=l=>l>=MAX_HERO_LEVEL?0:monsterXP(l)*(l<=5?4:l<=10?6:l<=15?8:l<=20?10:l<=25?12:16);
 export function expeditionSupplyHint(state,zone,{boss=false}={}){
  const e=state.expedition,b=e.runs[e.active]?.battle;
  if(e.hp<=playerStats(e.level).hp*.5)return b&&b.phase!=='attack'?'♥ 生命偏低，防禦後可打開 🎒 吃料理。':'♥ 生命偏低，可以打開 🎒 吃料理。';
@@ -31,7 +32,7 @@ export function enterLocalEncounter(state,area,id){
 }
 export function sanitizeExpedition(raw){
  const e=freshExpedition();if(raw?.version!==1)return e;
- e.level=integer(raw.level,1,30,1);e.xp=integer(raw.xp,0,Math.max(0,nextXP(e.level)-1));e.hp=integer(raw.hp,1,playerStats(e.level).hp,playerStats(e.level).hp);
+ e.level=integer(raw.level,1,MAX_HERO_LEVEL,1);e.xp=integer(raw.xp,0,Math.max(0,nextXP(e.level)-1));e.hp=integer(raw.hp,1,playerStats(e.level).hp,playerStats(e.level).hp);
  for(const z of ZONES){
   if(raw.cards?.[z.id])e.cards[z.id]={wins:integer(raw.cards[z.id].wins,1,9999,1)};
   const r=raw.runs?.[z.id];if(!r||!Array.isArray(r.monsters)||![3,4,5].includes(r.monsters.length))continue;
@@ -63,7 +64,19 @@ export function currentEnemy(state){
  const e=state.expedition,z=expeditionZone(e),r=e.runs[e.active],b=r?.battle;if(!z||!b)return null;const boss=b.slot===r.monsters.length,m=r.monsters[b.slot],stats=enemyStats(z,boss);
  return {...stats,stars:z.local?battleRewardLimit({mode:enemySpec(r.encounter).mode,chief:enemySpec(r.encounter).level===2}):battleRewardLimit({mode:boss?z.mode:m.mode,level:z.level,boss}),boss,name:z.local?enemySpec(r.encounter).name:boss?z.boss:MINIONS[m.art].name,mode:boss?z.mode:m.mode,art:boss?(b.transformed?z.beast:z.human):`assets/expedition/minions-${m.art}.webp`,attack:b.transformed?Math.ceil(stats.attack*1.15):stats.attack,defense:b.transformed?Math.max(0,stats.defense-2):stats.defense};
 }
-function gainXP(e,amount){e.xp+=amount;while(e.level<30&&e.xp>=nextXP(e.level)){e.xp-=nextXP(e.level);e.level++;e.hp=Math.min(playerStats(e.level).hp,e.hp+6);}if(e.level===30)e.xp=0;}
+function gainXP(e,amount){
+ if(e.level>=MAX_HERO_LEVEL)return 0;
+ e.xp+=amount;
+ while(e.level<MAX_HERO_LEVEL&&e.xp>=nextXP(e.level)){
+  e.xp-=nextXP(e.level);
+  e.level++;
+  e.hp=Math.min(playerStats(e.level).hp,e.hp+6);
+ }
+ if(e.level<MAX_HERO_LEVEL)return amount;
+ const credited=amount-e.xp;
+ e.xp=0;
+ return credited;
+}
 export function answerExpedition(state,correct,rng=Math.random,members=[]){
  const e=state.expedition,r=e.runs[e.active],b=r?.battle,spec=currentEnemy(state);if(!b||!spec||b.phase==='transform')return {ok:false};
  const z=expeditionZone(e),team=z.local?[]:members;reconcilePartyRound(b,team);
@@ -78,7 +91,7 @@ export function answerExpedition(state,correct,rng=Math.random,members=[]){
  }else{result.damage=Math.max(1,spec.attack-stats.defense);if(correct)result.damage=Math.ceil(result.damage*.25);e.hp=Math.max(0,e.hp-result.damage);b.phase='attack';}
  b.correctAnswers=(b.correctAnswers||0)+Number(correct);b.turn++;b.question=null;
  if(e.hp<=0){result.lost=true;e.hp=stats.hp;state.life.nutrition.energy=0;delete e.runs[e.active];e.active=null;return result;}
- if(b.hp<=0){result.won=true;result.stars=b.rewardRule===2?earnedBattleReward(spec.stars,b.correctAnswers):spec.stars;result.xp=spec.xp;state.stars+=result.stars;gainXP(e,spec.xp);
+ if(b.hp<=0){result.won=true;result.stars=b.rewardRule===2?earnedBattleReward(spec.stars,b.correctAnswers):spec.stars;result.xp=gainXP(e,spec.xp);state.stars+=result.stars;
   if(spec.boss){r.complete=true;result.newFriend=!bossIsFriend(state,z.id);e.cards[z.id]={wins:Math.min(9999,(e.cards[z.id]?.wins||0)+1)};if(result.newFriend)result.card=z.id;result.friend=z.id;const gift=zoneShop(z.id)?.gift;if(gift&&rng()<BOSS_GIFT_CHANCE){if(state.furnitureOwned.includes(gift))result.giftOwned=gift;else{state.furnitureOwned.push(gift);result.gift=gift;}}}else {r.monsters[b.slot].done=true;if(z.local){r.complete=true;state.wins=Math.min(9999,state.wins+1);}}r.battle=null;}
  return result;
 }

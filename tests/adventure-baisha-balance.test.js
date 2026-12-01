@@ -26,7 +26,7 @@ function fight(id,level,party){
   assert.fail('battle ended without a result');
 }
 
-test('ten Baisha fights require a companion even at maximum level and grant equal hits to any invited resident',()=>{
+test('ten Baisha fights retain their original level-30 party balance and grant equal hits to any invited resident',()=>{
   const dragon=enemyStats(zoneById('deep'),true);
   assert.equal(Object.keys(shoreEnemies).length,10);
   for(const [id,foe] of Object.entries(shoreEnemies)){
