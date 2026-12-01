@@ -434,7 +434,7 @@ export function createHandwriting(container, options = {}) {
     setTracePractice(enabled) {
       if (destroyed || Boolean(enabled) === Boolean(traceGuide)) return Boolean(traceGuide);
       if (enabled) {
-        if (demoActive || !reference?.strokes?.length) return false;
+        if (options.allowTrace === false || demoActive || !reference?.strokes?.length) return false;
         // Notify the page of a blank challenge draft before making further ink private.
         api.clear();
         traceGuide = makeTraceGuide(reference);

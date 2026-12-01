@@ -9,7 +9,7 @@ import {currentClass,classStorageKey,classUrl} from './class-context.js?v=202610
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {validateBank,questionPool,splitBopomofo,gradeReading} from './hanzi-bank.js';
 import {createHanziClient,createHanziDemo,resultRows,taskState,compactAnswers} from './hanzi-client.js?v=20261124-review1';
-import {createHandwriting} from './hanzi-handwriting.js?v=20261127-alltrace1';
+import {createHandwriting} from './hanzi-handwriting.js?v=20261201-exam1';
 import {gradeStrokes} from './hanzi-stroke-core.js';
 import {mountCharacter} from './character-motion.js?v=20261127-defeat1';
 import {createOpponent,updateOpponent,createBattle} from './character-battle.js?v=20261127-defeat1';
@@ -100,7 +100,7 @@ async function drawQuestion(restored=false){
     if(writing){
       const restoreInterrupted=inputInterrupted,restoreInk=restored?(draftStrokes.length?draftStrokes:currentAnswer.strokes||[]):[];
       $('handwriting').style.pointerEvents='';$('handwriting').replaceChildren();$('demo-ink').hidden=isExam();$('demo-ink').textContent=hintBeforeFirst?'再看筆順':modernPractice()?'看筆順 ＋1題':'看筆順';
-      board=createHandwriting($('handwriting'),{allowDemo:!isExam(),disabled:true,traceFeedbackElement:$('feedback'),loadReference:template,onChange:info=>{
+      board=createHandwriting($('handwriting'),{allowDemo:!isExam(),allowTrace:!isExam(),disabled:true,traceFeedbackElement:$('feedback'),loadReference:template,onChange:info=>{
         // The factory may call onChange before assignment; stale boards and
         // older question loads must never persist into the new question.
         if(!board||!current())return;
@@ -137,8 +137,8 @@ function renderReading(){
 function updateSubmit(){
  const loading=busy||questionLoading||restoringInk,locked=submitted||demoPlaying||correctionPhase==='watch',ready=questionMode()==='writing'?referenceReady&&!!ink?.getStrokes().length&&!inputInterrupted&&!inputTooComplex:['initial','rime','tone'].every(k=>currentAnswer[k]!==undefined);
  const tracing=!!ink?.isTracePractice(), toggle=$('trace-ink');
- toggle.hidden=questionMode()!=='writing'||submitted||correctionPhase==='watch';
- toggle.disabled=loading||locked||!referenceReady||inputInterrupted;
+ toggle.hidden=isExam()||questionMode()!=='writing'||submitted||correctionPhase==='watch';
+ toggle.disabled=toggle.hidden||loading||locked||!referenceReady||inputInterrupted;
  toggle.setAttribute('aria-pressed',String(tracing));
  toggle.textContent=tracing?'關閉底字，自己寫':'開啟淡色底字';
  $('demo-ink').hidden=isExam()||tracing;

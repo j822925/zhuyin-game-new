@@ -45,7 +45,6 @@ const cases = [
   {title:'看注音寫國字',url:'hanzi.html?demo=1',start:'[data-mode=writing]'},
   ...['name','writing'].map(island=>({title:'島上 '+island,url:'hanzi.html?demo=1',island,char:'手'})),
   ...(online?[]:[
-    {title:'國字小考',url:'hanzi.html?fixture=1&from=exams&task=trace-exam',char:question.character},
     {title:'每日任務',url:'hanzi.html?fixture=1&from=daily&mode=writing',char:question.character},
     {title:'錯題本國字重練',url:'hanzi.html?fixture=1&from=notebook&mode=writing&review='+encodeURIComponent(question.id),char:question.character},
   ])
@@ -75,7 +74,7 @@ async function draw(pad,line) {
   },line);
 }
 
-test('每個手寫入口逐筆描寫、保留正確筆畫，回到空白格才可作答', {skip:!browsers},async t=>{
+test('一般手寫練習逐筆描寫、保留正確筆畫，回到空白格才可作答', {skip:!browsers},async t=>{
   const safari=process.env.HANZI_TRACE_ENGINE==='webkit';
   const engine=safari?browsers.webkit:browsers.chromium;
   const executablePath=!safari&&process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':undefined;
@@ -148,4 +147,42 @@ test('每個手寫入口逐筆描寫、保留正確筆畫，回到空白格才�
     else assert.match(await note.innerText(),/答對/);
     assert.deepEqual(errors,[]);
   });
+});
+
+test('國字小考首次進入、續考及換題都只能獨立手寫', {skip:!browsers||online},async t=>{
+  const executablePath=process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':undefined;
+  const browser=await browsers.chromium.launch({headless:true,executablePath});t.after(()=>browser.close());
+  const page=await browser.newPage({hasTouch:true,viewport:{width:1024,height:768}});
+  const questions=[question,{...questionPool(catalog,scope.lessonIds,'writing',scope).find(q=>q.character!==question.character),mode:'writing'}];
+  const publicAssets=process.env.HANZI_EXAM_PUBLISHED==='1';
+  const site='https://j822925.github.io/zhuyin-game-new/';
+  await page.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.pathname==='/hanzi/exam-start')return route.fulfill({json:{roundId:'test-exam',mode:'writing',questions}});
+    if(publicAssets&&req.method()==='GET'&&url.origin===new URL(origin).origin&&!Object.hasOwn(fixtureReplies,url.pathname)){
+      const resource=new URL(url.pathname.slice(1)+url.search,site);
+      return route.fulfill({response:await route.fetch({url:resource.href})});
+    }
+    return routeAssets(route);
+  });
+  const pad=page.locator('#handwriting canvas').first(),submit=page.locator('#submit');
+  const strokes=q=>JSON.parse(fs.readFileSync(path.join(root,'data/hanzi-strokes','U'+q.character.codePointAt(0).toString(16).toUpperCase()+'.json'),'utf8')).strokes;
+  async function checkExam(){
+    await page.waitForFunction(()=>document.querySelector('#handwriting canvas')?.getAttribute('aria-disabled')==='false');
+    for(const id of ['#trace-ink','#demo-ink','#correction-demo'])assert.equal(await page.locator(id).isVisible(),false,id);
+    assert.ok(await page.locator('#trace-ink').isDisabled());
+    assert.equal(await page.locator('#word .target .word-char').count(),0);
+    assert.equal(await pad.getAttribute('aria-label'),'國字手寫田字格，可以用手指或觸控筆書寫');
+  }
+  await page.goto(origin+'hanzi.html?fixture=1&from=exams&task='+exam.id);
+  await checkExam();assert.ok(await submit.isDisabled());
+  const first=strokes(question);
+  await draw(pad,first[0]);await page.reload();await checkExam();
+  assert.ok(await submit.isEnabled(),'續考能恢復獨立書寫的筆跡');
+  for(const line of first.slice(1))await draw(pad,line);
+  await submit.click();await page.locator('#next').click();await checkExam();
+  assert.ok(await submit.isDisabled(),'下一題是空白格');
+  for(const line of strokes(questions[1]))await draw(pad,line);
+  await submit.click();await page.locator('#next:not([hidden])').waitFor();
+  assert.match(await page.locator('#feedback').innerText(),/答對/);
 });
