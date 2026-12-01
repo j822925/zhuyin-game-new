@@ -30,7 +30,12 @@ test('helper mounts once as a standard link and needs no account or network acce
  assert.equal(home.children.length,1);
  const panel=home.children[0],link=panel.children[0];
  assert.equal(panel.id,'helper-home-entry');
- assert.equal(panel.attributes['aria-label'],'注音小幫手');
+ assert.equal(panel.attributes['aria-label'],'學習小幫手');
+ assert.equal(panel.children.length,2);
+ assert.match(panel.children[1].innerHTML,/國字小幫手/);
+ assert.equal(new URL(panel.children[1].href).pathname,'/zhuyin-game-new/hanzi-helper.html');
+ assert.equal(new URL(panel.children[1].href).searchParams.get('demo'),'1');
+ assert.equal(new URL(panel.children[1].href).searchParams.get('class'),'grade2');
  assert.match(link.innerHTML,/📖.*注音小幫手.*說詞查注音・拼音聽讀音/);
  assert.equal(new URL(link.href).searchParams.get('class'),'grade2');
  assert.equal(link.onclick,undefined);
@@ -39,7 +44,7 @@ test('helper mounts once as a standard link and needs no account or network acce
 
 test('homepage removes only the classroom entry and retains its existing services and battle navigation',()=>{
  const boot=read('game-boot.js'),names=read('island-names.js'),entry=read('helper-entry.js');
- assert.match(boot,/helper-entry.js\?v=20261022-audio1/);
+ assert.match(boot,/helper-entry.js\?v=20261201-book1/);
  assert.match(boot,/island-names.js\?v=20261023-exam1/);
  assert.doesNotMatch(boot,/classroom-entry/);
  assert.match(names,/if\(helper\|\|root.getElementById\('duo'\)\|\|root.getElementById\('race'\)\)/);

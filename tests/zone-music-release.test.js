@@ -22,7 +22,7 @@ test('all zone audio is verified, compact and included in optional pre-class pre
 });
 test('shipped adventure and preparation cache chains select the new build without purging existing media',()=>{
  const refs=[
-  ['index.html','game-boot.js','20261128-pou3-off1'],['grade2.html','game-boot.js','20261128-pou3-off1'],
+  ['index.html','game-boot.js','20261201-book1'],['grade2.html','game-boot.js','20261201-book1'],
   ['game-boot.js','app.js','20261128-pou3-off1'],['game-boot.js','preparation.js','20261123-starenvoys1'],
   ['game-boot.js','forest-home-entry.js','20261023-zonemusic1'],['app.js','preparation.js','20261123-starenvoys1'],
   ['preparation.js','data/adventure-preload.js','20261023-zonemusic1'],['forest-home-entry.js','adventure-preview.html','20261023-zonemusic1'],

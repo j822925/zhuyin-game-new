@@ -284,11 +284,11 @@ test('Home Screen bootstrap mounts handoff without loading or starting recogniti
 test('Safari handoff destination loads normal helper and return hint without another handoff', async () => {
   const calls = await runBootstrap({...ipad, standalone: false}, base + 'zhuyin-helper.html?class=grade2&source=homescreen-helper');
   assert.deepEqual(calls.map(call => call.kind), ['return-hint', 'load-helper']);
-  assert.equal(calls[1].cacheVersion, version);
+  assert.equal(calls[1].cacheVersion, '20261128-pou3-off1');
 });
 
 test('ordinary browser loads normal helper without an unnecessary return hint', async () => {
   const calls = await runBootstrap({}, base + 'zhuyin-helper.html?class=main');
   assert.deepEqual(calls.map(call => call.kind), ['load-helper']);
-  assert.equal(calls[0].cacheVersion, version);
+  assert.equal(calls[0].cacheVersion, '20261128-pou3-off1');
 });

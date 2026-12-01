@@ -11,9 +11,15 @@ export function helperUrl(href=globalThis.location.href){
 export function mountHelperEntry(root=document,href=globalThis.location.href){
  const home=root.getElementById('home');
  if(!home||root.getElementById('helper-home-entry'))return;
- const panel=root.createElement('nav');panel.id='helper-home-entry';panel.className='special-destinations';panel.setAttribute('aria-label','注音小幫手');
- const link=root.createElement('a');link.href=helperUrl(href);link.className='destination-card destination-exam';link.style.gridColumn='1 / -1';
+ const panel=root.createElement('nav');panel.id='helper-home-entry';panel.className='special-destinations';panel.setAttribute('aria-label','學習小幫手');
+ const link=root.createElement('a');link.href=helperUrl(href);link.className='destination-card destination-exam';
  link.innerHTML='<span class="destination-icon helper-icon" aria-hidden="true">📖</span><span class="destination-copy"><strong class="destination-title">注音小幫手</strong><span class="destination-detail">說詞查注音・拼音聽讀音</span></span><span class="destination-arrow" aria-hidden="true">➜</span>';
- panel.append(link);home.prepend(panel);
+ const dictionary=root.createElement('a'),url=new URL(helperUrl(href));
+ const requestedClass=new URL(href).searchParams.get('class');
+ if(requestedClass&&/^[a-z][a-z0-9]{1,20}$/.test(requestedClass))url.searchParams.set('class',requestedClass);
+ url.pathname=url.pathname.replace('zhuyin-helper.html','hanzi-helper.html');url.searchParams.set('v','20261201-book1');
+ dictionary.href=url.href;dictionary.className='destination-card destination-exam';
+ dictionary.innerHTML='<span class="destination-icon helper-icon" aria-hidden="true">✍️</span><span class="destination-copy"><strong class="destination-title">國字小幫手</strong><span class="destination-detail">查國字・我的練習本</span></span><span class="destination-arrow" aria-hidden="true">➜</span>';
+ panel.append(link);panel.append(dictionary);home.prepend(panel);
 }
 if(typeof document!=='undefined')mountHelperEntry();
