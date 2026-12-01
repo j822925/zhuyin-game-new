@@ -21,7 +21,7 @@ export function settleStudy(state,id,save){
   if(save())return true;
   state.stars=old.stars;state.wins=old.wins;state.settled=old.settled;state.life.nutrition.energy=old.energy;return false;
 }
-export function createIslandStudy({presentation,party,state,save,changed,stop,paintHero,onWon,access=studentAccess}){
+export function createIslandStudy({presentation,party,state,save,changed,stop,paintHero,onWon,profile,access=studentAccess}){
   const dialog=document.createElement('dialog');dialog.className='island-study';dialog.ariaLabel='小怪答題挑戰';
   document.body.append(dialog);
   const node=(tag,txt,cls)=>{const e=document.createElement(tag);e.textContent=txt||'';if(cls)e.className=cls;return e;};
@@ -69,6 +69,7 @@ export function createIslandStudy({presentation,party,state,save,changed,stop,pa
     dialog.style.setProperty('--study-background',background?'url("'+background+'")':'none');
     dialog.replaceChildren();const top=node('header'),title=node('strong',presentation?b.name+'・隨機挑戰':b.label);r.count=node('span','');
     top.append(title,r.count,button('回地圖',close));const stage=node('div','','study-stage'),left=node('canvas'),right=node('canvas');
+    if(profile)top.append(profile().makeButton());
     left.width=right.width=160;left.height=right.height=130;left.ariaLabel=b.name;right.ariaLabel='我的角色';
     const middle=node('div','','study-center');r.prompt=node('h2',b.name);r.hp=node('progress');middle.append(r.prompt,r.hp);
     stage.append(left,middle,right);r.note=node('div','準備題目中…','study-note');r.note.setAttribute('role','status');

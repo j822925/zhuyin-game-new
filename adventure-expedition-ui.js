@@ -342,6 +342,7 @@ export function createExpedition(api){
   const e=exp(),p=playerStats(e.level),head=dialog.querySelector('header div');head.innerHTML=`<strong>${z.icon} ${presentation?placeName():z.name}</strong><span>Lv.${e.level}　♥ ${e.hp}/${p.hp}　⚔ ${p.attack}　🛡 ${p.defense}</span><small>✦ ${state().stars}　🥄 ${state().life.nutrition.energy}/100　${experienceLabel(e)}</small>`;
   const nav=dialog.querySelector('nav');nav.append(button('🎒',()=>{view='food';render();}),button('🃏',openCards),button('💾 ↩',()=>depart(true)));nav.children[0].ariaLabel='遠征食物';nav.children[1].ariaLabel='守護者好友卡';nav.children[2].ariaLabel=local?'儲存並離開挑戰':'存檔休息，下次繼續這次遠征';
   const musicButton=button(forestMusic.state().enabled?'♫ 音樂':'♫ 靜音',()=>{document.getElementById('forest-music-toggle')?.click();musicButton.textContent=forestMusic.state().enabled?'♫ 音樂':'♫ 靜音';});musicButton.ariaLabel='背景音樂開關';nav.append(musicButton);
+  if(api.profile&&!isVillage())nav.append(api.profile.makeButton({combat:!!run()?.battle,stopHere:stopWalk}));
   const field=dialog.querySelector('.exp-field');field.onclick=event=>{if(event.target.closest('button')||!roaming()||local||isVillage()&&!dialog.querySelector('.exp-panel').hidden)return;const b=field.querySelector('.exp-world').getBoundingClientRect();const point={x:(event.clientX-b.left)/b.width*100,y:(event.clientY-b.top)/b.height*100};if(isVillage()&&(point.x<0||point.y<0||point.x>100||point.y>100))return;if(isVillage()){
    if(!canRoam(point))return;
    cancelArrival();steps=currentHome?homeRoute(homeFloor(),position,point):laneRoute(fieldLayout(z.id),position,point,true);target=steps.shift()||null;
@@ -394,6 +395,7 @@ export function createExpedition(api){
   if(!dialog.open||!z)return;if(saveFailed)message='💾 暫時無法儲存，這次操作未生效。請再試一次。';shell();const panel=dialog.querySelector('.exp-panel'),r=run(),e=exp();if(!r)return;const b=r.battle;
   if(isVillage()){
    updateResident=showNeighborhood({party:api.party,level:()=>exp().level,home:currentHome,enter:visitHome,approach,id:z.id,world:dialog.querySelector('.exp-world'),header:dialog.querySelector('header div'),nav:dialog.querySelector('nav'),panel,layout:fieldLayout(z.id),leave:leaveNeighborhood,stop:stopWalk});
+   if(api.profile)dialog.querySelector('.exp-header nav').append(api.profile.makeButton({stopHere:stopWalk}));
    const field=dialog.querySelector('.exp-field');
    communityView=communityZoom(field,dialog.querySelector('nav'),stopWalk,(x,y)=>field.onclick({target:field,clientX:x,clientY:y}),()=>position,()=>joystick.input.active);
    return;
