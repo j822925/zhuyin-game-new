@@ -27,8 +27,8 @@ test('all four shipped bundles carry the complete new crop, fish and food catalo
 test('home, farm, Safari and shortcut entry chains refresh the collection reading bundle',()=>{
  // Each chain advances independently; preserve newer annual, audio and reading releases.
  const refs=[
-  ['index.html','game-boot.js','20261201-book1'],['grade2.html','game-boot.js','20261201-book1'],
-  ['game-boot.js','app.js','20261128-pou3-off1'],['game-boot.js','reading-entry.js','20261025-homegallery1'],
+  ['index.html','game-boot.js','20261201-fragments1'],['grade2.html','game-boot.js','20261201-fragments1'],
+  ['game-boot.js','app.js','20261201-fragments1'],['game-boot.js','reading-entry.js','20261025-homegallery1'],
   ['reading-entry.js','reading-launch.js','20261025-homegallery1'],['reading-shortcut.html','reading-launch.js','20261025-homegallery1'],
   ['reading.html','reading-bootstrap.js','20261127-defeat1'],['reading-bootstrap.js','reading-launch.js','20261025-homegallery1'],
   ['reading-bootstrap.js','reading.js','20261127-defeat1'],['reading.js','farm-learning.bundle.js','20261122-farm6'],

@@ -1,3 +1,4 @@
+import {fragmentIcon} from './fragment-wallet.js?v=20261201-fragments1';
 import {starCardName} from './data/star-cards.js?v=20261123-starenvoys1';
 import {optimizedImage} from './data/portrait-thumbnails.js?v=20261123-starenvoys1';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
@@ -24,7 +25,7 @@ export function createStarPrize({ordinary=false}={}){
   stage.className='star-prize-stage revealed';const name=el('h2','✨ '+label),scene=el('div');scene.className='star-prize-scene';
   const glow=el('span');glow.className='star-prize-glow';glow.setAttribute('aria-hidden','true');const frame=el('div');frame.className='star-prize-frame';frame.append(image);scene.append(glow,frame);
   for(let i=0;i<10;i++){const spark=el('span','✦');spark.className='prize-spark';spark.setAttribute('aria-hidden','true');scene.append(spark);}
-  stage.replaceChildren(name,scene);status.textContent=ordinary?(duplicate?'又遇見老朋友！🍬 糖果 +1，已保存。':'新夥伴已保存到你的收藏！'):'已保存到你的收藏！不扣星星。';done.hidden=false;if(dialog.open)done.focus({preventScroll:true});
+  stage.replaceChildren(name,scene);status.textContent=ordinary?(duplicate?'又遇見老朋友！星星碎片 +1，已保存。':'新夥伴已保存到你的收藏！'):'已保存到你的收藏！不扣星星。';if(ordinary&&duplicate)status.insertAdjacentHTML('afterbegin',fragmentIcon);done.hidden=false;if(dialog.open)done.focus({preventScroll:true});
  }
  function message(text){stage.className='star-prize-stage';stage.replaceChildren(el('h2',ordinary?'🥚 轉蛋小提醒':'✨ 滿分星使'));status.textContent=text;done.hidden=false;done.textContent='回到收藏';}
  return {start,reveal,message};

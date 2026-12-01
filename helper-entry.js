@@ -17,7 +17,7 @@ export function mountHelperEntry(root=document,href=globalThis.location.href){
  const dictionary=root.createElement('a'),url=new URL(helperUrl(href));
  const requestedClass=new URL(href).searchParams.get('class');
  if(requestedClass&&/^[a-z][a-z0-9]{1,20}$/.test(requestedClass))url.searchParams.set('class',requestedClass);
- url.pathname=url.pathname.replace('zhuyin-helper.html','hanzi-helper.html');url.searchParams.set('v','20261201-book1');
+ url.pathname=url.pathname.replace('zhuyin-helper.html','hanzi-helper.html');url.searchParams.set('v','20261201-fragments1');
  dictionary.href=url.href;dictionary.className='destination-card destination-exam';
  dictionary.innerHTML='<span class="destination-icon helper-icon" aria-hidden="true">✍️</span><span class="destination-copy"><strong class="destination-title">國字小幫手</strong><span class="destination-detail">查國字・我的練習本</span></span><span class="destination-arrow" aria-hidden="true">➜</span>';
  panel.append(link);panel.append(dictionary);home.prepend(panel);

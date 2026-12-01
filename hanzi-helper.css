@@ -10,3 +10,7 @@ body.studying header,body.studying footer{display:none}body.studying .paper{marg
 @font-face{font-family:HelperRare;src:url("data/hanzi-helper/kai/32.woff2") format("woff2");unicode-range:U+2546E;font-display:swap}
 .ruby-unit{font-family:HelperRare,"PingFang TC","Microsoft JhengHei",sans-serif}.book-item{display:flex;align-items:center;gap:3px;border:1px solid #d6ccb0;border-radius:14px;background:#fbf4df;padding:3px}.tiles .remove{font-size:15px;padding:6px;background:transparent;border:0;color:#635a48}
 .meaning,.examples{font-size:clamp(28px,3.2vw,34px)}.tiles button:not(.remove){font-size:34px}.ruby-phone{font-size:.38em}.ruby-phone .light{top:-.18em}.examples p{margin:0}.practice-head #target{font-size:1.18em}
+
+#fragment-counter{display:flex;justify-content:center;align-items:center;gap:4px;font-weight:700;color:#675027}#fragment-counter img{flex:none}.tools #send-writing{color:#fff;background:var(--green)}
+@media(orientation:portrait) and (max-width:590px){#fragment-counter{grid-column:1/-1}.tools #send-writing{grid-column:1/-1}body.studying #pad{width:min(100%,49dvh)}}
+@media(orientation:landscape) and (max-height:540px){.tools{gap:3px;width:min(43%,320px);grid-template-columns:1fr 1fr}.tools #fragment-counter,.tools #send-writing,.tools #feedback{grid-column:1/-1}.tools button{font-size:16px}.tools p{font-size:15px}}

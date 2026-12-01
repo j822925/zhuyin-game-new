@@ -1,6 +1,7 @@
+import {practiceFragments} from './fragment-practice.js?v=20261201-fragments1';
 import {classUrl,classStorageKey,currentClass} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
-import {createHanziClient} from './hanzi-client.js?v=20261201-book1';
+import {createHanziClient} from './hanzi-client.js?v=20261201-fragments1';
 import {annotated,definitionParagraph,matches} from './hanzi-helper-reading.js?v=20261201-book1';
 
 const $=id=>document.getElementById(id);
@@ -157,25 +158,27 @@ function showEntry(){
 async function practice(){
   const ch=current;switchPage('practice');const ticket=selection,kind=index.get(ch)[2];
   $('target').replaceChildren(annotated(ch,rows[readIndex][0]));$('ghost').textContent=ch;
-  $('trace').disabled=true;$('order').disabled=true;$('feedback').textContent='正在準備手寫格…';
+  $('fragment-progress').textContent='';$('send-writing').disabled=true;$('trace').disabled=true;$('order').disabled=true;$('feedback').textContent='正在準備手寫格…';
   const setTraceLabel=enabled=>{$('trace').setAttribute('aria-pressed',String(enabled));$('trace').textContent=enabled?'關閉底字，自己寫':'開啟淡色底字';};
   setTraceLabel(false);
   try{
     const {createHandwriting}=await import('./hanzi-handwriting.js?v=20261201-exam1');if(ticket!==selection)return;
-    const pad=createHandwriting($('board'),{traceFeedbackElement:$('feedback')});board=pad;
+    let ink=null,refreshSubmit=()=>{};
+    const pad=createHandwriting($('board'),{traceFeedbackElement:$('feedback'),onChange:state=>{ink=state;refreshSubmit();}});board=pad;
     const reference=kind===1?await pad.load(ch):null;if(ticket!==selection)return;
     $('feedback').textContent='用手指或觸控筆，在格子裡寫字。';
     $('trace').disabled=false;$('order').disabled=false;
+    refreshSubmit=practiceFragments({ch,kind,pad,client,demo,owner,belongs,current:()=>ticket===selection,ink:()=>ink,isTracing:()=>$('trace').getAttribute('aria-pressed')==='true'});
     $('trace').onclick=async()=>{
       pad.cancelDemo();const on=$('trace').getAttribute('aria-pressed')!=='true';
       if(reference){pad.setTracePractice(on);if(!on)$('feedback').textContent='換你自己寫。';}
       else{
-        setTraceLabel(on);
+        setTraceLabel(on);refreshSubmit();
         pad.clear();$('ghost').hidden=!on;$('feedback').textContent=on?'跟著淡色底字描一遍。':'換你自己寫。';
         if(on){const font=await loadFont(ch);if(ticket===selection)$('ghost').style.fontFamily=font;}
         return;
       }
-      if(ticket===selection)setTraceLabel(on);
+      if(ticket===selection){setTraceLabel(on);refreshSubmit();}
     };
     $('order').onclick=()=>{
       if(reference){
