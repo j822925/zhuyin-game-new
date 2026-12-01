@@ -1,3 +1,4 @@
+import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {showRoundOutcome} from './round-outcome.js?v=20261127-defeat1';
 import {addPreparationButton} from './preparation.js?v=20261123-starenvoys1';
 import {tutorClips} from './little-teacher.js?v=20261102-a1';
@@ -9,8 +10,8 @@ import {createLittleTeacher} from './little-teacher.js?v=20261102-a1';
 import {setVerticalSymbols,showSpellingTone} from './spelling-layout.js?v=20260928-all1';
 import {BASE,COMPOUNDS,normalizeConfig,createCatalog,poolFor,optionsFor,shuffle,questionDeck,Round,spellingChoices,spellingParts} from './core.js?v=20261009-accounts1';
 import {createMultiplayer} from './multiplayer.js?v=20261127-defeat1';
-import {createRewards} from './rewards.js?v=20261201-fragments1';
-import {dailyAwardMessage} from './learning-rewards.js?v=20261007-ipad1';
+import {createRewards} from './rewards.js?v=20261201-fragments1-glow1';
+import {dailyAwardMessage} from './learning-rewards.js?v=20261007-ipad1-glow1';
 import {createStudentProfile} from './student-profile.js?v=20261127-defeat1';
 import {portrait} from './characters.js?v=20261123-starenvoys1';
 import {createQuestionReport} from './question-report.js?v=20261011-reports1';
@@ -195,12 +196,13 @@ function finish(){stopPracticeReview();practiceBattle.reset();clearCharacters($(
 }
 function persistResults(results){
  const awards=rewards.credit(results);if(demo)for(const result of results){if(result.monsterBattle===1){const award=awards.find(a=>a.seat===result.seat);if(award)Object.assign(award,creditDemoMonster(result.seat,result.roundId,result.mistakes===0,result.mode));}}
- if(awards?.length){const rewardLine=document.createElement('div');rewardLine.className='round-awards';rewardLine.innerHTML=awards.map(a=>`<p>🔢 ${safe(a.seat)}　⭐ +${a.stars}　${safe(dailyAwardMessage(a))}</p>`).join('');$('result-details').append(rewardLine);for(const a of awards)showAwardActor(rewardLine,a);}
+ if(awards?.length){const rewardLine=document.createElement('div');rewardLine.className='round-awards';rewardLine.innerHTML=awards.map(a=>`<p>🔢 ${safe(a.seat)}　⭐ +${a.stars}　${safe(dailyAwardMessage(a))}</p>`).join('');$('result-details').append(rewardLine);for(const a of awards){showAwardActor(rewardLine,a);const result=results.find(r=>r.seat===a.seat)||results[0];celebrateReward('star',a.stars,result.roundId+':'+a.seat,{anchor:rewardLine,recipient:awards.length>1?a.seat:null});}}
  if(demo){$('save-status').textContent='這是老師試玩，沒有傳送學生成績。';$('retry-save').hidden=true;return;}
  latestIds=results.map(x=>x.roundId);pending.push(...results);const stored=write('zhuyin.pending.v2',pending);$('save-status').textContent=stored?'正在確認老師是否收到紀錄…':'此裝置無法暫存，請保持頁面開啟，等待確認傳送。';flushPending();
 }
 function showAwardActor(root,award){const group=document.createElement('div');group.className='round-reward-scene';root.append(group);showMonsterReward(group,award);const character=profiles.identity(award.seat).character;const scene=awardCharacter(group,character,award.stars);if(scene){const label=document.createElement('span');label.className='award-seat';label.textContent=award.seat+' 號';scene.prepend(label);}}
-async function send(payload){const status=await auth.request(payload);if(status.saved!==true)throw new Error(status.error||'unconfirmed');completeIslandFarmRound(payload,{confirmed:true});if(latestIds.includes(payload.roundId)&&Array.isArray(status.awards)&&!document.getElementById('award-'+payload.roundId)){const line=document.createElement('div');line.id='award-'+payload.roundId;line.className='round-awards';for(const award of status.awards){const p=document.createElement('p');p.textContent=`🔢 ${award.seat}　⭐ +${award.stars}　${dailyAwardMessage(award)}`;line.append(p);showAwardActor(line,award);}$('result-details').append(line);}}
+async function send(payload){const status=await auth.request(payload);if(status.saved!==true)throw new Error(status.error||'unconfirmed');completeIslandFarmRound(payload,{confirmed:true});if(latestIds.includes(payload.roundId)&&Array.isArray(status.awards)&&!document.getElementById('award-'+payload.roundId)){const line=document.createElement('div');line.id='award-'+payload.roundId;line.className='round-awards';for(const award of status.awards){const p=document.createElement('p');p.textContent=`🔢 ${award.seat}　⭐ +${award.stars}　${dailyAwardMessage(award)}`;line.append(p);showAwardActor(line,award);}$('result-details').append(line);
+ for(const a of status.awards)celebrateReward('star',a.stars,payload.roundId+':'+a.seat,{anchor:line,recipient:status.awards.length>1?a.seat:null});}}
 async function flushPending(){if(saving||demo||!config?.verifiedWrites)return;saving=true;$('retry-save').disabled=true;const attempted=new Set();try{for(const payload of [...pending]){attempted.add(payload.roundId);try{await send(payload);pending=pending.filter(x=>x.roundId!==payload.roundId);write('zhuyin.pending.v2',pending);}catch{/* Keep failed rounds and try the others. */}}}finally{saving=false;$('retry-save').disabled=false;const outstanding=pending.some(x=>latestIds.includes(x.roundId)),stored=write('zhuyin.pending.v2',pending);$('retry-save').hidden=!outstanding;$('save-status').textContent=outstanding?(stored?'紀錄已暫存在這台裝置，尚未確認存入後台。':'此裝置無法暫存，請勿關閉頁面。')+'請保持連線並重新傳送。':'老師已收到這次的完整紀錄！';rewards.refresh();if(pending.some(x=>!attempted.has(x.roundId)))flushPending();}}
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>start(b.dataset.mode));
 function selectStyle(style){playStyle=style;duo=style!=='solo';for(const id of ['solo','duo','race']){const selected=id===(style==='turn'?'duo':style);$(id).classList.toggle('selected',selected);$(id).setAttribute('aria-pressed',String(selected));}$('partner-label').hidden=!duo||!demo;teamUI.setStyle(style);if(config)refreshHome();if(demo&&style!=='solo'&&$('partner').value&&!auth.verified($('partner').value))$('partner').onchange();}

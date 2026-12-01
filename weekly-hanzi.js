@@ -1,3 +1,4 @@
+import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {currentClass,classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
@@ -85,6 +86,7 @@ async function submit(){
    const panel=element('article',undefined,'card');panel.append(element('h2','答對 '+r.correct+'／7 個字','score'),element('p',r.stars?'得到 '+r.stars+' 顆'+(demo?'試玩星星！':'星星！'):r.correct===7?'這週已集滿 70 顆星星！':'七個字全對就能拿星星。'));
    for(const a of round.answers){const c=edition.cards.find(v=>v.char===a.char);if(c&&c.reading!==a.reading.replace(/ˉ$/,''))panel.append(button(c.char+'　'+c.reading,()=>speak(c.char,c.reading)));}
    panel.append(element('p'),button('再挑戰一次',()=>load(true),'primary'));content.replaceChildren(panel);
+   celebrateReward('star',r.stars,round.roundId,{anchor:panel});
  }catch(e){if(e.message==='week_changed'){write(saveKey,null);get('status').textContent='新的一週到了，一起看看新的七個字！';content.replaceChildren(button('看這週的字',()=>load(true)));}else retry(e,submit);}
  finally{busy=false;}
 }

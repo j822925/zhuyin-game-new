@@ -1,3 +1,4 @@
+import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {mountExamReview,createExamHistory,scoreLabel} from './hanzi-exam-review.js?v=20261124-review1';
 import {createExamRoundStore} from './hanzi-session-store.js?v=20261124-exams1';
 import {showRoundOutcome} from './round-outcome.js?v=20261127-defeat1';
@@ -218,6 +219,7 @@ function renderResult(run){
 async function finish(){stopCorrectionAudio();show('result');$('reward-status').textContent='';$('result-score').textContent='正在整理探險筆記…';$('result-detail').textContent='';$('save-status').textContent='正在儲存這一回合…';$('retry-save').hidden=true;$('again').disabled=true;busy=true;persist();try{
   const out=await client.request(isExam()?'exam-submit':'practice-submit',{roundId:round.roundId,attemptId:round.attemptId||round.roundId,...(isExam()?{examId:activeTask.id}:{}),requestId:submitRequestId,answers:compactAnswers(answers)});
   roundStore.clear(out.run.id);renderResult(out.run);
+  if(!out.run.result.pending)celebrateReward('star',out.run.result.stars,out.run.id,{anchor:$('reward-status')});
 }catch(e){fail(e);$('result-score').textContent=storageHealthy?'答案已保留':'請保持本頁開啟';$('result-detail').textContent='還沒確認儲存成功，請留在這個分頁重試。';$('save-status').textContent='重試會使用同一份紀錄，不會重複計分。';$('retry-save').hidden=false;$('again').disabled=true;}finally{busy=false;}}
 $('retry-save').onclick=()=>{if(!busy)finish();};$('again').onclick=()=>{if(busy||questionLoading)return;if(params.get('from')==='daily'){location.href=classUrl('daily.html');return;}if(['notebook','exams'].includes(params.get('from'))){location.href=classUrl(params.get('from')==='notebook'?'notebook.html?mode=hanzi':'exam.html');return;}round=null;enter();};
 async function resumeRound(saved){if(busy||questionLoading)return;if(!saved){enter();return;}busy=true;updateSubmit();try{({round,index,answers,feedbacks,submitted,currentAnswer,hintUsed,inputInterrupted,activeTask,submitRequestId,correctCount,wrongCount}=saved);correctionPhase=saved.correctionPhase||'none';hintBeforeFirst=!!saved.hintBeforeFirst;inputTooComplex=!!saved.inputTooComplex;draftStrokes=saved.strokes||[];currentAnswer=currentAnswer||{};await drawQuestion(true);}catch(e){enter();fail(e);}finally{busy=false;if(screen==='entry')scopeCount();updateSubmit();}}

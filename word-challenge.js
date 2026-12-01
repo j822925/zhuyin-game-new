@@ -1,3 +1,4 @@
+import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {currentClass,classUrl,classStorageKey} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {createHanziClient} from './hanzi-client.js?v=20261129-words1';
@@ -67,6 +68,7 @@ function render(){
     $('score').textContent='第一次就答對 '+state.correct+'／5 題';
     $('stars').textContent=(demo?'試玩':'本回合')+'得到 '+state.stars+' 顆星。今天 '+state.dailyStars+'／15 顆。';
     showRoundOutcome($('result'),state.correct,5,id,hero.id,opponent.dataset.monster||MONSTERS[0].id);
+    celebrateReward('star',state.stars,id,{anchor:$('stars')});
     save(':active',null);return;
   }
   shown=state.question;waiting=false;input='';tone='';

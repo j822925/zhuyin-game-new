@@ -1,9 +1,10 @@
+import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {fragmentIcon,coinClient,trialFragments} from './fragment-wallet.js?v=20261201-fragments1';
 import {classStorageKey} from './class-context.js?v=20261023-exam1';
 import {CHARACTERS,STARTERS,DRAW_COST,REDEEM_COST,portrait,drawCharacter,redeemCharacter} from './characters.js?v=20261123-starenvoys1';
 import {cappedRoundAward,rewardParticipants,taipeiDay,rewardBucket} from './learning-rewards.js?v=20261007-ipad1';
 import {startGachaAnimation} from './gacha-animation.js?v=20260928-all1';
-import {createStarPrize} from './star-prize.js?v=20261201-fragments1';
+import {createStarPrize} from './star-prize.js?v=20261201-fragments1-glow1';
 import {confirmReward,within} from './reward-request.js?v=20260928-all1';
 export function createRewards({demo,getConfig,getSeat,getSeats,jsonGet,post,onChange}){
  const $=id=>document.getElementById(id),cache=new Map(),refreshVersions=new Map();let category='animal',busy=false,activeSeat='',previewPersistent=true,revealed=false,prize=null;
@@ -19,7 +20,7 @@ export function createRewards({demo,getConfig,getSeat,getSeats,jsonGet,post,onCh
   catch(error){if(error.definitive)store(requestKey,null);throw error;}
   const character=CHARACTERS.find(c=>c.id===status.character);if(!character)throw new Error('missing-character');
   // Preserve the last confirmed result even if a later wallet refresh fails.
-  store(requestKey,null);return {character,duplicate:status.duplicate===true};
+  store(requestKey,null);return {character,duplicate:status.duplicate===true,receipt:request.roundId};
  }
  function defaultWallet(){return {stars:0,candies:0,owned:[...STARTERS],credited:[],practiceRounds:0,spellingRounds:0};}
  function wallet(seat){if(!cache.has(seat))cache.set(seat,demo?read(key(seat),defaultWallet()):defaultWallet());return cache.get(seat);}
@@ -38,6 +39,7 @@ export function createRewards({demo,getConfig,getSeat,getSeats,jsonGet,post,onCh
    const result=demo?await trialFragments(seat,'coin',{requestId:id}):await coinClient().request('fragment-coin',{seat,requestId:id});
    store(k,null);refreshVersions.set(seat,(refreshVersions.get(seat)||0)+1);
    cache.set(seat,{...wallet(seat),stars:result.stars,candies:result.candies});
+   if(getSeat()===seat&&result.credited)celebrateReward('coin',1,id,{anchor:$('gacha-message')});
    if(getSeat()===seat)$('gacha-message').textContent=result.credited?'換好了！星幣 ＋1。':'還要湊滿 5 個星星碎片才能換喔。';
   }catch{if(getSeat()===seat)$('gacha-message').textContent='還沒確認兌換結果，請再按一次。';}
   finally{busy=false;render();onChange?.();}
@@ -79,14 +81,14 @@ export function createRewards({demo,getConfig,getSeat,getSeats,jsonGet,post,onCh
   const animation=startGachaAnimation($('gacha-reveal'));
   prize??=createStarPrize({ordinary:true});prize.start();
   try{
-   let c,duplicate=false;
-   if(demo){const result=drawCharacter(wallet(activeSeat),category);if(result.error)throw new Error('insufficient_stars');cache.set(activeSeat,result.wallet);store(key(activeSeat),result.wallet);c=result.character;duplicate=result.duplicate;}
+   let c,duplicate=false,receipt;
+   if(demo){const result=drawCharacter(wallet(activeSeat),category);if(result.error)throw new Error('insufficient_stars');cache.set(activeSeat,result.wallet);store(key(activeSeat),result.wallet);c=result.character;duplicate=result.duplicate;receipt=crypto.randomUUID();}
    else{
-    const result=await transaction({kind:'gacha',seat:activeSeat,category,roundId:crypto.randomUUID()});c=result.character;duplicate=result.duplicate;
+    const result=await transaction({kind:'gacha',seat:activeSeat,category,roundId:crypto.randomUUID()});c=result.character;duplicate=result.duplicate;receipt=result.receipt;
    }
    if(!c)throw new Error('missing-character');
    await animation.open();animation.finish();revealed=true;$('gacha-reveal').innerHTML=portrait(c)+(duplicate?'<strong class="candy-bonus">'+fragmentIcon+' +1 星星碎片</strong>':'<strong class="candy-bonus">✨</strong>');$('gacha-reveal').classList.remove('reveal-pop');void $('gacha-reveal').offsetWidth;$('gacha-reveal').classList.add('reveal-pop');
-   void refresh();await prize.reveal(c,{duplicate});onChange?.();if(!previewPersistent)$('gacha-message').textContent='老師提醒：此瀏覽器無法保存試玩角色，關閉後可能遺失。';
+   void refresh();await prize.reveal(c,{duplicate,receipt,fallback:$('gacha-reveal')});onChange?.();if(!previewPersistent)$('gacha-message').textContent='老師提醒：此瀏覽器無法保存試玩角色，關閉後可能遺失。';
   }catch(error){const message=error.message==='insufficient_stars'?'星星不足五顆，這次沒有扣星星。':error.message==='storage'?'瀏覽器無法保存開蛋進度，這次沒有送出抽獎。請找老師協助。':error.message==='authentication_required'?'登入已過期，請回首頁重新登入，再恢復上次開蛋。':error.definitive?'這次未完成抽取，請重新讀取星星或找老師協助。':'📶 尚未確認抽取結果，請連線後按「恢復上次開蛋」，不會重複扣星星。';$('gacha-message').textContent=message;prize.message(message);}
   finally{animation.finish();if(!revealed)$('gacha-reveal').textContent='🥚';busy=false;render();}
  };

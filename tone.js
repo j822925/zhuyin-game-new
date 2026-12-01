@@ -1,3 +1,4 @@
+import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {showRoundOutcome} from './round-outcome.js?v=20261127-defeat1';
 import {createToneRecorder} from './tone-record-client.js?v=20261011-stars1';
 import {TONES,validateBank,poolFor,makeDeck,grade,summarize} from './tone-core.js?v=20261011-teacher1';
@@ -12,7 +13,7 @@ const REWARD_RULE='tone-stars-20261011-v2',reported=new Set(),reporting=new Set(
 let roundId='',startedAt=0,catalogPage=0;
 let config,bank,seat='',mode='basic',length='all',deck=[],index=0,answers=[],results=[],active=0,busy=false,heard=false,submitted=false,reviewDone=false,epoch=0,starting=false;
 const auth=createStudentAuth({demo,getConfig:()=>config,post:p=>client.post(p)}),audio=createToneAudio();
-const recorder=createToneRecorder({demo,storage:sessionStorage,key:()=>classStorageKey('zhuyin.tone.pending.v1:'+new URL('.',location.href).pathname+':'+seat),send:p=>auth.request({...p,seat}),status:(message,retry)=>{$('save-status').textContent=message;$('save-retry').hidden=!retry;},onSaved:(payload,out)=>{const farm=toneFarmResult(payload,bank,seat);if(farm)completeIslandFarmRound(farm,{confirmed:true});if(payload.roundId===roundId)$('award').textContent=out.stars>0?'⭐ 獲得 '+out.stars+' 顆星星！':'再接再厲！';}});
+const recorder=createToneRecorder({demo,storage:sessionStorage,key:()=>classStorageKey('zhuyin.tone.pending.v1:'+new URL('.',location.href).pathname+':'+seat),send:p=>auth.request({...p,seat}),status:(message,retry)=>{$('save-status').textContent=message;$('save-retry').hidden=!retry;},onSaved:(payload,out)=>{const farm=toneFarmResult(payload,bank,seat);if(farm)completeIslandFarmRound(farm,{confirmed:true});if(payload.roundId===roundId){$('award').textContent=out.stars>0?'⭐ 獲得 '+out.stars+' 顆星星！':'再接再厲！';celebrateReward('star',out.stars,roundId,{anchor:$('award')});}}});
 $('save-retry').onclick=()=>recorder.flush();
 const homeUrl=()=>classUrl(demo?'./?demo=1':'./');$('back').href=homeUrl();$('credits').href=classUrl('tone-credits.html');
 const key=()=>classStorageKey('zhuyin.tone.practice.v1:'+new URL('.',location.href).pathname+':'+(demo?'demo':'live')+':'+seat);

@@ -1,3 +1,4 @@
+import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {classStorageKey} from './class-context.js?v=20261023-exam1';
 import {trialFragments,fragmentSession} from './fragment-wallet.js?v=20261201-fragments1';
 import {checkKaiShape} from './fragment-shape.js?v=20261201-fragments1';
@@ -50,11 +51,13 @@ export function practiceFragments({ch,kind,pad,client,demo,owner,belongs,current
         const trialCorrect=demo&&await trialGrade(ch,payload.strokes,pad,kind);
         remember({payload,trialCorrect});
       }
+      const receipt=pending.payload.requestId;
       const result=await request('write',pending.payload,pending.trialCorrect);
       remember(null);if(!current()||!belongs())return;
       count=result.count;
       if(result.correct){
         pad.clear();
+        if(result.credited)celebrateReward('fragment',1,receipt,{anchor:note});
         note.textContent=result.credited?'寫對了！星星碎片 ＋1'+(count===5?'，這個字集滿了！':'。'):'寫對了！這個字的 5 個碎片都集滿了。';
       }else note.textContent='再試一次，看看筆畫的位置和順序。也可以開底字練習。';
     }catch{if(current())note.textContent=pending?'還沒確認結果，連線後再按一次。':'暫時無法送出，請再試一次。';}

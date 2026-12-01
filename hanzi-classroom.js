@@ -1,3 +1,4 @@
+import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {showNameWritingPrompt} from './hanzi-name-prompt.js';
 import {currentClass,classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
@@ -106,7 +107,8 @@ async function finish(){if(busy||board?.isTracePractice())return;busy=true;$('me
       const date=new Date(Date.now()+28800000).toISOString().slice(0,10),k=key+':'+date+':'+mode+':'+item.character,count=Number(sessionStorage.getItem(k)||0);
       out={correct,stars:count<3?1:0};sessionStorage.setItem(k,String(count+out.stars));
     }else out=await api('classroom-finish',pending);
-    pending=null;sessionStorage.removeItem(key);$('retry').hidden=true;showResult(out);
+    const receipt=pending.requestId;pending=null;sessionStorage.removeItem(key);$('retry').hidden=true;showResult(out);
+    celebrateReward('star',out.stars,receipt,{anchor:$('feedback')});
   }catch(e){if(e.code==='correction_required'&&mode==='imitate'){await demonstrateAndRetry('請留意字形和位置。');return;}if(['writing_incomplete','invalid_answer','choice_unavailable'].includes(e.code)){pending=null;sessionStorage.removeItem(key);if(e.code==='choice_unavailable'){board?.destroy();await load();}}
     $('message').textContent=e.message||'連線中斷，請再試一次。';if(pending){screen(null);$('message').textContent='答案已保留。'+e.message;$('retry').hidden=false;}
   }finally{busy=false;}

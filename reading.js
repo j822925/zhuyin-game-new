@@ -1,3 +1,4 @@
+import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {createQuestionReport} from './question-report.js?v=20261011-reports2';
 import {createReadingFarm,renderReadingFarm} from './reading-farm.bundle.js?v=20261122-farm6';
 import {createReadingBattle} from './reading-battle.js?v=20261127-defeat1';
@@ -206,7 +207,7 @@ function finish(){
  cancel();show('result');readingBattle.result(0);const correct=rows.filter(r=>r.firstCorrect).length,stars=readingStars(correct);readingBattle.outcome(correct,readingRoundId);
  $('score').textContent=`通過 ${correct} / 5 題`;$('stars').textContent=demo?(stars?'⭐'.repeat(stars):'再接再厲'):'星星正在確認…';
  $('review').replaceChildren();for(const row of rows){const word=READING_WORDS.find(w=>w.id===row.wordId),p=document.createElement('p');p.textContent=`${row.firstCorrect?'✓':'再練練'}　${word.word}　${word.zhuyin}`;$('review').append(p);}
- if(demo){$('return-guide').hidden=!appleMobile;readingBattle.result(stars,creditDemoMonster(seat,readingRoundId,correct===5,'reading'));$('save-status').textContent=`老師試玩：本回合 ${stars} 顆星星，不傳送學生成績。`;$('retry-save').hidden=true;return;}
+ if(demo){$('return-guide').hidden=!appleMobile;celebrateReward('star',stars,readingRoundId,{anchor:$('stars')});readingBattle.result(stars,creditDemoMonster(seat,readingRoundId,correct===5,'reading'));$('save-status').textContent=`老師試玩：本回合 ${stars} 顆星星，不傳送學生成績。`;$('retry-save').hidden=true;return;}
  currentPayload={kind:'round',mode:'reading',roundId:readingRoundId,monsterBattle:1,seat,total:5,mistakes:5-correct,seconds:Math.round((Date.now()-started)/1000),results:rows,...(readingFarm.active?{farmReading:1}:{})};
  pending.push(currentPayload);const stored=storePending();$('save-status').textContent=stored?'正在儲存紀錄與星星…':'此裝置無法暫存，請保持頁面開啟，等待儲存完成。';flushPending();
 }
@@ -221,7 +222,7 @@ async function flushPending(){
   }else if(payload.farmReading===1){throw Error('farm_save_pending');}
   else completeIslandFarmRound(payload,{confirmed:true});
   pending=pending.filter(p=>p.roundId!==payload.roundId);storePending();
-  if(payload.roundId===currentPayload?.roundId){$('return-guide').hidden=!appleMobile;const award=out.awards[0];$('stars').textContent=`⭐ +${award.stars}`;$('save-status').textContent=`紀錄已儲存，獲得 ${award.stars} 顆星星！${dailyAwardMessage(award)}`;readingBattle.result(award.stars,award);}
+  if(payload.roundId===currentPayload?.roundId){$('return-guide').hidden=!appleMobile;const award=out.awards[0];$('stars').textContent=`⭐ +${award.stars}`;$('save-status').textContent=`紀錄已儲存，獲得 ${award.stars} 顆星星！${dailyAwardMessage(award)}`;readingBattle.result(award.stars,award);celebrateReward('star',award.stars,payload.roundId,{anchor:$('stars')});}
  }
  if(!currentPayload)$('home-message').textContent='之前暫存的朗讀紀錄已儲存。';
  }catch(error){const stored=storePending();const message=error.message==='farm_save_pending'?'朗讀成績已儲存，農場尚未確認。請按「重新儲存紀錄」，成功後再回農場。':stored?'紀錄已暫存，星星尚未確認入帳。請重新儲存。':'紀錄尚未儲存，請勿關閉此頁，請重新儲存。';if(currentPayload)$('save-status').textContent=message;else $('home-message').textContent=message;}

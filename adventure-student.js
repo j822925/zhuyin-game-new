@@ -1,3 +1,4 @@
+import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {createStudentSession} from './student-session.js';
 import {createApiClient} from './api-client.js';
 import {freshState} from './adventure-model.js';
@@ -39,7 +40,10 @@ export async function connectForestStudent({classId='main',blocked}={}){
  const recovery=localStorage.getItem(giftKey);
  if(recovery){try{await sendVisit(JSON.parse(recovery));localStorage.removeItem(saveKey);}catch(e){if(!giftRejected(e))throw e;}localStorage.removeItem(giftKey);}
  try{store=await openForestSync({key:saveKey,storage:localStorage,fresh:freshState,onStatus:status,onRebased:()=>location.reload(),onBalance:stars=>window.dispatchEvent(new CustomEvent('forest-wallet',{detail:{stars}})),send:async data=>{
-  const current=auth.read();if(current?.seat!==session.seat)throw Error('authentication_required');return api.post({...data,seat:session.seat,token:current.token});
+  const current=auth.read();if(current?.seat!==session.seat)throw Error('authentication_required');
+  const result=await api.post({...data,seat:session.seat,token:current.token});
+  if(store&&data.kind==='forest-save'&&(result.saved===true||result.duplicate===true))celebrateReward('coin',data.delta,data.operationId);
+  return result;
  }});}catch(e){if(['forest_conflict','insufficient_stars','authentication_required'].includes(e.message)){status('error',e.message);return null;}throw e;}
  store.seat=session.seat;store.classId=classId;
  store.visitRequest=sendVisit;
