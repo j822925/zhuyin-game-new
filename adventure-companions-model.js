@@ -4,7 +4,7 @@ import {hasEnergy} from './adventure-food-model.js';
 export const companionById=id=>WALK_CATALOG.find(c=>c.id===id);
 export const companionReady=c=>!!c&&(c.id==='rabbit'||(c.walk?.approved===true&&!c.walk.reviewPending));
 export function companionPrice(c){
- if(!c)return null;if(c.id==='rabbit')return 0;
+ if(!c)return null;if(Number.isInteger(c.price))return c.price;if(c.id==='rabbit')return 0;
  const prices={fox:20,cat:30,rose:50,footballer:60,swordsman:80};
  return prices[c.id]??({animal:20,fairy:50,hero:80}[c.category]??100);
 }

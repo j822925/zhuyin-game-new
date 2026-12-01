@@ -3,6 +3,7 @@ import {freshRest,sanitizeRest} from './adventure-rest-model.js';
 import {attachedPosition,freeSurfacePosition,surfaceAnchor,furnitureSurfaces,surfaceItemWidth,planSurfacePlacement} from './furniture-surfaces.js';
 import {decodeHomeSurfaceState} from './home-surface-storage.js';
 import {turnFields,spatialFields,spatialFootprint,spatialFloorValid,floorPosition,canonicalMountedPosition,placementBlocksDoor,HOME_FLOOR,HOME_DOOR_SPACE} from './home-spatial-model.js';
+import {islandWardrobe,islandRole} from './data/island-wardrobe.js';
 import {WALK_OUTFITS} from './data/walk-outfits.js';
 import {wallPosition,wallPlacementValid,wallSide} from './data/home-wall-furniture.js';
 import {freshExpedition,sanitizeExpedition} from './adventure-expedition-model.js';
@@ -28,13 +29,12 @@ export const MONSTER_HOME = {x:820,y:426};
 export const POND_BOUNDS = {x:1040,y:593,rx:151,ry:88};
 export const OUTFITS = [
   {id:'daisy',name:'雛菊日常服',description:'把小小花園穿在身上。',price:0,roles:['rabbit'],row:0},
-  ...WALK_OUTFITS.filter(item=>item.approved).map(item=>({id:item.id,name:item.name,description:{rabbit:'棉花兔專用',fox:'橘子狐專用',bear:'蜂蜜熊專用'}[item.character],price:item.price,character:item.character,roles:[item.character]})),
-  {id:'fox-original',name:'橘子狐原本服裝',description:'橘子狐專用',price:0,roles:['fox'],character:'fox'},
-  {id:'bear-original',name:'蜂蜜熊原本服裝',description:'蜂蜜熊專用',price:0,roles:['bear'],character:'bear'},
+  ...WALK_OUTFITS.filter(item=>item.approved).map(item=>({id:item.id,name:item.name,description:islandRole(item.character).name+'專用',thumb:item.thumb,price:item.price,character:item.character,roles:[item.character]})),
+  ...islandWardrobe.filter(role=>role.id!=='rabbit').map(role=>({id:role.id+'-original',name:role.name+'原本服裝',description:role.name+'專用',price:0,roles:[role.id],character:role.id})),
   {id:'knight',name:'星光騎士裝',description:'閃亮披風，等星星騎士來穿。',price:12,roles:['knight'],row:null},
 ];
 export const outfitCharacter=id=>OUTFITS.find(o=>o.id===id)?.roles[0];
-export const defaultOutfit=character=>character==='fox'?'fox-original':character==='bear'?'bear-original':'daisy';
+export const defaultOutfit=character=>character!=='rabbit'&&islandRole(character)?character+'-original':'daisy';
 // Keep the legacy rabbit outfit field; other companions remember independent clothes.
 export const equippedOutfit=(state,character=state.companions?.active||'rabbit')=>character==='rabbit'?state.outfit:state.companionOutfits?.[character]||defaultOutfit(character);
 export const outfitIsWorn=(state,id)=>state.outfit===id||Object.values(state.companionOutfits||{}).includes(id);
@@ -96,7 +96,7 @@ export function sanitizeState(raw){
   s.owned=[...new Set(['daisy',...(Array.isArray(raw.owned)?raw.owned.filter(id=>WALK_OUTFITS.some(o=>o.approved&&o.id===id)):[])])];
   s.outfit=s.owned.includes(raw.outfit)&&outfitCharacter(raw.outfit)==='rabbit'?raw.outfit:'daisy';s.wand=raw.wand!==false;
   if(raw.companionOutfits&&typeof raw.companionOutfits==='object'){
-    const outfits={};for(const character of ['fox','bear']){const id=raw.companionOutfits[character];if(outfitCharacter(id)===character&&(s.owned.includes(id)||id===defaultOutfit(character)))outfits[character]=id;}
+    const outfits={};for(const character of s.companions.unlocked.filter(id=>id!=='rabbit'&&islandRole(id))){const id=raw.companionOutfits[character];if(outfitCharacter(id)===character&&(s.owned.includes(id)||id===defaultOutfit(character)))outfits[character]=id;}
     if(Object.keys(outfits).length)s.companionOutfits=outfits;
   }
   s.wins=Number.isInteger(raw.wins)&&raw.wins>=0?Math.min(9999,raw.wins):0;

@@ -1,3 +1,5 @@
+import {residentRole,outfitAsset} from './data/island-wardrobe.js';
+import {paintResidentCell} from './adventure-island-walk-sheet.js';
 import {advanceWalkPhase,groundDistance,walkFrame} from './adventure-animation.js';
 import {invitationReply} from './data/island-dialogue-cast.js';
 import {renderDialogue} from './adventure-dialogue.js';
@@ -52,6 +54,7 @@ export function streetActorLayer(id,x,y){
 export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,leave,approach,stop,party,level}){
  const area=neighborhoods[id],street=communityStreets[id];
  const resident=home?.host??area.resident, sprite=home?.sprite??area.sprite;
+ const costume=residentRole(sprite);
  const lines=home?[home.line]:area.lines;
  const terrain=home?'home':'community';
  const room=residentHomeFloors[home?.art],site=home?.art??id;
@@ -93,7 +96,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  const actor=document.createElement('button');
  actor.type='button';actor.className='district-resident';actor.ariaLabel='和'+resident+'說話';
  const figure=document.createElement('span');
- Object.assign(figure.style,{display:'block',height:'100%',aspectRatio:'120 / 144',backgroundImage:'url("assets/resident-homes/walk-'+sprite+'.webp")',backgroundSize:'500% 300%',backgroundRepeat:'no-repeat',position:'relative',pointerEvents:'none'});
+ Object.assign(figure.style,{display:'block',height:'100%',aspectRatio:'120 / 144',backgroundImage:'url("'+(costume?outfitAsset(costume.id,'resident'):'assets/resident-homes/walk-'+sprite+'.webp')+'")',backgroundSize:'500% 300%',backgroundRepeat:'no-repeat',position:'relative',pointerEvents:'none'});
  const shadow=document.createElement('span');
  Object.assign(shadow.style,{position:'absolute',width:'43%',height:'7%',bottom:'-2%',borderRadius:'50%',background:'#403b4638',pointerEvents:'none'});
  const name=document.createElement('small');name.textContent='💬 '+resident;
@@ -104,8 +107,9 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
   actor.dataset.footX=x.toFixed(2);actor.dataset.footY=y.toFixed(2);
   // The walking atlas fits a 138px figure in a 144px frame.
   actor.style.height=ground.height*144/138+'%';
-  if(col&&ground.stride!==undefined)col=walkFrame(true,ground.stride*Math.PI);
+  if(col&&ground.stride!==undefined)col=walkFrame(true,ground.stride*Math.PI,costume?8:4);
   if(ground.onLadder){row=2;mirror=false;}
+  if(costume){paintResidentCell(figure,mirror?3:row,col?col-1:1);return;}
   figure.style.backgroundPosition=(col*25)+'% '+(row*50)+'%';
   figure.style.transform=mirror?'scaleX(-1)':'none';
  }
@@ -157,7 +161,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
   if(d){x+=dx*step/d;y+=dy*step/d;row=Math.abs(dx)*1.5>Math.abs(dy)?1:dy>0?0:2;mirror=row===1&&dx<0;}
   // Residents strolling on their own take shorter, slower steps than an adventuring party.
   phase=advanceWalkPhase(phase,step,home?2.6:4);
-  paint(row,walkFrame(!reduced&&step>0,phase),mirror,dx,dy);
+  paint(row,walkFrame(!reduced&&step>0,phase,costume?8:4),mirror,dx,dy);
   if(step>=d){if(next===patrol.length-1||next===0){sign=-sign;waiting=1.4;}next+=sign;}
  };
 }

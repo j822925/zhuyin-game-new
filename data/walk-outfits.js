@@ -1,5 +1,7 @@
 // The eight v55 outfits were approved by the teacher on 2026-10-11.
+import {islandWardrobe,outfitAsset} from './island-wardrobe.js';
 export const WALK_OUTFITS = [
+
   {id:'gardener',character:'rabbit',name:'胡蘿蔔園丁裝',price:8,approved:false,image:'assets/walk-outfits/v50/rabbit-gardener-v2.webp',idleImage:'assets/walk-outfits/v50/rabbit-idle-v1.webp',idleRow:0,columns:4,rows:4,cycleMs:1250},
   {id:'rabbit-strawberry',character:'rabbit',name:'草莓烘焙裝',price:8,approved:false,image:'assets/walk-outfits/v50/rabbit-strawberry-v1.webp',idleImage:'assets/walk-outfits/v50/rabbit-idle-v1.webp',idleRow:1,columns:4,rows:4,cycleMs:1250},
 ];
@@ -54,3 +56,10 @@ WALK_OUTFITS.push({
   idleImage:'assets/walk-outfits/v56/bear-gentleman-idle.webp',
   idleRow:0,idleRows:1,columns:4,rows:4,cycleMs:1250
 });
+
+for(const role of islandWardrobe){
+  role.outfits.forEach((outfit,i)=>{
+    const kind=i===0?'a':'b';
+    WALK_OUTFITS.push({...outfit,character:role.id,approved:true,kind:'island-sheet',image:outfitAsset(role.id,kind),thumb:outfitAsset(role.id,kind+'-card'),columns:8,rows:4});
+  });
+}

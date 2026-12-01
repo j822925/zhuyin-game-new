@@ -20,7 +20,7 @@ export function createCompanions(api){
  function card(c){
   const state=companionStatus(s(),c.id,api.cards()),b=el('button'),img=el('img');b.type='button';b.dataset.companion=c.id;
   img.src=mediaUrl(c.image);img.alt='';img.loading='lazy';img.decoding='async';b.append(img,el('span',c.name));
-  b.append(el('small',c.id===s().companions.active?'✓ 使用中':state==='available'?`🔒 ✦ ${companionPrice(c)}`:state==='insufficient'?`✦ ${companionPrice(c)}・不足`:labels[state]));
+  b.append(el('small',c.id===s().companions.active?'✓ 使用中':state==='available'?`🔒 ✦ ${companionPrice(c)}`:state==='insufficient'?`✦ ${companionPrice(c)}・不足`:state==='card-needed'?labels[state]+' · ✦ '+companionPrice(c):labels[state]));
   b.setAttribute('aria-label',`${c.name}，${c.id===s().companions.active?'使用中':labels[state]}${c.id!=='rabbit'&&state!=='unlocked'?'，'+companionPrice(c)+' 星幣':''}`);
   b.disabled=working||!hasEnergy(s())||['preparing','card-needed','insufficient'].includes(state)||c.id===s().companions.active;
   b.onclick=()=>{if(state==='available'){pending=c.id;chosen.textContent=c.name;buy.textContent=`🔓 ✦ ${companionPrice(c)} ✓`;buy.setAttribute('aria-label',`確認花 ${companionPrice(c)} 星幣解鎖${c.name}`);confirm.hidden=false;status.textContent='';buy.focus();}else void choose(c.id);};return b;

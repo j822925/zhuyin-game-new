@@ -81,8 +81,7 @@ test('four and eight pictures complete one stride over the same ground for both 
     for(const pose of poses){
      assert.ok(Math.abs(pose.phase-phase)<1e-9);
      const frame=partyWalkFrame(pose,false);
-     assert.equal(frame.col,walkFrame(true,pose.phase,4));
-     assert.equal(frame.col,Math.ceil(walkFrame(true,pose.phase,8)/2));
+     assert.equal(frame.col,walkFrame(true,pose.phase,8));
      assert.equal(partyWalkFrame(pose,true).col,0);
     }
    }
@@ -108,7 +107,7 @@ test('joining or changing depth does not make an existing walker slide or sprint
  for(const stride of [0,.4,1,1.7,4.1]){
   const p={direction:1,moving:true,phase:1000};
   const stairFrame=partyWalkFrame(p,false,{stride,onLadder:true});
-  assert.equal(stairFrame.col,Math.ceil(walkFrame(true,stride*Math.PI,8)/2));
+  assert.equal(stairFrame.col,walkFrame(true,stride*Math.PI,8));
   assert.equal(stairFrame.row,2);
  }
 });

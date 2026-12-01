@@ -26,7 +26,7 @@ door.addEventListener('click', async () => {
   if (door.disabled || world.dataset.area !== 'kitchen') return;
   door.disabled = true;
   try {
-    const {openGallery} = await import('./adventure-gallery.bundle.js?v=20261129-gallery1');
+    const {openGallery} = await import('./adventure-gallery.bundle.js?v=20261201-residents81');
     await openGallery(globalThis.ForestStudent);
     doorLabel.textContent = ' 展示室';
     door.setAttribute('aria-label', '展示室');

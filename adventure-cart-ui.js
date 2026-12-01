@@ -1,3 +1,4 @@
+import {islandRole} from './data/island-wardrobe.js';
 import {CROPS,FISH,CROP_LESSONS} from './adventure-life-model.js';
 import {BAITS} from './adventure-bait.js';
 import {zoneShop,getShopRoomArt} from './adventure-zone-shop-data.js';
@@ -67,6 +68,7 @@ export function createShop(api){
   if(!list.length){grid.innerHTML='<p class="cart-empty">'+(inventory?'這個分類目前沒有物品':'沒有符合條件的商品，試試其他字詞或改選全部商品。')+'</p>';return;}
   const observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);void draw(e.target,list[Number(e.target.dataset.index)]);}}, {root:grid,rootMargin:'80px'});observers.push(observer);
   async function draw(b,item){const cv=b.querySelector('canvas');if(!cv)return;try{
+   if(item.thumb){const image=new Image();image.alt='';image.style.cssText='width:100%;height:100%;object-fit:contain';image.src=item.thumb;await image.decode();if(token===version)cv.replaceWith(image);return;}
    if(item.kind==='furniture')await ensureHomeArt(api.art(),[item.atlas].filter(Boolean));
    if(['meal','fish','harvest','seeds'].includes(item.kind))await ensureHomeArt(api.art(),[(item.kind==='fish'?FISH[item.id]:['harvest','seeds'].includes(item.kind)?CROPS[item.id]:item)?.atlas].filter(Boolean));
    if(item.kind==='wallpaper')await ensureWallpaperThumbs(api.art(),[item.id]);
@@ -84,7 +86,7 @@ export function createShop(api){
    const b=btn('',()=>add(item),'trade-slot'+(selected?' selected':''));b.dataset.index=i;b.dataset[inventory?'inventoryItem':'shopItem']=item.id;b.disabled=locked;
    const icon=item.kind==='seeds'?'🌱':item.icon||'🐟';
    b.innerHTML=`<div class="trade-picture">${item.kind==='bait'?'<span class="trade-icon">'+(item.icon||icon)+'</span>':'<canvas width="200" height="170" aria-hidden="true"></canvas>'}<b class="trade-count">${inventory?'× '+count:'持有 '+count}</b></div><span class="trade-name">${item.name}${item.kind==='seeds'?'種子':''}</span><small>${inventory?(item.sellReason||(item.sellableQuantity<count?'可賣 '+item.sellableQuantity+' 件 · ':'')+'賣出 ✦ '+item.sellPrice):'✦ '+item.price}</small>${selected?'<em>籃內 '+selected+'</em>':''}`;
-   if(!inventory&&roleLocked)b.querySelector('small').textContent='🔒 先解鎖'+({fox:'橘子狐',bear:'蜂蜜熊',rabbit:'棉花兔'}[item.character]||'夥伴');
+   if(!inventory&&roleLocked)b.querySelector('small').textContent='🔒 先解鎖'+(islandRole(item.character)?.name||'夥伴')+' · ✦ '+item.price;
    if(item.kind==='seeds'){const lesson=CROP_LESSONS[CROPS[item.id]?.lesson];if(lesson){const note=document.createElement('small');note.className='seed-lesson';note.textContent=lesson.name;b.querySelector('.trade-name').after(note);}}
    b.title=item.name+' · 持有 '+count+(inventory?' · '+(item.sellReason||'賣出單價 '+item.sellPrice):' · 單價 '+item.price);grid.append(b);observer.observe(b);
   });

@@ -11,10 +11,13 @@ import {drawGownSide} from './adventure-gown-side.js';
 import {loadBearSide,drawBearSide} from './adventure-bear-side.js';
 import {drawDepthWalk} from './adventure-depth-walk.js';
 
+import {loadIslandSheet,drawIslandSheet} from './adventure-island-walk-sheet.js';
+import {drawSheetWand} from './adventure-rabbit-wand.js';
 const cache=new Map();
 export async function loadWalker(id){
   const role=walkCharacter(id);
   if(!role?.walk)throw new Error('角色行走動畫尚未完成');
+  if(role.walk.kind==='island-sheet')return {role,sheet:await loadIslandSheet(role.walk.image)};
   if(role.walk.kind==='rabbit')return {role};
   if(cache.has(id))return cache.get(id);
   const pending=loadPoseAtlas(role.walk.image).then(async atlas=>{
@@ -129,6 +132,7 @@ export async function loadWalker(id){
   return pending;
 }
 export function walkerFrameCount(walker,direction){
+  if(walker?.sheet)return 8;
   if((direction===1||direction===3)&&walker?.intactSide)return walker.intactSide.atlas.cells.length;
   if((direction===1||direction===3)&&walker?.sideLayers)return 4;
   return direction===1||direction===3?walker?.role.walk.sideFrames??(walker?.full?8:undefined)??walker?.cycle?.side?.atlas.cells.length??walker?.side?.atlas.cells.length??4:4;
@@ -141,6 +145,11 @@ export function walkerPreviewPhaseRate(walker,direction){
   return cycleMs?Math.PI*2/cycleMs:1/110;
 }
 export function drawWalker(c,art,walker,options){
+  if(walker?.sheet){
+    const col=drawIslandSheet(c,walker.sheet,options);
+    if(walker.role.id==='rabbit'&&options.wand)drawSheetWand(c,options,col);
+    return col;
+  }
   const draw=(ctx,opts)=>walker?.appearance?drawWalkAppearance(ctx,walker.appearance,opts,(target,original)=>drawWalkerArt(target,art,walker,original)):drawWalkerArt(ctx,art,walker,opts);
   if(walker?.role.walk.uniformOutline)return drawWalkOutline(c,walker,options,draw);
   return draw(c,options);

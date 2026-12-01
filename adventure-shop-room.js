@@ -1,3 +1,4 @@
+import {islandWardrobe,outfitAsset} from './data/island-wardrobe.js';
 import {renderDialogue,stopDialogueVoice} from './adventure-dialogue.js';
 import {getShopRoom,getShopRoomArt} from './adventure-zone-shop-data.js';
 import {RECIPES} from './adventure-food-model.js';
@@ -40,7 +41,8 @@ export function createShopRoom(api){
   unmount();const token=viewVersion;active=id;room=getShopRoom(id);if(!room)return;if(reset)position={...SHOP_START};last=performance.now();direction=2;
   root=document.createElement('section');root.className='shop-room';root.dataset.shop=id;root.dataset.regional=String(!!room.regional);root.tabIndex=0;root.ariaLabel='可以自由走動的'+api.name();root.innerHTML='<div class="shop-room-scene"><div class="shop-room-world"><canvas class="shop-room-player" width="180" height="220" aria-label="我的角色"></canvas></div></div><aside class="shop-room-talk" aria-live="polite" hidden></aside>';host.append(root);const world=root.querySelector('.shop-room-world');world.style.backgroundImage=`url("${getShopRoomArt(id).src}")`;
   const counter=document.createElement('canvas');counter.width=290;counter.height=180;counter.className='shop-room-counter';counter.ariaHidden='true';if(!room.paintedCounter){world.append(counter);drawFurnitureThumb(counter,api.art(),'table');}
-  const owner=button('',()=>{clearTalk();walkTo(room.paintedCounter?{x:54,y:66}:room.counter||SHOP_COUNTER,()=>talk(room.owner,room.greeting,true));},'shop-room-owner');owner.ariaLabel='與'+room.owner+'對話';const img=document.createElement('img');img.src=getShopRoomArt(id).ownerSrc;img.alt=room.owner;img.onerror=()=>{img.hidden=true;owner.classList.add('portrait-missing');};owner.append(img);const tag=document.createElement('small');tag.textContent='💬 '+room.owner;owner.append(tag);world.append(owner);
+  const owner=button('',()=>{clearTalk();walkTo(room.paintedCounter?{x:54,y:66}:room.counter||SHOP_COUNTER,()=>talk(room.owner,room.greeting,true));},'shop-room-owner');owner.ariaLabel='與'+room.owner+'對話';const img=document.createElement('img');const hostRole=islandWardrobe.find(r=>r.counter&&r.name===room.owner);
+  img.src=hostRole?outfitAsset(hostRole.id,api.scene().reduced.matches?'counter-idle':'counter'):getShopRoomArt(id).ownerSrc;img.alt=room.owner;img.onerror=()=>{img.hidden=true;owner.classList.add('portrait-missing');};owner.append(img);const tag=document.createElement('small');tag.textContent='💬 '+room.owner;owner.append(tag);world.append(owner);
   const exit=button('🚪 ↩',api.leave,'shop-room-exit');exit.ariaLabel='離開商店';world.append(exit);
   const help=document.createElement('small');help.className='shop-room-hint';help.textContent='點地板走動 · 💬 找店主 · 👀 看陳列';root.append(help);
   const entries=[];

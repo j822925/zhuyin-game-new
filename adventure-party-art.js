@@ -1,10 +1,12 @@
+import {residentRole,outfitAsset} from './data/island-wardrobe.js';
+import {paintResidentCell,drawIslandSheet} from './adventure-island-walk-sheet.js';
 import {walkFrame} from './adventure-animation.js';
 import {partyGoodbye} from './data/island-dialogue-cast.js';
 import {dialogueButton,renderDialogue,openDialogueDock} from './adventure-dialogue.js';
 import {neighborhoods} from './data/island-neighborhoods.js';
 import {walkingGround,roamingHeight} from './adventure-roaming-depth.js';
 
-const imageFor=id=>'assets/resident-homes/walk-'+neighborhoods[id].sprite+'.webp';
+const imageFor=id=>outfitAsset(residentRole(neighborhoods[id].sprite).id,'resident');
 const images=new Map();
 function atlas(id){
  if(!images.has(id)){const image=new Image();image.src=imageFor(id);images.set(id,image);}
@@ -13,7 +15,7 @@ function atlas(id){
 export function partyWalkFrame(p,reduced,ground){
  const dir=ground?.onLadder?2:p.direction;
  const phase=ground?.stride===undefined?p.phase:ground.stride*Math.PI;
- return {row:dir===2?2:dir===0?0:1,flip:dir===3,col:walkFrame(!reduced&&p.moving,phase,4)};
+ return {row:dir,flip:false,col:walkFrame(!reduced&&p.moving,phase,8)};
 }
 export function partyFigure(id,side=false){
  const e=document.createElement('span');e.className='party-figure';e.dataset.ally=id;e.setAttribute('role','img');e.ariaLabel=neighborhoods[id].resident;
@@ -21,7 +23,7 @@ export function partyFigure(id,side=false){
  paint(body,{row:side?1:0,col:0,flip:side});return e;
 }
 function paint(e,{row,col,flip}){
- e.style.backgroundPosition=(col*25)+'% '+(row*50)+'%';e.style.transform=flip?'scaleX(-1)':'none';
+ paintResidentCell(e,flip?3:row,col?col-1:1);
 }
 export function fieldFollowers(world,poses,terrain,id,reduced,layer){
  const nodes=Array.from(world.querySelectorAll(':scope > .party-follower'));
@@ -36,9 +38,7 @@ export function fieldFollowers(world,poses,terrain,id,reduced,layer){
 }
 export function drawPartyMember(c,id,x,y,height,frame={row:0,col:0,flip:false}){
  const im=atlas(id);if(!im.complete||!im.naturalWidth)return;
- const sw=im.naturalWidth/5,sh=im.naturalHeight/3,w=height*sw/sh;
- c.save();c.translate(x,y);if(frame.flip)c.scale(-1,1);
- c.drawImage(im,frame.col*sw,frame.row*sh,sw,sh,-w/2,-height,w,height);c.restore();
+ drawIslandSheet(c,im,{x,y,height,direction:frame.flip?3:frame.row,frame:frame.col?frame.col-1:1,shadow:false});
 }
 export function mapFollowers(c,things,scene,size,walkable){
  const party=scene.travelParty,ids=party?.members;if(!ids?.length)return;

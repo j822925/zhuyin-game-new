@@ -18,6 +18,8 @@ installForestMusic();
 import {interiorDoorGeometry,paintedDoorGeometry} from './adventure-room.js';
 import {furnitureVisualBounds} from './home-spatial-art.js';
 import {equippedOutfit,outfitCharacter,defaultOutfit} from './adventure-model.js';
+import {islandRole,outfitAsset} from './data/island-wardrobe.js';
+import {walkOutfit} from './data/walk-outfits.js';
 import {clothingCharacter,ensureClothingArt,drawClothing} from './adventure-clothing.js';
 import {ensureBathroom} from './adventure-bathroom.js';
 import {ensureRoomShell,roomShell,roomShellDoorGeometry} from './home-room-shells.js';
@@ -97,13 +99,13 @@ const joystick=createJoystick($('joystick'),{isEnabled:()=>!!scene&&!round&&!com
 const life=createLife({state:()=>state,scene:()=>scene,art:()=>art,walkTo,stopMoving,save,renderState,toast,switchArea,arrived:()=>exitProximity.reset(scene.area,scene.player),food:()=>kitchen.eatAtHome(),cook:()=>kitchen.cookAtHome(),blocked:()=>!scene||!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||switching||scene.editing||(life.busy||(kitchen.busy||rest?.busy))});
 const kitchen=createKitchen({state:()=>state,scene:()=>scene,art:()=>art,stopMoving,save,renderState,toast,switchArea,decorate:()=>openDecor(),blocked:()=>!scene||!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||switching||scene.editing||life.busy||(kitchen.busy||rest?.busy)});
 const mapZoom=installMapZoom({stage:$('map-stage'),canvas,scene:()=>scene,enabled:()=>scene?.area==='island'&&!round&&!wardrobe.open&&!companions?.busy&&!expedition?.busy&&!shop?.busy&&!visits?.busy&&!exploration?.busy&&!trail.open&&!switching&&!scene.editing&&!life.busy&&!kitchen.busy&&!rest?.busy&&!joystick.input.active,stop:()=>{stopMoving();keys.clear();},tap:(x,y)=>PAINTED_ISLAND?tapIsland(scene.toWorld(x,y)):walkTo(scene.toWorld(x,y)),hideOffer:()=>exploration?.hideOffer()});
-companions=createCompanions({state:()=>state,cards:companionCards,trial:companionCards().length>1,prepare:id=>id==='rabbit'?Promise.resolve(null):loadWalker(id),apply:setCompanion,save,changed:()=>{renderState();renderArea();},stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||scene.editing||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
+companions=createCompanions({state:()=>state,cards:companionCards,trial:companionCards().length>1,prepare:loadWalker,apply:setCompanion,save,changed:()=>{renderState();renderArea();},stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||scene.editing||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
 function setCompanion(id,walker){activeWalker=walker;canvas.dataset.character=id;void ensureClothingArt(equippedOutfit(state,id)).then(()=>renderState()).catch(()=>toast('衣服圖片暫時沒載入，重新開啟可再試。'));}
 async function restoreCompanion(requested=null){
  const token=++walkerGeneration;
  const desired=requested&&hasEnergy(state)&&canUseCompanion(state,requested,companionCards())?requested:state.companions.active;
  const id=canUseCompanion(state,desired,companionCards())?desired:'rabbit';
- try{const walker=id==='rabbit'?null:await loadWalker(id);if(token!==walkerGeneration)return;setCompanion(id,walker);state.companions.active=id;}
+ try{const walker=await loadWalker(id);if(token!==walkerGeneration)return;setCompanion(id,walker);state.companions.active=id;}
  catch{if(token!==walkerGeneration)return;setCompanion('rabbit',null);state.companions.active='rabbit';toast('夥伴圖片暫時沒載入，先和棉花兔出發；已解鎖的資格仍保留。');}
 }
 
@@ -113,7 +115,7 @@ function save(){const stored=encodeHomeSurfaceState(state,FURNITURE);if(globalTh
 function toast(text){clearTimeout(toastTimer);$('map-toast').textContent=text;$('map-toast').hidden=false;toastTimer=setTimeout(()=>$('map-toast').hidden=true,3200);}
 function journal(id,done){$(id).classList.toggle('done',done);$(id).querySelector('i').textContent=done?'✓':'○';}
 function syncWardrobeButton(){
-  const canDress=!activeWalker||['rabbit','fox','bear'].includes(activeWalker.role.id);
+  const canDress=!activeWalker||!!islandRole(activeWalker.role.id);
   $('wardrobe-open').hidden=!canDress||(PAINTED_ISLAND&&!isInterior(scene?.area));
 }
 function renderState(){
@@ -244,7 +246,7 @@ function positionHotspots(){
   for(const b of $('kitchen-stations').children){const item=state.kitchenLayout.find(p=>p.id===b.dataset.station);if(!item)continue;const f=furnitureFor(item.id),at=scene.toScreen(item.x,item.y);b.style.left=at.x+'px';b.style.top=at.y+'px';b.style.width=Math.max(62,f.fw*s)+'px';b.style.height=Math.max(64,f.height*s)+'px';b.hidden=scene.area!=='kitchen'||scene.editing||(kitchen.busy||rest?.busy)||switching;}
   exploration?.position();
   canvas.dataset.x=scene.player.x.toFixed(1);canvas.dataset.y=scene.player.y.toFixed(1);canvas.dataset.direction=String(scene.player.direction);canvas.dataset.moving=String(scene.player.moving);canvas.dataset.area=scene.area;canvas.dataset.monsterX=scene.monster.x.toFixed(1);canvas.dataset.monsterY=scene.monster.y.toFixed(1);canvas.dataset.monsterMoving=String(scene.monster.moving);
-  canvas.dataset.walkFrame=String(walkFrame(scene.player.moving&&!scene.reduced.matches,scene.player.phase,clothingCharacter(equippedOutfit(state))?4:walkerFrameCount(activeWalker,scene.player.direction)));
+  canvas.dataset.walkFrame=String(walkFrame(scene.player.moving&&!scene.reduced.matches,scene.player.phase,walkOutfit(equippedOutfit(state))?.columns??walkerFrameCount(activeWalker,scene.player.direction)));
 }
 function tick(now){
   requestAnimationFrame(tick);const dt=Math.min(.035,(now-last)/1000);last=now;if(!scene||document.hidden)return;
@@ -456,7 +458,7 @@ function openWardrobe(){
   if((kitchen.busy||rest?.busy)||life.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy)return;
   if(needFood())return;
   if(!isInterior(scene?.area)){toast('🧥 回家到衣櫃換衣服');return;}
-  if(!['rabbit','fox','bear'].includes(state.companions.active)){companions.open();return;}
+  if(!islandRole(state.companions.active)){companions.open();return;}
   if(!art){toast('棉花兔還在準備，請稍等一下。');return;}
   if(round||switching)return;closeDecor();stopMoving();preview=equippedOutfit(state);previewDirection=0;previewWalking=false;previousFocus=document.activeElement;
   $('preview-walk').textContent='走幾步';renderCloset();wardrobe.showModal();renderDoll(performance.now());$('wardrobe-close').focus({preventScroll:true});
@@ -465,13 +467,13 @@ function closeWardrobe(){wardrobe.close();previewWalking=false;(previousFocus?.i
 $('wardrobe-open').addEventListener('click',openWardrobe);$('wardrobe-close').addEventListener('click',closeWardrobe);
 wardrobe.addEventListener('cancel',e=>{e.preventDefault();closeWardrobe();});
 function renderCloset(){
-  const character=state.companions.active,characterName={rabbit:'棉花兔',fox:'橘子狐',bear:'蜂蜜熊'}[character];
+  const character=state.companions.active,characterName=islandRole(character).name;
   $('wardrobe-title').textContent=characterName+'的衣櫃';
   for(const el of document.querySelectorAll('.tools-heading,.tool-options'))el.hidden=preview!=='daisy';
   $('outfit-list').innerHTML=OUTFITS.filter(item=>item.roles.includes(character)&&(state.owned.includes(item.id)||item.id===defaultOutfit(character))).map(item=>{
     const status=eligibility(state,item.id),locked=status==='role-locked',equipped=equippedOutfit(state)===item.id;
     const buttonText=locked?'尚未獲得角色':status==='owned'?(equipped?'✓ 穿著中':'換上這套'):status==='insufficient'?`還差 ${item.price-state.stars} 顆星星`:`✦ ${item.price} 購買並換上`;
-    return `<article class="outfit-card ${preview===item.id?'selected':''}" data-item="${item.id}"><button class="outfit-thumb" data-preview="${item.id}" aria-label="${locked?'查看':'試穿'}${item.name}" ${locked?'disabled':''}>${locked?'<img src="assets/characters/star-envoy-sprites/star-01-bo-v1.png" alt="星星騎士的服裝">':`<canvas width="140" height="166" data-thumb="${item.id}" aria-label="${item.name}" role="img"></canvas>`}</button><div class="outfit-text"><h4>${item.name}</h4><div class="role-badge ${locked?'locked':''}"><img src="${locked?'assets/characters/star-envoy-sprites/star-01-bo-v1.png':'assets/characters/cozy-v1/'+character+'.png'}" alt="${locked?'星星騎士':characterName}"><span>${locked?'星星騎士專用 · 尚未獲得':characterName+'專用'}</span></div><p class="outfit-desc">${item.description}${locked?' · ✦ 12':''}</p></div><div class="outfit-actions">${locked?'':`<button class="try-button" data-preview="${item.id}">試穿看看</button>`}<button data-buy="${item.id}" class="buy-button ${equipped?'equipped':''}" ${locked||equipped||status==='insufficient'?'disabled':''}>${buttonText}</button></div></article>`;
+    return `<article class="outfit-card ${preview===item.id?'selected':''}" data-item="${item.id}"><button class="outfit-thumb" data-preview="${item.id}" aria-label="${locked?'查看':'試穿'}${item.name}" ${locked?'disabled':''}>${locked?'<img src="assets/characters/star-envoy-sprites/star-01-bo-v1.png" alt="星星騎士的服裝">':`<canvas width="140" height="166" data-thumb="${item.id}" aria-label="${item.name}" role="img"></canvas>`}</button><div class="outfit-text"><h4>${item.name}</h4><div class="role-badge ${locked?'locked':''}"><img src="${locked?'assets/characters/star-envoy-sprites/star-01-bo-v1.png':outfitAsset(character,'portrait')}" alt="${locked?'星星騎士':characterName}"><span>${locked?'星星騎士專用 · 尚未獲得':characterName+'專用'}</span></div><p class="outfit-desc">${item.description}${locked?' · ✦ 12':''}</p></div><div class="outfit-actions">${locked?'':`<button class="try-button" data-preview="${item.id}">試穿看看</button>`}<button data-buy="${item.id}" class="buy-button ${equipped?'equipped':''}" ${locked||equipped||status==='insufficient'?'disabled':''}>${buttonText}</button></div></article>`;
   }).join('');
   document.querySelectorAll('[data-thumb]').forEach(cv=>drawDoll(cv,art,{outfit:cv.dataset.thumb,wand:false}));
   document.querySelectorAll('[data-preview]').forEach(b=>b.addEventListener('click',()=>{
@@ -500,7 +502,7 @@ function renderDoll(now){
   const options={outfit:preview,direction:previewDirection,walking:previewWalking&&!scene.reduced.matches,phase:now/110,wand:state.wand};
   drawDoll($('doll'),art,options);drawDoll($('mini-doll'),art,options);
   $('doll').dataset.outfit=preview;$('doll').dataset.direction=String(previewDirection);$('doll').dataset.wand=String(state.wand);
-  $('doll').dataset.walkFrame=String(walkFrame(options.walking,options.phase,4));
+  $('doll').dataset.walkFrame=String(walkFrame(options.walking,options.phase,walkOutfit(preview)?.columns??8));
   $('walk-preview-note').textContent='按「走幾步」，再轉身看看。';
   $('doll').setAttribute('aria-label',`${item.name}，${['正面','右側','背面','左側'][previewDirection]}`);
 }
