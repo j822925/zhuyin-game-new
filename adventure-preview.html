@@ -20,10 +20,7 @@ html[data-adventure-boot] .app-shell{visibility:hidden;pointer-events:none}
     <div class="brand"><p>一起出發冒險</p><h1>池東注音探險島</h1></div>
     <div class="wallet" aria-label="我的星星"><span aria-hidden="true">⭐</span><strong id="balance">—</strong><small>星星／星幣</small></div>
     <a href="index.html" id="forest-home" class="hud-button child-nav">🏡 回學習廣場</a>
-    <button id="wardrobe-open" class="primary wardrobe-trigger"><span aria-hidden="true">♧</span> 我的衣櫃</button>
     <button id="decor-open" class="hud-button" hidden>物品清單</button>
-    <a href="#companions" id="companions-open" class="hud-button" style="text-decoration:none;color:inherit;display:flex;align-items:center">選夥伴</a>
-    <button id="fullscreen" class="hud-button" aria-pressed="false" aria-label="進入全螢幕">⛶ <span>全螢幕</span></button>
   </header>
   <section class="world-card" aria-label="森林冒險">
     <div class="world-top"><div><span class="sun" aria-hidden="true">☀</span><strong id="location-name">暖陽村</strong><span class="weather" id="location-weather">家門口，就有小小冒險</span></div><button type="button" class="room-link kitchen-link" aria-label="廚房" hidden><span aria-hidden="true">🍲</span> 廚房</button><button type="button" class="room-link gallery-kitchen-door" aria-label="展示室" hidden><span aria-hidden="true">💎</span> 展示室</button></div>
@@ -62,7 +59,7 @@ html[data-adventure-boot] .app-shell{visibility:hidden;pointer-events:none}
       <p id="battle-message" class="battle-message" role="status" aria-live="polite">聽一聽，選出正確的注音。</p>
       <div id="reward-actions" hidden><button id="reward-wardrobe" class="primary">🏡 回家</button><button id="reward-continue" class="quiet">繼續散步 →</button></div>
     </section>
-    <div class="world-bottom"><div class="companion"><canvas id="portrait" width="80" height="90" role="img" aria-label="棉花兔"></canvas><div><strong>棉花兔</strong><span id="wearing-name">雛菊日常服</span></div></div><p id="walk-hint">今天，先從一小步開始。</p><div class="world-actions"><button id="trail-open" class="quiet">森林小路 ✿</button><button id="find-monster" class="quiet">去小草地 <span>↗</span></button><button id="go-home" class="quiet">回家 <span>⌂</span></button></div></div>
+    <div class="world-bottom"><div class="companion"><canvas id="portrait" width="80" height="90" role="img" aria-label="棉花兔"></canvas><div><strong>棉花兔</strong><span id="wearing-name">雛菊日常服</span></div></div><p id="walk-hint">今天，先從一小步開始。</p><div class="world-actions"><button id="trail-open" class="quiet">森林小路 ✿</button><button id="find-monster" class="quiet">去小草地 <span>↗</span></button></div></div>
   </section>
   <section class="journal" aria-label="今日小冒險"><div class="journal-title"><span>✎</span><div><p class="eyebrow">今天的小日記</p><h2>慢慢來，也很棒。</h2></div></div><div class="journal-step" id="mission-dress"><b>01</b><div><strong>試試新衣服</strong><span>打開衣櫃，挑一套喜歡的穿搭</span></div><i aria-hidden="true">○</i></div><div class="journal-step" id="mission-walk"><b>02</b><div><strong>到森林走一走</strong><span>點一下草地，兔子就會走過去</span></div><i aria-hidden="true">○</i></div><div class="journal-step" id="mission-battle"><b>03</b><div><strong>認識蘑菇怪</strong><span>打倒小怪，獲得經驗與試玩星幣</span></div><i aria-hidden="true">○</i></div></section>
   <footer><span id="save-note">正在讀取我的森林</span><span>⭐ 星星與星幣是同一個錢包，進度按學號保存</span></footer>
@@ -98,7 +95,10 @@ if(location.protocol==='file:'){
 }
 </script>
 <link rel="stylesheet" href="adventure-gallery.css?v=20261129-galleryname1">
-<link rel="stylesheet" href="adventure-player-profile.css?v=20261201-residents81">
-<script src="adventure-gallery-door.js?v=20261201-residents81"></script>
-<script type="module" src="adventure-entry.bundle.js?v=20261201-residents81"></script>
+<link rel="stylesheet" href="adventure-player-profile.css?v=20261202-islandhud1">
+<script src="adventure-gallery-door.js?v=20261202-islandhud1"></script>
+<link rel="stylesheet" href="adventure-clean-controls.css?v=20261202-islandhud1">
+<link rel="stylesheet" href="adventure-backpack.css?v=20261202-islandhud1">
+<link rel="stylesheet" href="adventure-wayfinding.css?v=20261202-islandhud1">
+<script type="module" src="adventure-entry.bundle.js?v=20261202-islandhud1"></script>
 </body></html>

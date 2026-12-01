@@ -19,7 +19,7 @@ export function quoteCart(state,shop,lines){
   seen.add(key);if(l.kind==='wallpaper'&&state.wallpaperOwned.includes(l.id)||l.kind==='clothes'&&!['available','insufficient'].includes(eligibility(state,l.id)))return {ok:false,reason:'✓ 已擁有，或還不能使用'};
   if(l.kind==='seeds'&&(state.life.seeds[l.id]||0)+l.quantity>9999)return {ok:false,reason:'🎒 種子已滿'};
   if(l.kind==='bait'&&(state.life.bait?.[l.id]||0)+l.quantity>9999)return {ok:false,reason:'🎒 魚餌已滿'};
-  if(l.kind==='meal'&&(state.life.nutrition.meals[l.id]||0)+l.quantity>9999)return {ok:false,reason:'🎒 食物籃已滿'};
+  if(l.kind==='meal'&&(state.life.nutrition.meals[l.id]||0)+l.quantity>9999)return {ok:false,reason:'🎒 背包已滿'};
   total+=item.price*l.quantity;
  }
  if(total>20000)return {ok:false,reason:'請分次結帳，每次最多 20000 星幣'};

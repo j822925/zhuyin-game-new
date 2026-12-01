@@ -25,6 +25,7 @@ export async function openGallery(student){
  panel.hidden=true;dialog.showModal();canvas.focus();msg.textContent='點展櫃擺收藏，點地板走動';
  const ctx=canvas.getContext('2d'),images=new Map(),held=new Set(),hero={x:151,y:344,direction:0,phase:0,moving:false};
  let state,owned,placed,art,walker,bg,dead=false,frame=0,last=0,route=[],arrive=null,selected,choice,preview=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ dialog.addEventListener('gallery-pause',()=>{held.clear();route=[];arrive=null;hero.moving=false;});
  function refresh(){state=student.currentState;owned=galleryCollection(state);placed=galleryLayout(state);}
  refresh();
  function hidePanel(){panel.hidden=true;preview=null;canvas.focus();}

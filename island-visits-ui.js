@@ -22,8 +22,18 @@ import catalog from './data/island-gift-catalog.json' with {type:'json'};
 import {openVisitPeer} from './island-visits-peer.js';
 import {SOCIAL_ACTIONS,createSocialSession,canPair,socialPlacement} from './social-motion-model.js';
 import {ensureSocialArt,drawSocialMotion} from './social-motion-art.js';
+import {markWaypoint} from './adventure-wayfinding.js';
+import {roomShellDoorGeometry} from './home-room-shells.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
-const names={forest:'🌳 村莊',room:'🛋️ 客廳',bedroom:'🛏️ 臥室',kitchen:'🍳 廚房',bathroom:'🫧 衛浴'};
+const names={forest:'庭院',room:'客廳',bedroom:'臥室',kitchen:'廚房',bathroom:'衛浴'};
+export function visitingDoorways(area){
+ const connections={forest:[['room','house']],room:[['bedroom',-1],['kitchen',1],['forest','front']],bedroom:[['bathroom',-1],['room',1]],kitchen:[['room',-1]],bathroom:[['bedroom',1]]};
+ return (connections[area]||[]).map(([to,side])=>{
+  const door=roomShellDoorGeometry(area,side);
+  const point=side==='house'?{x:259,y:329}:side==='front'?{x:640,y:740}:{x:door.x,y:door.y-door.height/2};
+  return {to,...point,back:to==='forest'||area!=='forest'&&to==='room'||area==='bathroom'};
+ });
+}
 const errors={visit_closed:'島主暫時不開放參觀。',visit_not_ready:'這座小島還沒保存，等同學玩過再來！',visit_unavailable:'暫時無法拜訪這位同學。',gift_owned:'已經擁有這件物品，禮物仍保留在收禮箱。',gift_claimed:'這份禮物已經領取。',gift_quantity:'物品數量已改變，請重新選擇。',gift_mail_full:'對方收禮箱滿了，等朋友領取後再送。',gift_protected:'先收納或換下這件物品，再送給朋友。',forest_conflict:'另一個分頁已更新進度，請重新整理後再試。',authentication_required:'請回學習廣場重新登入。',forest_closed:'老師暫時關閉探險島。'};
 export function availableVisitGifts(state){
  // Current starter status can be newer than the server's shared gift catalog.
@@ -55,13 +65,37 @@ export function createIslandVisits(api){
  const css=el('link');css.rel='stylesheet';css.href=new URL('./island-visits.css?v=20261127-giftart1',import.meta.url).href;document.head.append(css);
  const dialog=el('dialog');dialog.id='island-visits';dialog.setAttribute('aria-label','搭船拜訪同學');
  const head=el('header'),title=el('h2','⛵ 搭船拜訪'),mail=button('🎁 收禮箱',showMail),lobbyButton=button('⛵ 碼頭',lobby),close=button('✕ 返回',leave),note=el('div');note.className='visit-message';note.setAttribute('role','status');
- head.append(title,mail,lobbyButton,close);
+ const bagButton=el('button','🎒 背包');bagButton.type='button';bagButton.hidden=!api.openBag;
+ bagButton.onclick=()=>{
+  if(!canTravel()){message('請先完成目前的互動。');return;}
+  route=[];keys.clear();joystick.reset();
+  api.openBag({home:inOwnHouse(),embedded:true,browseOnly:true});
+ };
+ head.append(title,mail,bagButton,lobbyButton,close);
+ addTravelButton(head,api.travel);
  const canvas=el('canvas');canvas.className='visit-world';canvas.tabIndex=0;canvas.setAttribute('aria-label','點地面走動，也可用方向鍵與左下搖桿');
  const list=el('section');list.className='visit-lobby';const nav=el('nav');nav.className='visit-nav';const stick=el('button');stick.className='visit-stick';stick.setAttribute('aria-label','移動角色');
  const drawer=el('section');drawer.className='visit-drawer';drawer.hidden=true;
  const request=el('aside');request.className='visit-request';request.hidden=true;
  const socialRequest=el('aside');socialRequest.className='visit-request visit-social-request';socialRequest.hidden=true;socialRequest.setAttribute('aria-live','polite');
  dialog.append(canvas,head,note,list,nav,stick,drawer,request,socialRequest);document.body.append(dialog);
+ const doors=el('div');doors.className='visit-spatial-doors';canvas.after(doors);
+ let mountedArea=null,mountedDoors=[];
+ function positionDoors(){
+  if(mountedArea!==scene.area){
+   mountedArea=scene.area;
+   mountedDoors=visitingDoorways(scene.area).map(d=>{
+    const node=button(names[d.to],()=>room(d.to));markWaypoint(node,names[d.to],d.back?'out':'in');
+    return {...d,node};
+   });
+   doors.replaceChildren(...mountedDoors.map(d=>d.node));
+  }
+  for(const {node,x,y} of mountedDoors){
+   const at=scene.toScreen(x,y);node.hidden=at.x<0||at.x>scene.width||at.y<0||at.y>scene.height;
+   if(!node.hidden){node.style.left=at.x+'px';node.style.top='min('+at.y+'px, calc(100% - var(--visit-controls-height, 92px)))';}
+  }
+ }
+ new ResizeObserver(()=>doors.style.setProperty('--visit-controls-height',Math.ceil(nav.offsetHeight+52)+'px')).observe(nav);
  let owner=null,snapshot=null,scene=null,connection=null,working=false,generation=0,last=0,frameId,route=[],ownPose=null,open=true;
  const peers=new Map(),walkers=new Map(),loading=new Set(),keys=new Set();
  // Load only the pictures near the visible part of a child's inventory.
@@ -109,18 +143,22 @@ export function createIslandVisits(api){
  function message(s){note.textContent=s;}
  function clearConnection(){connection?.close();connection=null;peers.clear();request.hidden=true;social.reset();}
  function retryTransfer(){drawer.hidden=false;drawer.replaceChildren(el('h3','🎁 確認送禮進度'),el('p','剛才的交易可能已完成。請確認結果後再繼續，不會重複扣除。'),button('重新確認',async()=>{const next=await store().visitTransfer({});api.apply(next);drawer.hidden=true;message('✓ 禮物交易已確認');}));}
- function leave(){if(store()?.getPendingGift?.()){message('請先重新確認剛才的禮物交易。');retryTransfer();return;}generation++;giftObserver.disconnect();clearConnection();keys.clear();joystick.reset();cancelAnimationFrame(frameId);dialog.close();api.stop();}
+ function leave(){if(store()?.getPendingGift?.()){message('請先重新確認剛才的禮物交易。');retryTransfer();return;}generation++;giftObserver.disconnect();clearConnection();keys.clear();joystick.reset();cancelAnimationFrame(frameId);dialog.close();api.stop();api.travel?.arrived('island');}
+ function inOwnHouse(){return !!owner&&owner===store()?.seat&&isInterior(scene?.area);}
+ function canTravel(){return dialog.open&&!working&&drawer.hidden&&request.hidden&&socialRequest.hidden&&!store()?.getPendingGift?.();}
  dialog.oncancel=e=>{e.preventDefault();if(!working)leave();};
  const joystick=createJoystick(stick,{isEnabled:()=>dialog.open&&!!owner&&drawer.hidden&&!working,onStart:()=>{route=[];keys.clear();}});
  async function lobby(){
-  generation++;giftObserver.disconnect();clearConnection();owner=null;keys.clear();route=[];drawer.hidden=true;canvas.hidden=true;nav.hidden=true;stick.hidden=true;list.hidden=false;title.textContent='⛵ 搭船拜訪';list.replaceChildren(el('p','正在查看同班小島…'));message('同班同學的小島；島主離線也可以參觀。');
+  generation++;giftObserver.disconnect();clearConnection();owner=null;bagButton.textContent='🎒 背包';keys.clear();route=[];drawer.hidden=true;canvas.hidden=true;nav.hidden=true;stick.hidden=true;list.hidden=false;title.textContent='⛵ 搭船拜訪';list.replaceChildren(el('p','正在查看同班小島…'));message('同班同學的小島；島主離線也可以參觀。');
   const result=await store().visitRequest({kind:'visit-list'});open=result.open;
+  if(dialog.open&&!owner)api.travel?.arrived('harbor',dialog);
   const toolbar=el('div');toolbar.className='visit-card';toolbar.append(el('strong','我的小島'),button(open?'🔓 已開放參觀':'🔒 已關閉參觀',async()=>{await store().visitRequest({kind:'visit-setting',open:!open});await lobby();}),button('👋 在家接待朋友',async()=>{if(!open){message('先開放參觀，就能在家接待朋友。');return;}await enter(store().seat,true);}));
   const grid=el('div');grid.className='visit-grid';
   for(const p of result.peers){const card=el('article');card.className='visit-card';const b=button('⛵ 出發',()=>enter(p.seat,false));b.disabled=!p.open||!p.ready;card.append(el('span','🏝️'),el('strong',p.seat+' 的小島'),el('small',!p.open?'暫不開放':p.ready?'可以參觀':'還沒保存小島'),b);grid.append(card);}
   list.replaceChildren(toolbar,el('h3','選一座小島'),grid);if(!result.peers.length)list.append(el('p','同班同學的小島會出現在這裡。'));
+  return result.peers;
  }
- async function enter(target,hosting){
+ async function enter(target,hosting,startRoom='room'){
   const token=++generation;clearConnection();api.stop();const result=await store().visitRequest({kind:'visit-snapshot',target});if(token!==generation)return;
   snapshot=normalizeVisitRoomLayouts({...freshState(),...result.snapshot});snapshot.wallpaper=WALLPAPERS.some(w=>w.id===snapshot.wallpaper)?snapshot.wallpaper:'original';
   owner=target;title.textContent=hosting?'🏡 在家接待':target+' 的小島';list.hidden=true;canvas.hidden=false;nav.hidden=false;stick.hidden=false;drawer.hidden=true;
@@ -137,9 +175,8 @@ export function createIslandVisits(api){
    if(!drawClothing(c,a,opt)){const walker=walkers.get(id);if(walker)drawWalker(c,a,walker,opt);else defaultDraw(c,a,opt);}
   }
   scene.drawPlayer=(c,a,p)=>draw(c,a,{...p,seat:store().seat,character:api.state().companions.active,outfit:equippedOutfit(api.state())});scene.visitDraw=draw;
-  await prepareAppearance({character:api.state().companions.active,outfit:equippedOutfit(api.state())});await room('room');
+  await prepareAppearance({character:api.state().companions.active,outfit:equippedOutfit(api.state())});await room(Object.hasOwn(names,startRoom)?startRoom:'room');
   const rooms=el('div'),actions=el('div');rooms.className='visit-room-buttons';actions.className='visit-action-buttons';
-  rooms.append(...Object.entries(names).map(([id,label])=>button(label,()=>room(id))));
   actions.append(...Object.entries(SOCIAL_ACTIONS).map(([id,a])=>button(a.label,()=>socialAction(id))));
   nav.replaceChildren(rooms,actions);
   if(!hosting&&!result.readOnly)rooms.append(button('🎁 送禮',showGifts),button('👋 申請一起玩',()=>connect(false)));
@@ -164,6 +201,8 @@ export function createIslandVisits(api){
   social.cancel();socialRequest.hidden=true;route=[];keys.clear();joystick.reset();
   if(isInterior(id))await Promise.all([ensureHomeArt(api.art(),['daisyHome',...(id==='bathroom'?['daisyComplete']:[]),...furnitureArtKeys(layoutFor(snapshot,id))]),ensureRoomShell(api.art(),snapshot.wallpaper,id),id==='bedroom'?ensureWardrobeArt(api.art(),snapshot.wallpaper):null]);
   scene.area=id;Object.assign(scene.player,{x:id==='forest'?630:owner===store().seat?700:580,y:id==='forest'?610:630,moving:false});
+  bagButton.textContent=inOwnHouse()?'🎒 物品':'🎒 背包';
+  if(owner!==store().seat)api.travel?.arrived('peer:'+owner+':'+id,dialog);
  }
  async function connect(hosting){
   clearConnection();if(typeof RTCPeerConnection==='undefined'){message('這台裝置暫不支援即時互動，仍可繼續參觀。');return;}
@@ -186,7 +225,7 @@ export function createIslandVisits(api){
    if(distance){const x=p.x+dx/distance*Math.min(speed,distance),y=p.y+dy/distance*Math.min(speed,distance);if(allowed(x,y)){p.x=x;p.y=y;}else route=[];p.direction=Math.abs(dx)>Math.abs(dy)?dx>0?1:3:dy>0?0:2;p.phase+=dt*9;}
    social.tick();ownPose={room:scene.area,x:p.x,y:p.y,direction:p.direction,moving:p.moving,character:api.state().companions.active,outfit:equippedOutfit(api.state()),emote:''};connection?.sendPose(ownPose);
    scene.extraPlayers=[];for(const [seat,other]of peers){if(other.room!==scene.area)continue;other.drawX+=(other.x-other.drawX)*.28;other.drawY+=(other.y-other.drawY)*.28;scene.extraPlayers.push({y:other.drawY,paint:()=>{scene.visitDraw(scene.c,api.art(),{...other,seat,x:other.drawX,y:other.drawY,height:116,walking:other.moving,phase:now/110});label(seat,other.drawX,other.drawY,other.emote);}});}
-   scene.render(now,{...snapshot,outfit:equippedOutfit(api.state()),wand:false},null);label('我',p.x,p.y,ownPose.emote);
+   scene.render(now,{...snapshot,outfit:equippedOutfit(api.state()),wand:false},null);label('我',p.x,p.y,ownPose.emote);positionDoors();
   }
   frameId=requestAnimationFrame(animate);
  }
@@ -217,5 +256,22 @@ export function createIslandVisits(api){
  function confirmGift(item,picture){drawerHead('🎁 確認禮物');const quantity=el('input');quantity.type='number';quantity.min='1';quantity.max=String(Math.min(10,item.quantity));quantity.step='1';quantity.value='1';quantity.setAttribute('aria-label','禮物數量');drawer.append(picture,el('p','送給 '+owner+'：'+item.name),quantity,el('p','確認後會從背包取出，放到對方收禮箱。'),button('✓ 確認送出',async()=>{const n=Number(quantity.value);if(!Number.isInteger(n)||n<1||n>Math.min(10,item.quantity)){message('請選擇正確數量（最多 10 個）。');return;}await transfer({kind:'visit-give',target:owner,itemKind:item.kind,itemId:item.id,quantity:n});drawer.hidden=true;message('🎁 禮物已送進朋友的收禮箱！');}),button('重新挑選',showGifts));if(pictures.has(picture))giftObserver.observe(picture);}
  async function transfer(payload){const state=await store().visitTransfer(payload);api.apply(state);}
  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearConnection();keys.clear();joystick.reset();if(dialog.open&&owner)message('暫停即時互動。回到碼頭可以重新接待或申請一起玩。');}});
- return {async open(){if(!store()?.visitRequest){api.toast('請從學習廣場登入後，再來搭船拜訪。');return;}api.stop();dialog.showModal();frameId=requestAnimationFrame(animate);await run(async()=>{if(store().getPendingGift?.()){retryTransfer();return;}if(!api.save()||!await store().publish())throw Error('pending_save');await lobby();});},get busy(){return dialog.open;}};
+ async function openVisit(peer,startRoom){
+  if(!store()?.visitRequest){api.toast('請從學習廣場登入後，再來搭船拜訪。');return;}
+  api.stop();dialog.showModal();frameId=requestAnimationFrame(animate);
+  await run(async()=>{
+   if(store().getPendingGift?.()){retryTransfer();return;}
+   if(!api.save()||!await store().publish())throw Error('pending_save');
+   const classmates=await lobby();
+   if(!peer)return;
+   if(!classmates.some(p=>String(p.seat)===peer&&p.open&&p.ready)){message('這座小島目前未開放參觀。');return;}
+   await enter(peer,false,startRoom);
+  });
+ }
+ return {open:openVisit,
+  async openPeers(){const data=await store().visitRequest({kind:'visit-list'});return data.peers.filter(p=>p.open&&p.ready).map(p=>String(p.seat));},
+  leaveForMap(){if(!canTravel())return false;leave();return !dialog.open;},
+  pauseTravel(){route=[];keys.clear();joystick.reset();},
+  get canTravel(){return canTravel();},get busy(){return dialog.open;}};
 }
+import {addTravelButton} from './adventure-visited-places.js';

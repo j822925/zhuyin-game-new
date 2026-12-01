@@ -30,4 +30,4 @@ const shopRows=[
  ['南瓜濃湯餐',10,65],['香草烤魚餐',14,85],['甜椒焗飯餐',12,75],['鮮魚米粥餐',12,80],
  ['番茄蔬菜麵',12,75],['玉米薯泥盅',10,65],['雙色蔬菜飯',10,65],['暖沙野餐盒',16,95],
 ];
-export const COLLECTION_SHOP_FOODS=Object.fromEntries(shopRows.map(([name,price,energy],art)=>['collection-sand-'+(art+1),{name,price,energy,art,atlas:'collectionMeals',ingredients:{},buyOnly:true,description:'暖沙小吃店的大份外帶餐，已放進食物籃。'}]));
+export const COLLECTION_SHOP_FOODS=Object.fromEntries(shopRows.map(([name,price,energy],art)=>['collection-sand-'+(art+1),{name,price,energy,art,atlas:'collectionMeals',ingredients:{},buyOnly:true,description:'暖沙小吃店的大份外帶餐，已放進背包。'}]));

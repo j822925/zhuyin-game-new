@@ -22,12 +22,23 @@ new MutationObserver(() => {
 document.addEventListener('adventure-ui-ready', syncDoor);
 syncDoor();
 
-door.addEventListener('click', async () => {
+async function enterGallery() {
   if (door.disabled || world.dataset.area !== 'kitchen') return;
   door.disabled = true;
   try {
-    const {openGallery} = await import('./adventure-gallery.bundle.js?v=20261201-residents81');
+    const {openGallery} = await import('./adventure-gallery.bundle.js?v=20261201-clean-hud');
     await openGallery(globalThis.ForestStudent);
+    const gallery=document.querySelector('dialog.gallery-room[open]');
+    if(!gallery)return;
+    const map=document.createElement('button');
+    map.type='button';map.className='visited-map-open';map.textContent='🗺️ 地圖';map.ariaLabel='開啟到訪地圖';
+    const bag=document.createElement('button');bag.type='button';bag.textContent='🎒 物品';bag.ariaLabel='打開物品';
+    function openControl(event){if(!gallery.querySelector('.gallery-panel[hidden]'))return;gallery.dispatchEvent(new Event('gallery-pause'));document.dispatchEvent(new Event(event));}
+    bag.onclick=()=>openControl('gallery-open-inventory');map.onclick=()=>openControl('gallery-open-map');
+    gallery.querySelector('header').append(bag,map);
+    const arrived=(id,host)=>document.dispatchEvent(new CustomEvent('gallery-travel-place',{detail:{id,host}}));
+    arrived('gallery',gallery);
+    gallery.addEventListener('close',()=>{if(world.dataset.area==='kitchen')arrived('kitchen');},{once:true});
     doorLabel.textContent = ' 展示室';
     door.setAttribute('aria-label', '展示室');
   } catch {
@@ -36,4 +47,6 @@ door.addEventListener('click', async () => {
   } finally {
     door.disabled = false;
   }
-});
+}
+door.addEventListener('click',enterGallery);
+document.addEventListener('gallery-map-entry',enterGallery);

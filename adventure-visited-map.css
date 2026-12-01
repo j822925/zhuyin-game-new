@@ -1,0 +1,11 @@
+#visited-map{box-sizing:border-box;width:min(660px,calc(100vw - 24px));max-height:min(82vh,730px);max-height:min(82dvh,730px);overflow:auto;padding:0 18px 16px;color:#2d4d3b;background:#fff9ed;border:1px solid #b9ad88;border-radius:20px}
+#visited-map>header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;background:#fff9ed;padding:10px 0;border-bottom:1px solid #dad7bd}
+#visited-map h2{margin:0;font-size:21px}#visited-map h3{font-size:16px;margin:14px 0 7px}
+#visited-map button{font:inherit;color:inherit;touch-action:manipulation;min-height:44px;border:1px solid #c8c4a9;border-radius:12px;background:#fffdf4}
+#visited-map header button{min-width:44px}
+#visited-map section>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:6px}
+#visited-map section button{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:center;padding:7px 9px}
+#visited-map section button:disabled{background:#e7efe1;color:#3a5949;opacity:1}
+#visited-map section small{font-size:12px}
+#visited-map>.visited-map-note:empty{display:none}
+#visited-map::backdrop{background:#223d3544;backdrop-filter:none}

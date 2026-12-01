@@ -5,6 +5,7 @@ import {COLLECTION_SEEDS} from './data/collection-foods.js';
 import {LESSON_SEEDS} from './data/lesson-harvest-foods.js';
 import {battleRewardLimit} from './adventure-economy.js';
 import {hasEnergy} from './adventure-food-model.js';
+import {cleanPlaceIds} from './adventure-visited-places.js';
 export const GROVE_WORLD={width:2560,height:1760,cell:20};
 // Landmarks/routes follow the painted raster, in world coordinates.
 export const GROVE_PATH=[[.045,.95],[.11,.86],[.17,.80],[.26,.73],[.35,.65],[.39,.56],[.48,.52],[.59,.46],[.65,.39],[.66,.31],[.76,.25],[.84,.17],[.94,.07]].map(([x,y])=>({x:x*2560,y:y*1760}));
@@ -25,7 +26,7 @@ export const ENEMIES=[
 export const enemySpec=id=>ENEMIES.find(x=>x.id===id)||ENEMIES[0];
 export const modeIcon=mode=>({single:'👂',spelling:'🧩',tone:'♫'})[mode];
 export function freshWorld(){return {visited:false,shops:[]};}
-export function sanitizeWorld(raw){return {visited:raw?.visited===true,shops:[...new Set((Array.isArray(raw?.shops)?raw.shops:[]).filter(id=>DESTINATIONS.some(d=>d.id===id&&d.kind==='shop'&&d.price>0)))]};}
+export function sanitizeWorld(raw){const places=cleanPlaceIds(raw?.places);return {visited:raw?.visited===true,shops:[...new Set((Array.isArray(raw?.shops)?raw.shops:[]).filter(id=>DESTINATIONS.some(d=>d.id===id&&d.kind==='shop'&&d.price>0)))],...(places.length?{places}:{})};}
 export function destinationOpen(state,id){const d=DESTINATIONS.find(d=>d.id===id);return !!d&&d.ready&&(d.price===0||state.world?.shops.includes(id));}
 export function unlockDestination(state,id){const d=DESTINATIONS.find(d=>d.id===id);if(!hasEnergy(state)||!state.world?.visited||!d?.ready||d.kind!=='shop'||!d.price||destinationOpen(state,id)||!Number.isInteger(state.stars)||state.stars<d.price)return false;state.stars-=d.price;state.world.shops.push(id);return true;}
 export function buySeed(state,id){const seed=Object.hasOwn(SEEDS,id)&&SEEDS[id];if(!seed||!state.world?.visited||!Number.isInteger(state.stars)||state.stars<seed.price||(state.life.seeds?.[id]||0)>=9999)return false;state.stars-=seed.price;(state.life.seeds??={})[id]=(state.life.seeds[id]||0)+1;return true;}

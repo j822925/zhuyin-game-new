@@ -34,8 +34,9 @@ export function fillBattleFoodGrid(grid,life,art,onChoose){
    card.onclick=()=>onChoose(id,cooked);
    const name=document.createElement('span'),quantity=document.createElement('small');
    name.textContent=food.name;quantity.textContent='×'+count;
-   card.setAttribute('aria-label',food.name+'，剩下 '+count+' 份');
-   card.append(foodPicture(art,cooked?food:CROPS[id],cooked),name,quantity);
+   card.setAttribute('aria-label','吃一份'+food.name+'，剩下 '+count+' 份');
+   const spoon=document.createElement('span');spoon.className='food-spoon';spoon.textContent='🥄 吃';
+   card.append(foodPicture(art,cooked?food:CROPS[id],cooked),name,quantity,spoon);
    grid.append(card);
   }
  }

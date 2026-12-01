@@ -6,10 +6,10 @@ import {mediaUrl} from './media-url.js';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
 export function createCompanions(api){
  const dialog=el('dialog');dialog.id='companion-dialog';dialog.setAttribute('aria-labelledby','companion-title');
- const head=el('header'),title=el('h2','小屋夥伴');title.id='companion-title';const balance=el('strong'),close=el('button','✕');close.setAttribute('aria-label','關閉小屋夥伴');
+ const head=el('header'),title=el('h2','代表角色');title.id='companion-title';const balance=el('strong'),close=el('button','✕');close.setAttribute('aria-label','關閉代表角色');
  head.append(title,balance,close);
  const hint=el('p','🃏 ＋ ✦ → 🚶　只解鎖一次'),grid=el('div');grid.className='companion-grid';
- const info=el('details'),infoTitle=el('summary','ⓘ'),infoText=el('p',!globalThis.ForestStudent&&api.trial?'本機試玩使用示範角色卡與試玩星幣，不變更學生收藏。正式規則：先有角色卡，再用星幣解鎖小屋使用權。':'先取得角色卡，再用星幣解鎖小屋使用權。');infoTitle.setAttribute('aria-label','角色解鎖說明');info.append(infoTitle,infoText);
+ const info=el('details'),infoTitle=el('summary','ⓘ'),infoText=el('p',!globalThis.ForestStudent&&api.trial?'本機試玩使用示範角色卡與試玩星幣，不變更學生收藏。正式規則：先有角色卡，再用星幣解鎖角色使用權。':'先取得角色卡，再用星幣解鎖角色使用權。');infoTitle.setAttribute('aria-label','角色解鎖說明');info.append(infoTitle,infoText);
  const status=el('p');status.id='companion-message';status.setAttribute('role','status');
  const confirm=el('section');confirm.className='companion-confirm';confirm.hidden=true;
  const chosen=el('strong'),buy=el('button'),cancel=el('button','↩');buy.id='companion-confirm';buy.className='primary';cancel.setAttribute('aria-label','取消解鎖');confirm.append(chosen,buy,cancel);

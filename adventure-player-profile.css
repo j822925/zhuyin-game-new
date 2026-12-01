@@ -20,8 +20,6 @@ html body.island-profile-ready .energy-hud {width:auto;min-width:56px;min-height
  border:1px solid #8e896d80;border-radius:16px;background:#fff9e8dc;box-shadow:0 2px 6px #233b3026}
 html body.island-profile-ready .energy-hud>* {display:none}
 html body.island-profile-ready .energy-hud .combat-stats {display:none!important}
-html body.island-profile-ready .energy-hud::before {content:'🍙 食物籃';font:700 14px/1.2 system-ui,sans-serif;color:#294d3c}
-html body.island-profile-ready .energy-hud[data-low=true]::before {content:'🍙 補體力';color:#794313}
 body.island-profile-ready.on-painted-island .world-card>.map-stage {grid-column:1;grid-row:1/-1;z-index:0}
 body.island-profile-ready.on-painted-island .world-card>#island-invitation {grid-column:1;z-index:11}
 body.island-profile-ready.on-painted-island .island-map-dock {grid-column:1;z-index:10;background:transparent;border:0;box-shadow:none;pointer-events:none}

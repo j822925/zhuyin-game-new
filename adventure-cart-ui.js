@@ -21,7 +21,7 @@ export function createShop(api){
  const s=()=>api.state(),basket=()=>baskets[mode],near=()=>active&&(active.zone?s().expedition.active===active.zone&&!!s().expedition.runs[active.zone]&&!s().expedition.runs[active.zone].battle:api.scene()?.area==='island'&&Math.hypot(api.scene().player.x-active.entry.x,api.scene().player.y-active.entry.y)<100);
  const room=createShopRoom({...api,name:()=>active?.name||'商店',leave:close,trade:()=>{stage='browse';notice='';void render();}});
  function disconnect(){observers.forEach(o=>o.disconnect());observers=[];}
- function close(){version++;disconnect();room.unmount();dialog.close();active=null;baskets={buy:[],sell:[]};api.stop();const callback=onReturn;onReturn=null;callback?.();}
+ function close(){version++;disconnect();room.unmount();dialog.close();active=null;baskets={buy:[],sell:[]};api.stop();const callback=onReturn;onReturn=null;if(callback)callback();else api.travel?.arrived(api.scene()?.area);}
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  function fail(reason){checkoutSound(false);notice=reason;void render();}
  function commit(fn){
@@ -103,8 +103,14 @@ export function createShop(api){
    nav.append(btn('🚶 回店裡',()=>{stage='room';notice='';void render();}));
   }
   nav.append(btn('✕',close));nav.lastChild.ariaLabel='離開商店';
+  if(api.openBag&&(stage==='room'||stage==='welcome'))nav.append(btn('🎒 背包',()=>{if(committing)return;room.pause();api.openBag({home:false,embedded:true});}));
   if(!shopIsOpen(s(),active.id)){aside.hidden=true;body.innerHTML=`<h2>${active.icon}</h2><p>開放店鋪 ✦ ${active.price}</p><small>只付這一次，以後自由進店</small>`;body.append(btn('🔓 確認開放',()=>{if(commit(()=>({ok:unlockDestination(s(),active.id),reason:'✦ 星幣或體力不足'}))){stage='room';notice='';void render(true);completeAction('unlock',{host:dialog});}},'primary'));return;}
-  if(stage==='room'){await room.mount(dialog,active.id,{reset});return;}
+  if(stage==='room'){
+   const id=active.id;addTravelButton(nav,api.travel);
+   await room.mount(dialog,id,{reset});
+   if(token===version&&dialog.open&&dialog.querySelector('.shop-room'))api.travel?.arrived('shop:'+id,dialog);
+   return;
+  }
   basketUI(aside);
   body.innerHTML='<section class="trade-panel merchant-panel"><h3>🏪 商店貨品 <small>點選加入購物籃</small></h3><nav class="trade-filters" data-scroll="goods-tabs"></nav></section><section class="trade-panel inventory-panel"><h3>🎒 我的持有物 <small></small></h3><nav class="trade-filters" data-scroll="inventory-tabs"></nav></section>';
   const merchant=body.children[0],owned=body.children[1],tabs=merchant.querySelector('nav'),invTabs=owned.querySelector('nav');
@@ -132,5 +138,6 @@ export function createShop(api){
   refreshGoods();grid(owned,inv.filter(v=>filter==='all'||v.kind===filter).sort((a,b)=>Number(kinds.has(b.kind))-Number(kinds.has(a.kind))),true,token);
   for(const e of dialog.querySelectorAll('[data-scroll]'))if(scrolls[e.dataset.scroll]){e.scrollTop=scrolls[e.dataset.scroll][0];e.scrollLeft=scrolls[e.dataset.scroll][1];}
  }
- return {open,openRegion,close,get busy(){return dialog.open;}};
+ return {open,openRegion,close,pauseTravel:room.pause,get canTravel(){return dialog.open&&stage==='room'&&!committing&&!room.talking;},get busy(){return dialog.open;}};
 }
+import {addTravelButton} from './adventure-visited-places.js';

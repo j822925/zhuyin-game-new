@@ -44,5 +44,5 @@ export function createGuardianCards({state}){
   dialog.append(album);album.scrollTop=albumScroll;
  }
  dialog.addEventListener('cancel',event=>{event.preventDefault();if(selected)showAlbum(selected);else close();});
- return {open(){if(dialog.open)return;loadStyle();opener=document.activeElement;selected=null;beast=false;render();dialog.showModal();dialog.querySelector('header button').focus({preventScroll:true});},close,get busy(){return dialog.open;}};
+ return {open(zoneId){if(dialog.open)return;loadStyle();opener=document.activeElement;selected=ZONES.find(zone=>zone.id===zoneId&&owned(zone))?.id||null;beast=false;render();dialog.showModal();dialog.querySelector('header button').focus({preventScroll:true});},close,get busy(){return dialog.open;}};
 }

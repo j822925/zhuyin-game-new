@@ -11,6 +11,8 @@ import {lifeStamp} from './adventure-life-art.js';
 import {ensureHomeArt} from './adventure-home-art.js';
 import {drawFurnitureThumb} from './adventure-room.js';
 import {drawDoll} from './adventure-art.js';
+import {markWaypoint} from './adventure-wayfinding.js';
+import {zoneById} from './data/adventure-zones.js';
 
 export function createShopRoom(api){
  let root=null,raf=0,position={...SHOP_START},target=null,arrival=null,keys=new Set(),joystick=null,last=0,room=null,active=null,viewVersion=0,direction=2;
@@ -43,7 +45,7 @@ export function createShopRoom(api){
   const counter=document.createElement('canvas');counter.width=290;counter.height=180;counter.className='shop-room-counter';counter.ariaHidden='true';if(!room.paintedCounter){world.append(counter);drawFurnitureThumb(counter,api.art(),'table');}
   const owner=button('',()=>{clearTalk();walkTo(room.paintedCounter?{x:54,y:66}:room.counter||SHOP_COUNTER,()=>talk(room.owner,room.greeting,true));},'shop-room-owner');owner.ariaLabel='與'+room.owner+'對話';const img=document.createElement('img');const hostRole=islandWardrobe.find(r=>r.counter&&r.name===room.owner);
   img.src=hostRole?outfitAsset(hostRole.id,api.scene().reduced.matches?'counter-idle':'counter'):getShopRoomArt(id).ownerSrc;img.alt=room.owner;img.onerror=()=>{img.hidden=true;owner.classList.add('portrait-missing');};owner.append(img);const tag=document.createElement('small');tag.textContent='💬 '+room.owner;owner.append(tag);world.append(owner);
-  const exit=button('🚪 ↩',api.leave,'shop-room-exit');exit.ariaLabel='離開商店';world.append(exit);
+  const exit=button('🚪 ↩',api.leave,'shop-room-exit');exit.ariaLabel='離開商店';markWaypoint(exit,room.regional?zoneById(room.zone).name:'西嶼大地圖','out');world.append(exit);
   const help=document.createElement('small');help.className='shop-room-hint';help.textContent='點地板走動 · 💬 找店主 · 👀 看陳列';root.append(help);
   const entries=[];
   room.displays.forEach((display,i)=>{
@@ -57,5 +59,5 @@ export function createShopRoom(api){
   try{await ensureHomeArt(api.art(),entries.filter(e=>!e.display.painted).map(e=>e.display.kind==='crop'||e.display.kind==='seeds'?CROPS[e.display.id]?.atlas:e.item.atlas).filter(Boolean));if(token!==viewVersion||!root?.isConnected)return;for(const {display,item,canvas,button:b}of entries){if(display.painted)continue;if(['furniture','decor'].includes(display.kind))drawFurnitureThumb(canvas,api.art(),item.id);else if(display.kind==='clothes')drawDoll(canvas,api.art(),{outfit:item.id,height:185,wand:false});else if(display.kind==='meal'){lifeStamp(canvas.getContext('2d'),api.art()[item.atlas||'cooking'],item.art,120,202,155,224);}else {const crop=CROPS[display.id];lifeStamp(canvas.getContext('2d'),api.art()[crop.atlas||'life'],crop.art,120,202,170,224);}b.hidden=false;}}catch{if(token===viewVersion)talk('🖼️','陳列圖片還沒載入，重新進店可以再試。');}
  }
  window.addEventListener('blur',()=>{keys.clear();joystick=null;});
- return {mount,unmount};
+ return {mount,unmount,pause(){keys.clear();joystick=null;target=null;arrival=null;},get talking(){return root?.querySelector('.shop-room-talk')?.hidden===false;}};
 }

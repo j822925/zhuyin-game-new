@@ -3,6 +3,8 @@ import {loadDialogueStyle} from './adventure-dialogue.js';
 import {farewellParty} from './adventure-party-art.js';
 import {createGroundCoins} from './adventure-ground-coins.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
+import {createVisitedMap} from './adventure-visited-map.js';
+import {installWayfinding} from './adventure-wayfinding.js';
 import {createMapBackpack} from './adventure-map-backpack.js';
 import {stairPace} from './adventure-roaming-depth.js';
 import {furnitureFor} from './data/home-furniture.js';
@@ -86,7 +88,15 @@ const $=id=>document.getElementById(id);
 const wardrobe=$('wardrobe'),canvas=$('world'),monsterButton=$('monster-button'),trail=$('trail-dialog');
 const pool=poolFor('single',{symbols:Array.from('ㄅㄆㄇㄈㄉㄊ'),compounds:[]},[]);
 let state=load(),art=null,scene=null,route=[],arrival=null,round=null,audio=null,heard=false;
-const playerProfile=createPlayerProfile({state:()=>state,stop:stopMoving});
+let visitedMap;
+const travel={arrived:(id,host)=>visitedMap?.arrived(id,host),open:()=>visitedMap?.open()};
+const playerProfile=createPlayerProfile({state:()=>state,stop:stopMoving,settings:{
+  characters:()=>companions.open(),wardrobe:()=>openWardrobe(true),unavailable:()=>{
+    if(round||studyBattle.busy||chapter?.busy||document.querySelector('#expedition[open][data-view="battle"]'))return '完成這場挑戰後就可以更換角色和衣服。';
+    if(!hasEnergy(state))return '先從背包吃點東西，補充體力再換裝。';
+    return '';
+  }
+}});
 document.querySelector('.topbar').append(playerProfile.makeButton());
 document.body.classList.add('island-profile-ready');
 let last=performance.now(),timerIds=[],roundGeneration=0,toastTimer=0,preview=state.outfit,previewDirection=0,previewWalking=false;
@@ -96,10 +106,10 @@ let switching=false,decorPointer=null,monsterHovered=false,lastEnergyAccess=null
 const directions={down:[0,1,0],right:[1,0,1],up:[0,-1,2],left:[-1,0,3]};
 const keyDirections={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
 const joystick=createJoystick($('joystick'),{isEnabled:()=>!!scene&&!round&&!companions?.busy&&!expedition?.busy&&!shop?.busy&&!exploration?.busy&&!visits?.busy&&!wardrobe.open&&!trail.open&&!(life.busy||(kitchen.busy||rest?.busy))&&!scene.editing&&!switching,onStart:()=>stopMoving()});
-const life=createLife({state:()=>state,scene:()=>scene,art:()=>art,walkTo,stopMoving,save,renderState,toast,switchArea,arrived:()=>exitProximity.reset(scene.area,scene.player),food:()=>kitchen.eatAtHome(),cook:()=>kitchen.cookAtHome(),blocked:()=>!scene||!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||switching||scene.editing||(life.busy||(kitchen.busy||rest?.busy))});
-const kitchen=createKitchen({state:()=>state,scene:()=>scene,art:()=>art,stopMoving,save,renderState,toast,switchArea,decorate:()=>openDecor(),blocked:()=>!scene||!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||switching||scene.editing||life.busy||(kitchen.busy||rest?.busy)});
+const life=createLife({travel,openBag:openEmbeddedBag,state:()=>state,scene:()=>scene,art:()=>art,walkTo,stopMoving,save,renderState,toast,switchArea,arrived:()=>exitProximity.reset(scene.area,scene.player),food:()=>kitchen.eatAtHome(),cook:()=>kitchen.cookAtHome(),blocked:()=>!scene||!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||switching||scene.editing||(life.busy||(kitchen.busy||rest?.busy))});
+const kitchen=createKitchen({openBag:notice=>openBackpack(notice),state:()=>state,scene:()=>scene,art:()=>art,stopMoving,save,renderState,toast,switchArea,decorate:()=>openDecor(),blocked:()=>!scene||!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||switching||scene.editing||life.busy||(kitchen.busy||rest?.busy)});
 const mapZoom=installMapZoom({stage:$('map-stage'),canvas,scene:()=>scene,enabled:()=>scene?.area==='island'&&!round&&!wardrobe.open&&!companions?.busy&&!expedition?.busy&&!shop?.busy&&!visits?.busy&&!exploration?.busy&&!trail.open&&!switching&&!scene.editing&&!life.busy&&!kitchen.busy&&!rest?.busy&&!joystick.input.active,stop:()=>{stopMoving();keys.clear();},tap:(x,y)=>PAINTED_ISLAND?tapIsland(scene.toWorld(x,y)):walkTo(scene.toWorld(x,y)),hideOffer:()=>exploration?.hideOffer()});
-companions=createCompanions({state:()=>state,cards:companionCards,trial:companionCards().length>1,prepare:loadWalker,apply:setCompanion,save,changed:()=>{renderState();renderArea();},stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||scene.editing||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
+companions=createCompanions({state:()=>state,cards:companionCards,trial:companionCards().length>1,prepare:loadWalker,apply:setCompanion,save,changed:()=>{renderState();renderArea();},stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||scene.editing||wardrobe.open||companions?.busy||(expedition?.busy&&!playerProfile.open)||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
 function setCompanion(id,walker){activeWalker=walker;canvas.dataset.character=id;void ensureClothingArt(equippedOutfit(state,id)).then(()=>renderState()).catch(()=>toast('衣服圖片暫時沒載入，重新開啟可再試。'));}
 async function restoreCompanion(requested=null){
  const token=++walkerGeneration;
@@ -114,10 +124,6 @@ function load(){if(globalThis.ForestStudent)return sanitizeState(globalThis.Fore
 function save(){const stored=encodeHomeSurfaceState(state,FURNITURE);if(globalThis.ForestStudent)return globalThis.ForestStudent.save(stored);try{localStorage.setItem(SAVE_KEY,JSON.stringify(stored));$('save-note').textContent='已自動儲存 · 下次用這個瀏覽器繼續冒險';return true;}catch{$('save-note').textContent='目前無法儲存，關閉頁面後試玩進度可能遺失';toast('瀏覽器目前無法儲存，關閉後可能遺失這次進度。');return false;}}
 function toast(text){clearTimeout(toastTimer);$('map-toast').textContent=text;$('map-toast').hidden=false;toastTimer=setTimeout(()=>$('map-toast').hidden=true,3200);}
 function journal(id,done){$(id).classList.toggle('done',done);$(id).querySelector('i').textContent=done?'✓':'○';}
-function syncWardrobeButton(){
-  const canDress=!activeWalker||!!islandRole(activeWalker.role.id);
-  $('wardrobe-open').hidden=!canDress||(PAINTED_ISLAND&&!isInterior(scene?.area));
-}
 function renderState(){
   kitchen.update();
   playerProfile.refresh();
@@ -128,7 +134,7 @@ function renderState(){
   journal('mission-dress',state.outfit==='gardener');journal('mission-walk',state.visited);journal('mission-battle',state.wins>0);
   canvas.dataset.outfit=equippedOutfit(state);canvas.dataset.wand=String(state.wand);
   if(art)drawDoll($('portrait'),art,{outfit:state.outfit,wand:false,height:81});
-  document.querySelector('.companion strong').textContent='棉花兔';$('portrait').setAttribute('aria-label','棉花兔');syncWardrobeButton();document.title='池東注音探險島';document.querySelector('.brand h1').textContent='池東注音探險島';
+  document.querySelector('.companion strong').textContent='棉花兔';$('portrait').setAttribute('aria-label','棉花兔');document.title='池東注音探險島';document.querySelector('.brand h1').textContent='池東注音探險島';
   if(activeWalker&&activeWalker.role.id!=='rabbit'){
     const role=activeWalker.role,portrait=$('portrait'),ctx=portrait.getContext('2d');
     drawDoll(portrait,art,{outfit:equippedOutfit(state),wand:false,height:81});
@@ -137,14 +143,14 @@ function renderState(){
     document.title=`池東注音探險島`;document.querySelector('.brand h1').textContent=`池東注音探險島`;
   }
 }
-function needFood(){if(hasEnergy(state))return false;kitchen.open('bag','🥄 先吃點東西');return true;}
+function needFood(){if(hasEnergy(state))return false;openBackpack('🥄 先吃點東西');return true;}
 function syncEnergyAccess(){
   const energy=state.life.nutrition.energy;if(energy===lastEnergyAccess)return;lastEnergyAccess=energy;const empty=energy===0;
-  for(const el of [$('wardrobe-open'),$('room-wardrobe'),$('find-monster'),monsterButton,$('companions-open')]){el.dataset.energyLocked=String(empty);el.setAttribute('aria-disabled',String(empty));}
+  for(const el of [$('room-wardrobe'),$('find-monster'),monsterButton]){el.dataset.energyLocked=String(empty);el.setAttribute('aria-disabled',String(empty));}
   if(empty){companions?.close();shop?.close();exploration?.close();if(wardrobe.open)closeWardrobe();}
 }
-$('companions-open').addEventListener('click',e=>{e.preventDefault();if(!hasEnergy(state)){needFood();return;}companions.open();});
 installAdventureControls();
+installWayfinding();
 if(PAINTED_ISLAND){
  loadDialogueStyle();
  const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./adventure-island-wayfinding.css?v=20261130-xiyupublic1',import.meta.url);document.head.append(sheet);
@@ -164,7 +170,7 @@ function walkTo(target,onArrival=null){
   if(!path)return false;
   keys.clear();joystick.reset();route=path;arrival=onArrival;scene.marker={...target,at:performance.now()};return true;
 }
-function exitsBlocked(){return playerProfile.open||studyBattle.busy||!scene||switching||scene.editing||!!round||(scene.area==='farm'&&!!arrival)||wardrobe.open||backpack?.busy||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy);}
+function exitsBlocked(){return visitedMap?.busy||playerProfile.open||studyBattle.busy||!scene||switching||scene.editing||!!round||(scene.area==='farm'&&!!arrival)||wardrobe.open||backpack?.busy||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy);}
 function enterExit(id){
  if(exitsBlocked())return;
  const e=AREA_EXITS[scene.area]?.find(e=>e.id===id);if(!e)return;
@@ -186,7 +192,7 @@ const chapter=typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__?createChap
 const chapterPost=chapter?createPost(chapter,walkTo):null;
 function move(dt){
   if(!scene)return;
-  if(playerProfile.open||chapter?.busy||studyBattle.busy||mapZoom.active){scene.player.moving=false;return;}
+  if(visitedMap?.busy||backpack?.busy||playerProfile.open||chapter?.busy||studyBattle.busy||mapZoom.active){scene.player.moving=false;return;}
   if(switching||scene.editing||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||(life.busy||(kitchen.busy||rest?.busy))||(round&&round.phase!=='approach')){scene.player.moving=false;return;}
   const p=scene.player,before={x:p.x,y:p.y};
   function walkTime(vx,vy){
@@ -239,7 +245,7 @@ function positionHotspots(){
   for(const [id,x,y] of [['room-wardrobe',ROOM_WARDROBE.x,ROOM_WARDROBE.y],['room-exit',scene.area==='room'?640:returnDoor.x,scene.area==='room'?746:returnDoor.y]]){const at=scene.toScreen(x,y),el=$(id);el.style.left=at.x+'px';el.style.top=at.y+'px';el.hidden=(id==='room-wardrobe'?scene.area!=='bedroom':!indoors)||scene.editing;}
   function wallDoorTarget(id,point){const shell=roomShell(art,scene.wallpaperPreview||state.wallpaper,scene.area),p=(shell?roomShellDoorGeometry(scene.area,point.x<640?-1:1):null)||(art.spatial?.doors?paintedDoorGeometry:interiorDoorGeometry)(scene.area,point.x<640?-1:1),door=p,topRise=door.rise-door.flare;const at=scene.toScreen(p.x,p.y+door.rise/2),el=$(id);el.style.left=at.x+'px';el.style.top=at.y+'px';el.style.width=Math.max(48,(door.width+12)*s)+'px';el.style.height=(door.height+door.rise)*s+'px';el.style.setProperty('--door-sign-inset',(p.x<640?-8:8)*s+'px');el.style.setProperty('--door-sign-top',(shell?14:door.rise/2-40+8*topRise/door.width)*s+'px');el.style.setProperty('--door-sign-width',72*s+'px');el.style.setProperty('--door-sign-height',56*s+'px');el.style.setProperty('--door-sign-shear',String((p.x<640?-1:1)*.55*topRise/door.width));}
   wallDoorTarget('room-bathroom',ROOM_BEDROOM_DOOR);$('room-bathroom').hidden=scene.area!=='bedroom'||scene.editing;
-  wallDoorTarget('room-kitchen',ROOM_KITCHEN_DOOR);wallDoorTarget('room-bedroom',ROOM_BEDROOM_DOOR);
+  wallDoorTarget('room-kitchen',ROOM_KITCHEN_DOOR);if($('room-gallery'))wallDoorTarget('room-gallery',ROOM_KITCHEN_DOOR);wallDoorTarget('room-bedroom',ROOM_BEDROOM_DOOR);
   for(const id of ['room-kitchen','room-bedroom'])$(id).hidden=scene.area!=='room'||scene.editing;
   const sideRoom=scene.area==='kitchen'||scene.area==='bedroom'||scene.area==='bathroom';$('room-exit').classList.toggle('wall-return',sideRoom);
   if(sideRoom)wallDoorTarget('room-exit',returnDoor);else{$('room-exit').style.width='';$('room-exit').style.height='';}
@@ -250,6 +256,7 @@ function positionHotspots(){
 }
 function tick(now){
   requestAnimationFrame(tick);const dt=Math.min(.035,(now-last)/1000);last=now;if(!scene||document.hidden)return;
+  if(wardrobe.open&&now-lastDoll>65){renderDoll(now);lastDoll=now;}
   if(expedition?.busy&&!expedition.localBattle||shop?.busy)return;
   if(chapter?.busy)return;
   move(dt);
@@ -262,7 +269,6 @@ function tick(now){
   if(scene.area==='grove')advanceEncounters(scene.encounters,dt,!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||switching);
   else if(scene.area==='forest')advanceMonster(scene.monster,dt,!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||(life.busy||(kitchen.busy||rest?.busy))||isInterior(scene.area)||scene.area==='farm'||monsterHovered||switching);
   scene.render(now,state,!!round&&round.phase!=='approach');positionHotspots();mapZoom.update();life.position(now);kitchen.tick(now);rest?.tick(now);rest?.position();syncEnergyAccess();
-  if(wardrobe.open&&now-lastDoll>65){renderDoll(now);lastDoll=now;}
 }
 async function init(){
   $('load-retry').hidden=true;
@@ -270,10 +276,10 @@ async function init(){
     art=await loadArt();scene=new ForestScene(canvas,art);scene.studyBeastCooldown=studyBeastCooldown;scene.chapterPost=chapterPost;scene.travelParty=travelParty;scene.partyTrail=createFootTrail(WALK_CYCLE_DISTANCE*100/ISLAND_WORLD.height);
     const roleId=new URLSearchParams(location.search).get('character'),rabbitDraw=scene.drawPlayer;
     await restoreCompanion(roleId);save();
-    if(roleId&&!canUseCompanion(state,roleId,companionCards()))toast('🔒 點選夥伴，先解鎖小屋使用權');
+    if(roleId&&!canUseCompanion(state,roleId,companionCards()))toast('點頭像，在角色商店解鎖這位角色。');
     if(roleId){const clean=new URL(location.href);clean.searchParams.delete('character');history.replaceState(null,'',clean);}
     scene.drawPlayer=withEnergyMood((c,a,options)=>{const pose={...options,outfit:equippedOutfit(state)};if(drawClothing(c,a,pose))return;return activeWalker?drawWalker(c,a,activeWalker,pose):rabbitDraw(c,a,pose);},()=>state.life.nutrition.energy);
-    $('map-loading').hidden=true;canvas.dataset.ready='true';renderState();renderArea();chapter?.restore();if(new URL(location.href).searchParams.get('returnFarm')==='1'&&state.life.farmUnlocked)switchArea('farm',()=>{const ready=state.life.plots.filter(p=>p?.ready).length;if(ready)toast(`有 ${ready} 處作物成熟了！點「採收」帶回家做料理。`);});
+    $('map-loading').hidden=true;canvas.dataset.ready='true';renderState();renderArea();travel.arrived(scene.area);chapter?.restore();if(new URL(location.href).searchParams.get('returnFarm')==='1'&&state.life.farmUnlocked)switchArea('farm',()=>{const ready=state.life.plots.filter(p=>p?.ready).length;if(ready)toast(`有 ${ready} 處作物成熟了！點「採收」帶回家做料理。`);});
   }catch(e){console.error(e);$('map-loading').querySelector('strong').textContent='森林圖片還沒準備好';$('map-loading').querySelector('p').textContent='請確認連線後再試一次。';$('load-retry').hidden=false;}
   finally{document.dispatchEvent(new Event('adventure-ui-ready'));}
 }
@@ -321,7 +327,6 @@ document.addEventListener('keyup',e=>keys.delete(e.key));
 window.addEventListener('blur',()=>{keys.clear();joystick.reset();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(round?.phase==='approach')endBattle({focus:false});else stopMoving();stopAudio();}});
 if(!PAINTED_ISLAND)$('find-monster').addEventListener('click',()=>{if(round||isInterior(scene?.area)||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||needFood())return;if(scene.area==='island'){const nearest=STUDY_BEASTS.filter(b=>!studyBeastCooldown.has(b.id)).sort((a,b)=>Math.hypot(a.x*3-scene.player.x,a.y*3-scene.player.y)-Math.hypot(b.x*3-scene.player.x,b.y*3-scene.player.y))[0];if(nearest)approachStudyBeast(nearest);else toast('小怪休息一下就會回來。');return;}if(scene.area==='grove'){const m=scene.encounters.filter(m=>m.visible).sort((a,b)=>Math.hypot(a.x-scene.player.x,a.y-scene.player.y)-Math.hypot(b.x-scene.player.x,b.y-scene.player.y))[0];if(m)walkTo({x:m.x,y:m.y+40},()=>startBattle(m));else toast('🌿 小怪很快就回來');return;}walkTo({x:750,y:495},()=>{toast('蘑菇怪正在附近散步，點一下牠才會開始挑戰。');monsterButton.focus({preventScroll:true});});});
-$('go-home').addEventListener('click',()=>{if((kitchen.busy||rest?.busy))return;if(round)endBattle();if(scene?.area==='grove'||scene?.area==='island'||scene?.area==='farm')switchArea('forest');else if(scene?.area==='kitchen'||scene?.area==='bedroom'||scene?.area==='bathroom')leaveKitchen();else if(scene?.area==='room')leaveRoom();else enterExit('home');});
 $('house-button').addEventListener('click',()=>enterExit('home'));
 $('room-exit').addEventListener('click',()=>scene?.area==='room'?leaveRoom():leaveKitchen());
 $('room-kitchen').addEventListener('click',()=>enterExit('kitchen'));
@@ -331,21 +336,26 @@ $('room-wardrobe').addEventListener('click',()=>walkTo({x:ROOM_WARDROBE.x,y:ROOM
 const islandDock=document.createElement('div'),dockReturn=new Map();
 islandDock.className='island-map-dock';islandDock.hidden=true;
 document.querySelector('.world-card').append(islandDock);
-if(PAINTED_ISLAND){
- const bag=document.createElement('button');bag.type='button';bag.id='island-bag-open';bag.hidden=true;
- bag.className='adventure-control';bag.dataset.uiIcon='🎒';bag.dataset.uiLabel='背包';bag.textContent='背包';bag.setAttribute('aria-label','打開背包');
- $('wardrobe-open').after(bag);
- bag.onclick=()=>{
-  if(scene?.area!=='island'||exitsBlocked()||chapter?.busy)return;
-  backpack??=createMapBackpack({state:()=>state,art:()=>art,stop:stopMoving,openFood:()=>kitchen.open('bag')});
-  backpack.open();
- };
+const bag=document.createElement('button');
+bag.type='button';bag.id='island-bag-open';bag.className='adventure-control';bag.dataset.uiIcon='🎒';
+document.querySelector('.world-actions').prepend(bag);
+function openEmbeddedBag(options){openBackpack('',options);}
+function openBackpack(notice='',options={}){
+  if(!scene||switching||scene.editing||visitedMap?.busy||(shop?.busy&&!options.embedded))return;
+  backpack??=createMapBackpack({state:()=>state,art:()=>art,stop:stopMoving,save,changed:renderState,
+    decorate:item=>decor.openItem(item),wardrobe:()=>openWardrobe(true),cards:item=>expedition.openCards(item.id)});
+  backpack.open({home:isInterior(scene.area),...options,notice});
 }
+document.addEventListener('gallery-open-inventory',()=>{
+  const gallery=document.querySelector('dialog.gallery-room[open]');
+  if(gallery?.querySelector('.gallery-panel[hidden]'))openEmbeddedBag({home:true,embedded:true,beforeAction:()=>gallery.close()});
+});
+bag.onclick=()=>{if(!exitsBlocked()&&!chapter?.busy)openBackpack();};
 function syncIslandDock(active){
  document.body.classList.toggle('on-painted-island',active);islandDock.hidden=!active;
- $('island-bag-open').hidden=!active;
+
  if(active){
-  for(const id of ['joystick','.island-zoom-controls','energy-open','.world-actions','island-invitation','picture-help','forest-music-toggle']){
+  for(const id of ['joystick','.island-zoom-controls','.world-actions','island-invitation','picture-help','forest-music-toggle']){
    const node=id.startsWith('.')?document.querySelector(id):$(id);
    if(!node||dockReturn.has(node))continue;
    const place=document.createComment('map control');node.before(place);dockReturn.set(node,place);
@@ -358,18 +368,19 @@ function syncIslandDock(active){
  }
 }
 function renderArea(){
+  canvas.dataset.area=scene.area;
   forestMusic.setArea(scene.area);
   kitchen.update();
   const indoor=isInterior(scene.area),grove=scene.area==='grove';document.body.classList.toggle('in-room',indoor);$('location-name').textContent=indoor?`${activeWalker?.role.name||'棉花兔'}的小屋`:grove?'星光林地':'暖陽村';$('location-weather').textContent=indoor?'我的家，慢慢變成喜歡的樣子':grove?'小花發著光，蘑菇怪在等你':'家門口，就有小小冒險';
-  $('map-note').textContent=indoor?'點地板走走，也能布置自己的家':'☞ 點草地走走，點怪物才開戰';$('decor-open').hidden=!indoor;$('find-monster').hidden=indoor||PAINTED_ISLAND;if(PAINTED_ISLAND){syncWardrobeButton();$('companions-open').hidden=!indoor;syncIslandDock(scene.area==='island');}$('go-home').textContent=indoor?'出門散步 ↗':'回家 ⌂';
-  if(grove||scene.area==='farm'||scene.area==='island')$('go-home').textContent='回暖陽村 ⌂';
+  $('map-note').textContent=indoor?'點地板走走，也能布置自己的家':'☞ 點草地走走，點怪物才開戰';$('decor-open').hidden=!indoor;$('find-monster').hidden=indoor||PAINTED_ISLAND;if(PAINTED_ISLAND)syncIslandDock(scene.area==='island');
+  const bagLabel=indoor?'物品':'背包';bag.dataset.uiLabel=bagLabel;bag.textContent=bagLabel;bag.setAttribute('aria-label','打開'+bagLabel);
   if(scene.area==='island'){$('location-name').textContent='探險島地圖';$('location-weather').textContent='點路上的小怪挑戰，或繼續散步';}
   if(grove)$('location-weather').textContent='👂 🧩 ♫ · 林間小怪正在等你';
   if(scene.area==='farm'){$('location-name').textContent='向日葵農場';$('location-weather').textContent='種下一點期待，帶回滿滿收穫';$('map-note').textContent='在田裡播種、澆水、採收';$('find-monster').hidden=true;canvas.setAttribute('aria-label','向日葵農場。點地面走路，在一整片田地裡分別種植不同作物。');}
   if(scene.area==='room')$('location-name').textContent='我的客廳';
   if(scene.area==='kitchen'){$('location-name').textContent='我的小廚房';$('location-weather').textContent='把收穫變成熱騰騰的料理';$('map-note').textContent=state.kitchenLayout.some(p=>furnitureFor(p.id)?.cooking)?'點料理爐，開始做料理':'按椅子圖示，擺回料理爐';}
   if(scene.area==='bedroom'){$('location-name').textContent='我的臥室';$('location-weather').textContent='換衣服，休息一下';}
-  const sideRoom=scene.area==='kitchen'||scene.area==='bedroom'||scene.area==='bathroom';if(sideRoom)$('go-home').textContent=scene.area==='bathroom'?'回臥室 🛏️':'回客廳 ⌂';
+  const sideRoom=scene.area==='kitchen'||scene.area==='bedroom'||scene.area==='bathroom';
   if(scene.area==='bathroom'){$('location-name').textContent='我的衛浴';$('location-weather').textContent='泡泡裡休息一下';$('room-exit').setAttribute('aria-label','回臥室');}else $('room-exit').setAttribute('aria-label',scene.area==='room'?'走出小屋':'回客廳');
   rest?.update();
   $('room-exit').textContent=scene.area==='bathroom'?'回臥室 ↩':sideRoom?'回客廳 ↩':'出門 ↓';$('room-exit').setAttribute('aria-label',scene.area==='bathroom'?'走回臥室':sideRoom?'走回客廳':'走出小屋');refreshKitchenStations();
@@ -391,12 +402,12 @@ async function switchArea(area,onArrival=null,{chapterTravel=false}={}){
   clearTimeout(toastTimer);$('map-toast').hidden=true;$('scene-fade').classList.add('changing');
   return new Promise(resolve=>setTimeout(()=>{
     const fromGrove=scene.area==='grove',fromIsland=scene.area==='island',fromFarm=scene.area==='farm',fromKitchen=scene.area==='kitchen',fromBedroom=scene.area==='bedroom',fromBathroom=scene.area==='bathroom';scene.area=area;scene.player={...(area==='kitchen'?ROOM_BEDROOM_APPROACH:area==='bathroom'?ROOM_KITCHEN_APPROACH:area==='bedroom'?(fromBathroom?ROOM_BEDROOM_APPROACH:ROOM_KITCHEN_APPROACH):area==='room'?(fromKitchen?ROOM_KITCHEN_APPROACH:fromBedroom?ROOM_BEDROOM_APPROACH:ROOM_ENTRY):area==='farm'?FARM_ENTRY:area==='grove'?(fromIsland?GROVE_EXIT:GROVE_ENTRY):area==='island'?ISLAND_ENTRY:fromFarm?{x:450,y:660}:fromGrove?{x:988,y:400}:{x:260,y:371}),direction:isInterior(area)||area==='grove'||area==='farm'?2:0,moving:false,phase:0};scene.marker=null;scene.fishingView=false;scene.monster={...scene.monster,...MONSTER_HOME,hp:3,visible:!isInterior(area)&&area!=='farm',route:[],moving:false,wait:1.1};if(area==='grove'){scene.encounters??=[0,1,2].map(i=>newEncounter(i));scene.monster=scene.encounters.find(m=>m.visible)||scene.encounters[0];}scene.camera.x=scene.player.x;scene.camera.y=scene.player.y;renderArea();
-    exitProximity.reset(scene.area,scene.player);switching=false;$('scene-fade').classList.remove('changing');canvas.focus({preventScroll:true});
+    exitProximity.reset(scene.area,scene.player);switching=false;travel.arrived(area);$('scene-fade').classList.remove('changing');canvas.focus({preventScroll:true});
     if(area==='farm')life.enterFarm();
     if(area==='room')toast(hasEnergy(state)?'🛏️ ← 客廳 → 🍲':'🥄 先吃點東西');
     if(area==='bedroom')toast('🛏️ 點床休息・🛁 左邊是衛浴');
     if(area==='bathroom')toast('🚽 點馬桶 +1 體力，每天 5 次；🛁 浴缸可以買回來布置');
-    if(area==='kitchen')toast(state.kitchenLayout.some(p=>furnitureFor(p.id)?.cooking)?'點料理爐，把今天的收穫做成料理吧。':'按椅子圖示，把已有的料理爐擺回廚房。');
+    if(area==='kitchen')toast(state.kitchenLayout.some(p=>furnitureFor(p.id)?.cooking)?'點料理爐，把今天的收穫做成料理吧。':'打開物品，選料理爐擺回廚房。');
     if(!onArrival)completeAction('travel',{duration:1800});onArrival?.();resolve(true);
   },180));
 }
@@ -417,7 +428,7 @@ function renderTrail(){
   }
 }
 function openTrail(){if(!scene||round||switching||(life.busy||(kitchen.busy||rest?.busy)))return;stopMoving();closeDecor();renderTrail();trail.showModal();}
-$('trail-open').addEventListener('click',openTrail);$('trail-sign').addEventListener('click',()=>enterExit(scene.area==='grove'?'village':'grove'));
+$('trail-open').setAttribute('aria-label','地圖');$('trail-open').addEventListener('click',()=>travel.open());$('trail-sign').addEventListener('click',()=>enterExit(scene.area==='grove'?'village':'grove'));
 $('trail-island').onclick=()=>{trail.close();if(state.world.visited)switchArea('island');};
 $('trail-close').addEventListener('click',()=>trail.close());trail.addEventListener('close',()=>{keys.clear();joystick.reset();canvas.focus({preventScroll:true});});
 $('trail-village').addEventListener('click',()=>{trail.close();if(scene.area!=='forest')switchArea('forest');});
@@ -427,12 +438,14 @@ $('grove-unlock').addEventListener('click',()=>{
 });
 
 rest=createHomeRest({dine:id=>kitchen.eatAtHome(id),state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,walkTo,toast,blocked:()=>!scene||switching||scene.editing||!!round||wardrobe.open||trail.open||life.busy||kitchen.busy||shop?.busy||expedition?.busy||companions?.busy});
-const decor=createHomeDecor({switchArea,useInventory:(kind)=>{if(kind==='clothes')document.getElementById('wardrobe-open').click();else if(kind==='seeds')life.visit('farm');else if(kind==='fish')kitchen.cookAtHome();else kitchen.eatAtHome();},state:()=>state,scene:()=>scene,art:()=>art,stopMoving,save,renderState,toast,changed:()=>renderArea(),blocked:()=>!scene||studyBattle.busy||chapter?.busy||!!round||switching||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
-expedition=createExpedition({chapter,presentation,groundCoins,party:travelParty,profile:playerProfile,openShop:(id,onReturn)=>shop.openRegion(id,onReturn),state:()=>state,scene:()=>scene,art:()=>art,save,flush:()=>globalThis.ForestStudent?.flush()??true,changed:renderState,stop:stopMoving,toast,defeated:()=>switchArea('forest',()=>completeAction('lose',{detail:'🥄 吃點東西，補充體力'})),blocked:()=>!scene||!!round||switching||wardrobe.open||shop?.busy||companions?.busy||life.busy||(kitchen.busy||rest?.busy)});
+const decor=createHomeDecor({switchArea,useInventory:(kind)=>{if(kind==='clothes')openWardrobe(true);else if(kind==='seeds')life.visit('farm');else if(kind==='fish')kitchen.cookAtHome();else kitchen.eatAtHome();},state:()=>state,scene:()=>scene,art:()=>art,stopMoving,save,renderState,toast,changed:()=>renderArea(),blocked:()=>!scene||studyBattle.busy||chapter?.busy||!!round||switching||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
+expedition=createExpedition({travel,chapter,presentation,groundCoins,party:travelParty,profile:playerProfile,openShop:(id,onReturn)=>shop.openRegion(id,onReturn),state:()=>state,scene:()=>scene,art:()=>art,save,flush:()=>globalThis.ForestStudent?.flush()??true,changed:renderState,stop:stopMoving,toast,defeated:()=>switchArea('forest',()=>completeAction('lose',{detail:'🥄 吃點東西，補充體力'})),blocked:()=>!scene||!!round||switching||wardrobe.open||shop?.busy||companions?.busy||life.busy||(kitchen.busy||rest?.busy)});
 const guardianCardsButton=document.createElement('button');guardianCardsButton.id='guardian-cards-open';guardianCardsButton.className='adventure-control';guardianCardsButton.dataset.uiIcon='🃏';guardianCardsButton.dataset.uiLabel='好友卡';guardianCardsButton.textContent='守護者好友卡';guardianCardsButton.setAttribute('aria-label','守護者好友卡');guardianCardsButton.onclick=()=>expedition.openCards();document.querySelector('.world-actions').append(guardianCardsButton);
-shop=createShop({state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||wardrobe.open||companions?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||visits?.busy||exploration?.busy});
-visits=createIslandVisits({state:()=>state,art:()=>art,save,stop:stopMoving,toast,apply:next=>{state=sanitizeState(next);renderState();}});
-exploration=createExplorationUI({study:approachStudyBeast,visits:()=>visits.open(),state:()=>state,scene:()=>scene,enter:enterExit,switchArea,shop:id=>shop.open(id),expedition:(id,options)=>expedition.open(id,options),battle:m=>startBattle(m),stop:stopMoving,walkTo,toast,blocked:()=>exitsBlocked()||chapter?.busy});
+shop=createShop({travel,openBag:openEmbeddedBag,state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||wardrobe.open||companions?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||visits?.busy||exploration?.busy});
+visits=createIslandVisits({travel,openBag:openEmbeddedBag,state:()=>state,art:()=>art,save,stop:stopMoving,toast,apply:next=>{state=sanitizeState(next);renderState();}});
+exploration=createExplorationUI({travel,study:approachStudyBeast,visits:()=>visits.open(),state:()=>state,scene:()=>scene,enter:enterExit,switchArea,shop:id=>shop.open(id),expedition:(id,options)=>expedition.open(id,options),battle:m=>startBattle(m),stop:stopMoving,walkTo,toast,blocked:()=>exitsBlocked()||chapter?.busy});
+visitedMap=createVisitedMap({state:()=>state,scene:()=>scene,save,stop:stopMoving,blocked:()=>exitsBlocked()||chapter?.busy,
+  switchArea,life:()=>life,shop:()=>shop,expedition:()=>expedition,exploration:()=>exploration,visits:()=>visits,land:()=>exitProximity.reset(scene.area,scene.player),toast});
 function openDecor(){decor.open();}
 function closeDecor(){decor.close();decorPointer=null;}
 function selectFurniture(id){decor.select(id);}
@@ -446,25 +459,17 @@ function refreshKitchenStations(){
   button.onclick=()=>{if(scene?.area!=='kitchen'||scene.editing||(kitchen.busy||rest?.busy)||switching)return;const target=stoveApproach(state,item);if(!target||!walkTo(target,()=>kitchen.useStation(item.id)))toast('先在料理爐前面留一點走路空間吧。');};box.append(button);
  }
 }
-const fullscreenElement=()=>document.fullscreenElement||document.webkitFullscreenElement;
-function syncFullscreen(){const active=!!fullscreenElement();$('fullscreen').setAttribute('aria-pressed',String(active));$('fullscreen').setAttribute('aria-label',active?'離開全螢幕':'進入全螢幕');$('fullscreen').querySelector('span').textContent=active?'縮回視窗':'全螢幕';}
-$('fullscreen').addEventListener('click',async()=>{
-  try{if(fullscreenElement()){const exit=document.exitFullscreen||document.webkitExitFullscreen;if(exit)await exit.call(document);}else{const target=document.documentElement,request=target.requestFullscreen||target.webkitRequestFullscreen;if(!request){toast('遊戲已鋪滿視窗；這個瀏覽器目前不支援隱藏瀏覽器邊框。');return;}await request.call(target);}syncFullscreen();}
-  catch{toast('遊戲已鋪滿視窗；目前無法切換系統全螢幕。');}
-});
-document.addEventListener('fullscreenchange',syncFullscreen);document.addEventListener('webkitfullscreenchange',syncFullscreen);
-
-function openWardrobe(){
-  if((kitchen.busy||rest?.busy)||life.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy)return;
+function openWardrobe(fromProfile=false){
+  if((kitchen.busy||rest?.busy)||life.busy||(expedition?.busy&&!fromProfile)||shop?.busy||visits?.busy||exploration?.busy)return;
   if(needFood())return;
-  if(!isInterior(scene?.area)){toast('🧥 回家到衣櫃換衣服');return;}
+  if(!fromProfile&&!isInterior(scene?.area)){toast('🧥 回家到衣櫃換衣服');return;}
   if(!islandRole(state.companions.active)){companions.open();return;}
   if(!art){toast('棉花兔還在準備，請稍等一下。');return;}
   if(round||switching)return;closeDecor();stopMoving();preview=equippedOutfit(state);previewDirection=0;previewWalking=false;previousFocus=document.activeElement;
   $('preview-walk').textContent='走幾步';renderCloset();wardrobe.showModal();renderDoll(performance.now());$('wardrobe-close').focus({preventScroll:true});
 }
-function closeWardrobe(){wardrobe.close();previewWalking=false;(previousFocus?.isConnected?previousFocus:$('wardrobe-open')).focus({preventScroll:true});}
-$('wardrobe-open').addEventListener('click',openWardrobe);$('wardrobe-close').addEventListener('click',closeWardrobe);
+function closeWardrobe(){wardrobe.close();previewWalking=false;(previousFocus?.isConnected?previousFocus:canvas).focus({preventScroll:true});}
+$('wardrobe-close').addEventListener('click',closeWardrobe);
 wardrobe.addEventListener('cancel',e=>{e.preventDefault();closeWardrobe();});
 function renderCloset(){
   const character=state.companions.active,characterName=islandRole(character).name;
@@ -516,7 +521,7 @@ document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',(
 let releaseQuestionMusic=null;
 function stopAudio(){if(audio){audio.pause();audio.currentTime=0;audio=null;}releaseQuestionMusic?.();releaseQuestionMusic=null;$('listen').classList.remove('playing');}
 function later(fn,ms){const gen=roundGeneration;timerIds.push(setTimeout(()=>{if(gen===roundGeneration&&round)fn();},ms));}
-function setBattleControls(disabled){$('wardrobe-open').disabled=disabled;$('find-monster').disabled=disabled;$('joystick').disabled=disabled;$('trail-open').disabled=disabled;}
+function setBattleControls(disabled){$('find-monster').disabled=disabled;$('joystick').disabled=disabled;$('trail-open').disabled=disabled;}
 function endBattle({focus=true}={}){
  forestMusic.setBattle(false);
  const had=!!round,m=scene?.monster,won=round?.phase==='reward';roundGeneration++;timerIds.forEach(clearTimeout);timerIds=[];stopAudio();round=null;heard=false;stopMoving();$('battle-panel').hidden=true;document.body.classList.remove('in-battle');setBattleControls(false);
@@ -526,7 +531,7 @@ function endBattle({focus=true}={}){
 async function startBattle(encounter=null){
   if(expedition){if(!scene||!['forest','grove'].includes(scene.area)||switching)return;const m=encounter||scene.monster;if(!m?.visible)return;if(encounter)scene.monster=m;await expedition.openEncounter(scene.area,m.id||'mushroom',()=>{if(scene.area==='grove')dismissEncounter(m,true);else{m.visible=false;setTimeout(()=>{if(scene.area==='forest')m.visible=true;},12000);}});return;}
  if(!scene||round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||!['forest','grove'].includes(scene.area)||switching)return;
- if(!canSpendEnergy(state,'battle')){kitchen.open('bag','森林挑戰需要 8 體力，先吃點東西吧。');return;}
+ if(!canSpendEnergy(state,'battle')){openBackpack('森林挑戰需要 8 體力，先吃點東西吧。');return;}
  const spec=scene.area==='grove'?enemySpec(encounter?.id):enemySpec('mushroom');if(scene.area==='grove'&&(!encounter?.visible||!scene.encounters.includes(encounter)))return;
  if(encounter)scene.monster=encounter;stopMoving();const token=++roundGeneration,area=scene.area,m=scene.monster;round={id:crypto.randomUUID(),spec,index:0,phase:'loading',errors:0};canvas.dataset.battle='loading';setBattleControls(true);toast('♫ 準備小挑戰…');
  forestMusic.setBattle(true);

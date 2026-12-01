@@ -9,6 +9,7 @@ import {neighborhoods} from './data/island-neighborhoods.js';
 import {communityStreets} from './data/community-streets.js';
 import {residentHomeFloors} from './data/resident-home-floors.js';
 import {walkingGround,stairPace} from './adventure-roaming-depth.js';
+import {markWaypoint} from './adventure-wayfinding.js';
 
 function place(node,[x,y]){
  node.style.left=x+'%';
@@ -21,6 +22,7 @@ export function doorway(name,coords,action,kind){
  door.type='button';
  door.className='district-door '+kind;
  door.setAttribute('aria-label',name);
+ markWaypoint(door,name.replace(/^進入/,''),kind==='village-return'?'out':'in');
  const caption=document.createElement('small');
  caption.textContent=name;
  door.append(caption);
@@ -62,10 +64,8 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  let x=patrol[0][0],y=patrol[0][1],next=1,sign=1,waiting=0,paused=false,phase=0;
  header.replaceChildren(Object.assign(document.createElement('strong'),{textContent:home?.name??area.name}));
  nav.replaceChildren();
- const back=document.createElement('button');
- back.type='button';back.textContent=home?'↩ 回街上':'↩ 回野外';back.onclick=leave;nav.append(back);
  const exit=room?()=>{if(panel.hidden)approach(room.door,0,leave);}:leave;
- world.append(doorway(room?'回街上':'回野外',room?.door??layout.return,exit,'village-return'));
+ world.append(doorway(room?area.name:zoneById(id).name,room?.door??layout.return,exit,'village-return'));
  if(!home){
   const buildings=street.buildings??(street.foreground?[street.foreground]:[]);
   buildings.forEach(({outline},index)=>{

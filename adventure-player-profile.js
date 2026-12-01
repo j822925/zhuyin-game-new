@@ -3,6 +3,7 @@ import { playerStats, nextXP } from './adventure-expedition-model.js';
 import { MAX_ENERGY } from './adventure-food-model.js';
 import { mediaUrl } from './media-url.js';
 import { installProfileSocial } from './adventure-profile-social.js';
+import { installProfileSettings } from './adventure-profile-settings.js';
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -52,7 +53,7 @@ export function paintPortrait(holder, id, portraitFor = identityPortrait) {
   else image.removeAttribute('src');
 }
 
-export function createPlayerProfile({state, stop, portraitFor = identityPortrait}) {
+export function createPlayerProfile({state, stop, settings, portraitFor = identityPortrait}) {
   const panel = element('dialog', 'player-profile-sheet');
   panel.id = 'island-player-profile'; panel.setAttribute('aria-labelledby','player-profile-title');
   const head = element('header','profile-sheet-head');
@@ -77,6 +78,7 @@ export function createPlayerProfile({state, stop, portraitFor = identityPortrait
   }
   const overview = element('div','profile-overview');
   overview.append(card,experience,list);
+  const syncSettings = settings && installProfileSettings(overview, settings);
   panel.append(head,overview);document.body.append(panel);
   const student=globalThis.ForestStudent;
   if(student?.visitRequest) installProfileSocial({
@@ -112,7 +114,7 @@ export function createPlayerProfile({state, stop, portraitFor = identityPortrait
     const caption=element('span','profile-chip-caption');caption.append(element('b','profile-chip-level'));
     if(combat) caption.append(element('small','profile-chip-health'));
     b.append(bust(),caption);updateButton(b,profileSummary(state()));
-    b.onclick=()=>{stopHere?.();opener=b;fill(profileSummary(state()));if(!panel.open)panel.showModal();close.focus({preventScroll:true});};
+    b.onclick=()=>{stopHere?.();opener=b;fill(profileSummary(state()));syncSettings?.();if(!panel.open)panel.showModal();close.focus({preventScroll:true});};
     return b;
   }
   close.onclick=()=>panel.close();

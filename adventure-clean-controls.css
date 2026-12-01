@@ -1,0 +1,8 @@
+.profile-settings{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.player-profile-sheet .profile-settings button{padding:7px 10px;min-height:44px;color:#234b38;border:1px solid #b7b89a;border-radius:12px;background:#faf7e9;font:700 15px/1.25 system-ui,sans-serif}
+.profile-settings button[hidden]{display:none!important}
+.profile-settings+p[role=status]{font-size:14px;color:#70451e;margin:7px 0}
+html body.island-profile-ready #decor-open,html body.island-profile-ready #energy-open{display:none!important}
+body.decorating #island-bag-open,body.in-battle #island-bag-open{display:none!important}
+html body.on-painted-island .island-map-dock{justify-content:space-between}
+@media(max-width:620px){html body.on-painted-island .island-map-dock .island-zoom-controls{grid-row:1/3}}

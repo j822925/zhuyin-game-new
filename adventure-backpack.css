@@ -1,0 +1,14 @@
+html body #energy-open{display:none!important}
+dialog.unified-backpack[open]{display:flex;flex-direction:column;min-height:0;max-height:min(86dvh,690px);height:auto;overflow:hidden}
+dialog.unified-backpack>.pack-status{flex:none;margin:.25rem .75rem;color:#345446;font-size:1rem}
+dialog.unified-backpack>nav{flex:none;flex-wrap:wrap;gap:4px}
+dialog.unified-backpack>ul{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;align-content:start}
+dialog.unified-backpack li>img{width:100%;height:80px;object-fit:contain}
+dialog.unified-backpack li>button{min-width:48px;min-height:44px;margin-top:3px;padding:6px 12px;align-self:center}
+dialog.unified-backpack li>button:disabled{opacity:.65}
+.exp-food-card .food-spoon{font-size:.9rem;font-weight:700;line-height:1.4}
+#life-dialog.fishing-panel{width:min(510px,calc(100% - 28px))}
+#life-dialog.fishing-panel #life-actions{display:flex;flex:1 1 auto;flex-wrap:wrap;min-width:0}
+#life-dialog.fishing-panel #life-actions button{min-width:44px;min-height:44px;font-size:1rem}
+.gallery-room header{flex-wrap:wrap}
+@media(max-height:520px){dialog.unified-backpack>nav{flex-wrap:nowrap;overflow-x:auto}dialog.unified-backpack>nav>button{flex:none}}

@@ -3,24 +3,26 @@ import {STUDY_BEASTS,beastPosition} from './adventure-island-actors.js';
 import {DESTINATIONS,GROVE_ENTRY,GROVE_EXIT,modeIcon,destinationOpen} from './adventure-exploration-model.js';
 import {districtGates,atDistrictGate} from './adventure-exits.js';
 import {zoneById} from './data/adventure-zones.js';
+import {markWaypoint} from './adventure-wayfinding.js';
 export function createExplorationUI(api){
  const stage=document.getElementById('map-stage'),buttons=[];
- let offer=null;
+ let offer=null,selectedGate=null;
  const invitation=document.createElement('aside');invitation.id='island-invitation';invitation.hidden=true;invitation.setAttribute('aria-label','附近地點');invitation.innerHTML='<button class="invitation-close" aria-label="略過這個地點">✕</button><strong class="invitation-title"></strong><p class="invitation-info" aria-live="polite"></p><small class="invitation-note">可以繼續走，想去再進入</small><button class="invitation-enter primary">🚪 進入</button>';stage.append(invitation);
- function hideOffer(){offer=null;invitation.hidden=true;}
+ function clearGateName(){if(selectedGate)delete selectedGate.dataset.waySelected;selectedGate=null;}
+ function hideOffer(){clearGateName();offer=null;invitation.hidden=true;}
  function selectDestination(id){
   const s=api.scene();
   if(s?.area!=='island'||api.blocked())return;
   const gate=districtGates.get(id);
-  if(PAINTED_ISLAND){api.stop();hideOffer();}
+  if(PAINTED_ISLAND){api.stop();hideOffer();selectedGate=document.getElementById('world-'+id);if(selectedGate)selectedGate.dataset.waySelected='true';}
   if(!gate||atDistrictGate(s.player,gate)){offerDestination(id);return;}
-  if(!api.walkTo(gate.approach,()=>offerDestination(id)))api.toast('從這裡走不到門口，先回到小路吧。');
+  if(!api.walkTo(gate.approach,()=>offerDestination(id))){clearGateName();api.toast('從這裡走不到門口，先回到小路吧。');}
  }
  function offerDestination(id,nearby=false){
   const d=DESTINATIONS.find(d=>d.id===id),s=api.scene(),gate=districtGates.get(id);
   if(!d||s?.area!=='island'||api.blocked()||nearby&&offer&&!offer.nearby)return;
   if(gate&&!atDistrictGate(s.player,gate))return;
-  offer={id,nearby};invitation.hidden=false;invitation.dataset.destination=id;invitation.querySelector('strong').textContent=d.icon+' '+d.name;
+  clearGateName();offer={id,nearby};invitation.hidden=false;invitation.dataset.destination=id;invitation.querySelector('strong').textContent=d.icon+' '+d.name;
   const z=d.zone&&zoneById(d.zone),level=api.state().expedition.level;let info=z?`建議 Lv.${z.level}–${z.maxLevel}　你是 Lv.${level}`:d.kind==='shop'?destinationOpen(api.state(),id)?'店門開著，歡迎來逛逛！':`首次開放 ✦ ${d.price} 星幣`:d.kind==='visits'?'搭船拜訪同班同學；島主不在也能參觀。':'沿著小路，回到星光林地。';
   if(z&&level+2<z.level)info+='　⚠ 敵人很強；不點怪就能安心散步。';invitation.querySelector('p').textContent=info;const enter=invitation.querySelector('.invitation-enter');enter.disabled=!d.ready;enter.textContent=d.kind==='route'?'🌲 前往':d.kind==='visits'?'⛵ 搭船':'🚪 進入';enter.setAttribute('aria-label','進入'+d.name);
  }
@@ -28,8 +30,10 @@ export function createExplorationUI(api){
  function button(id,label,icon,action){const b=document.createElement('button');b.id=id;b.className='exploration-pin';b.setAttribute('aria-label',label);b.innerHTML=icon;b.hidden=true;b.onclick=()=>{if(!api.blocked())action();};stage.append(b);buttons.push(b);return b;}
  const back=button('grove-return','走到路口回暖陽村','🏡 <small>回暖陽村</small>',()=>api.enter('village'));
  const onward=button('grove-world','走到森林盡頭前往探險島地圖','🗺️ <small>探險島地圖</small>',()=>api.enter('island'));
+ markWaypoint(back,'暖陽村','out');markWaypoint(onward,'西嶼大地圖');
  const nodes=DESTINATIONS.map(d=>{
   const b=button('world-'+d.id,d.name,PAINTED_ISLAND?'':d.icon+'<small>'+d.name+'</small>',()=>selectDestination(d.id));
+  markWaypoint(b,d.name,'map');
   if(PAINTED_ISLAND){
    b.classList.add('painted-gate');b.title=d.name;
    const step=document.createElement('span');step.className='gate-marker';step.ariaHidden='true';step.textContent='⌃';
@@ -41,7 +45,17 @@ export function createExplorationUI(api){
  const harbor=document.createElement('dialog');harbor.id='island-harbor';harbor.setAttribute('aria-label','搭船拜訪注音島');harbor.innerHTML='<button class="close" aria-label="離開碼頭">✕</button><div class="harbor-boat">⛵</div><h2>搭船拜訪注音島</h2><p>航線準備中</p><p class="muted">之後從這裡出發，拜訪班上朋友的小屋。</p><button class="quiet" id="harbor-back">↩ 回島上</button>';document.body.append(harbor);harbor.querySelectorAll('button').forEach(b=>b.onclick=()=>harbor.close());
  if(PAINTED_ISLAND)for(const b of [...challenges,...enemies])b.classList.add('near-challenge');
  function showHarbor(){hideOffer();api.stop();void api.visits();}
- function pin(b,p,visible,edge=false){const s=api.scene(),at=s.toScreen(p.x,p.y);const w=s.width,h=s.height;b.hidden=!visible||api.blocked()||!edge&&(at.x<45||at.x>w-45||at.y<150||at.y>h-100);if(b.hidden)return;b.style.left=(edge?Math.max(60,Math.min(w-60,at.x)):at.x)+'px';b.style.top=(edge?Math.max(235,Math.min(h-145,at.y)):at.y)+'px';b.dataset.offscreen=String(edge&&(at.x<50||at.x>w-50||at.y<220||at.y>h-140));}
+ const bar=document.querySelector('.topbar');let safeTop=60;
+ function measureBar(){safeTop=Math.max(48,(bar?.getBoundingClientRect().bottom||0)-stage.getBoundingClientRect().top+32);}
+ const layoutObserver=new ResizeObserver(measureBar);layoutObserver.observe(stage);if(bar)layoutObserver.observe(bar);
+ function pin(b,p,visible,edge=false){
+  const s=api.scene(),at=s.toScreen(p.x,p.y),w=s.width,h=s.height;
+  b.hidden=!visible||api.blocked()||!edge&&(at.x<45||at.x>w-45||at.y<150||at.y>h-100);if(b.hidden)return;
+  const top=Math.min(safeTop,h*.42),bottom=Math.max(top,h-Math.min(145,h*.20));
+  b.style.left=(edge?Math.max(48,Math.min(w-48,at.x)):at.x)+'px';
+  b.style.top=(edge?Math.max(top,Math.min(bottom,at.y)):at.y)+'px';
+  b.dataset.offscreen=String(edge&&(at.x<48||at.x>w-48||at.y<top||at.y>bottom));
+ }
  function position(){const s=api.scene();if(!s)return;if(stage.scrollLeft||stage.scrollTop){stage.scrollLeft=0;stage.scrollTop=0;}
   if(offer){
    const d=DESTINATIONS.find(d=>d.id===offer.id),gate=districtGates.get(d.id);

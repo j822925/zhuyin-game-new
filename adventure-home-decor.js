@@ -1,8 +1,6 @@
-import {inventoryItems,TRADE_KINDS} from './adventure-trade-inventory.js';
 import {installHomeInputGuard} from './home-input-guard.js';
 import {floorPosition,facingOptions,effectiveTurn,TURN_NAMES} from './home-spatial-model.js';
 import {furnitureSurfaces,planSurfacePlacement,surfaceCapacityText,surfaceDistance} from './furniture-surfaces.js';
-import {drawDoll} from './adventure-art.js';
 import {wallPosition} from './data/home-wall-furniture.js';
 import {completeAction} from './adventure-action-feedback.js';
 import {hasEnergy} from './adventure-food-model.js';
@@ -30,14 +28,14 @@ export function createHomeDecor(api){
  const inputGuard=installHomeInputGuard({stage:$('map-stage'),panel:$('decor-panel'),enabled:()=>!!scene()?.editing});
  $('decor-styles').innerHTML=[{id:'all',name:'全部家具'},{id:'special',name:'特色商品'},...HOME_STYLES].map(s=>`<button type="button" data-home-style="${s.id}" aria-label="${s.name}" data-child-icon="${({all:"📦",special:"🎁",honey:"🍯",ocean:"🐚",berry:"🍓",daisy:"🌼",fox:"🦊",moon:"🌙"})[s.id]}">${s.name}</button>`).join('');
  $('decor-styles').querySelectorAll('button').forEach(b=>b.onclick=()=>{style=b.dataset.homeStyle;scene().placement=null;void palette();update();});
- $('decor-categories').innerHTML=[['furniture','🪑 家具與裝飾'],['wallpaper','🏠 室內風格'],['clothes','👗 服飾'],['meal','🍲 食物'],['ingredients','🥕 食材'],['seeds','🌱 種子']].map(([id,name])=>`<button type="button" data-decor-category="${id}">${name}</button>`).join('');
+ $('decor-categories').innerHTML=[['furniture','🪑 家具與裝飾'],['wallpaper','🏠 室內風格']].map(([id,name])=>`<button type="button" data-decor-category="${id}">${name}</button>`).join('');
  $('decor-categories').querySelectorAll('button').forEach(b=>b.onclick=()=>{category=b.dataset.decorCategory;scene().placement=null;scene().wallpaperPreview=null;wallpaper=null;void palette();update();});
- function open(){if(!isInterior(scene()?.area)||api.blocked())return;api.stopMoving();scene().editing=true;scene().placement=null;document.body.classList.add('decorating');$('decor-panel').hidden=false;style='all';category='furniture';wallpaper=null;$('decor-categories').hidden=false;void palette();update();}
+ function open(){return openPalette('furniture');}
+ function openPalette(nextCategory){if(!isInterior(scene()?.area)||api.blocked())return;api.stopMoving();scene().editing=true;scene().placement=null;document.body.classList.add('decorating');$('decor-panel').hidden=false;style='all';category=nextCategory;wallpaper=null;$('decor-categories').hidden=false;const ready=palette();update();return ready;}
  function close(){version++;inputGuard.reset();if(!scene())return;scene().editing=false;scene().placement=null;scene().wallpaperPreview=null;scene().decorInsets=null;wallpaper=null;$('decor-panel').hidden=true;document.body.classList.remove('decorating','decor-placing');$('world').dataset.placement='';$('world').dataset.placementValid='false';$('world').focus({preventScroll:true});}
  async function palette(){
   $('decor-categories').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.decorCategory===category)));
   $('decor-wallet').textContent=`✦ ${state().stars}`;$('decor-styles').hidden=category!=='furniture';$('decor-panel').querySelector('.decor-actions').hidden=!['furniture','wallpaper'].includes(category);
-  if(!['furniture','wallpaper'].includes(category)){inventoryPalette();return;}
   $('decor-store').hidden=category==='wallpaper';$('decor-place').textContent=category==='wallpaper'?'換上整套風格 ✓':'放好了 ✓';$('decor-cancel').textContent=category==='wallpaper'?'取消預覽':'取消移動';
   if(category==='wallpaper'){await wallpaperPalette();return;}
   const token=++version,currentArea=area(),available=state().furnitureOwned.map(id=>{const product=furnitureFor(id);return product&&{...product,id,name:id===product.id?product.name:product.name+'・第'+id.slice(id.lastIndexOf('__')+2)+'件'};}).filter(Boolean);
@@ -129,21 +127,25 @@ export function createHomeDecor(api){
  $('decor-store').onclick=()=>{if(!hasEnergy(state())){close();api.toast('🥄 先吃點東西');return;}if(!scene().placement)return;storeFurniture(state(),scene().placement.id,area());api.save();scene().placement=null;void palette();update();api.changed();$('decor-hint').textContent='已放進收納，不用再花星幣購買。';completeAction('store');};
  $('decor-cancel').onclick=()=>{scene().placement=null;scene().wallpaperPreview=null;wallpaper=null;void palette();update();};
  $('decor-open').onclick=open;$('decor-close').onclick=close;
- return {open,close,select,move,update};
-
-
- function inventoryPalette(){
-  version++;loading=false;$('furniture-palette').setAttribute('aria-busy','false');$('decor-style-note').textContent='';
-  const kinds=category==='ingredients'?['harvest','fish']:[category],items=inventoryItems(state()).filter(v=>kinds.includes(v.kind));
-  const palette=$('furniture-palette');palette.replaceChildren();
-  if(!items.length){palette.textContent='這個分類目前沒有物品';return;}
-  for(const item of items){const b=document.createElement('button');b.type='button';b.dataset.inventoryItem=item.id;
-   const art=document.createElement('span');art.className='inventory-symbol';art.textContent=item.icon||({clothes:'👗',meal:'🍲',fish:'🐟',harvest:'🥕',seeds:'🌱'})[item.kind];
-   if(item.kind==='clothes'){const cv=document.createElement('canvas');cv.width=180;cv.height=150;drawDoll(cv,api.art(),{outfit:item.id,wand:false});b.append(cv);}else b.append(art);
-   const name=document.createElement('span');name.textContent=item.name+(item.kind==='seeds'?'種子':'');const qty=document.createElement('small');qty.textContent='× '+item.quantity+' · '+({clothes:'去換裝',meal:'選食物',harvest:'食物籃',fish:'去廚房料理',seeds:'去農場播種'})[item.kind];b.append(name,qty);
-   b.onclick=()=>{close();api.useInventory?.(item.kind,item.id);};palette.append(b);
+ async function openItem(item){
+  if(!isInterior(scene()?.area)||api.blocked())return;
+  if(!hasEnergy(state())){api.toast('🥄 先吃點東西，再布置');return;}
+  let key=item.id;
+  if(item.kind==='furniture'){
+   const copies=state().furnitureOwned.filter(id=>furnitureFor(id)?.id===item.id);
+   if(!copies.length)return;
+   const inRoom=id=>['room','kitchen','bedroom','bathroom'].find(a=>layoutFor(state(),a).some(p=>p.id===id));
+   key=copies.find(id=>!inRoom(id))||copies.find(id=>inRoom(id)===area())||copies[0];
+   const areas=furnitureFor(key).areas,room=inRoom(key)||(areas&&!areas.includes(area())?areas[0]:area());
+   if(room!==area()&&!await api.switchArea(room))return;
   }
+  await openPalette(item.kind);
+  if(!scene()?.editing||category!==item.kind)return;
+  if(item.kind==='wallpaper')$('furniture-palette').querySelector('[data-wallpaper="'+key+'"]')?.click();
+  else select(key);
  }
+ return {open,openItem,close,select,move,update};
+
 
  async function wallpaperPalette(){
   const token=++version;loading=true;$('furniture-palette').setAttribute('aria-busy','true');$('decor-wallet').textContent=`✦ ${state().stars}`;$('decor-style-note').textContent='客廳、廚房、臥室和衛浴一起換風格。';

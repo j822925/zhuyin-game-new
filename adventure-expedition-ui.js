@@ -4,6 +4,7 @@ import {createFootTrail,reconcilePartyRound} from './adventure-travel-party.js';
 import {partyFigure,fieldFollowers,fitPartyFighters} from './adventure-party-art.js';
 import {returnedCoinLine} from './adventure-ground-coins.js';
 import {communityStreets} from './data/community-streets.js';
+import {addTravelButton} from './adventure-visited-places.js';
 import {residentHomeFloors} from './data/resident-home-floors.js';
 import {onHomeFloor,homeRoute,homeConversationRoute,crossesHomeDoor} from './adventure-resident-floor.js';
 import {createJoystick} from './adventure-joystick.js';
@@ -32,7 +33,7 @@ import {bossIsFriend,expeditionSupplyHint,expeditionZone,enterLocalEncounter,pla
 import {encounterDeck} from './adventure-encounters.js';
 import {spellingChoices,spellingParts} from './core.js';
 import {audioSource} from './audio-source.js?v=20261102-a1';
-import {fillBattleFoodGrid} from './adventure-battle-food-ui.js';
+import {createMapBackpack} from './adventure-map-backpack.js';
 function experienceLabel(hero){
  const needed=nextXP(hero.level);
  return needed?'EXP '+hero.xp+'/'+needed:'最高等級';
@@ -60,6 +61,21 @@ export function createExpedition(api){
   render();dialog.focus({preventScroll:true});
  }
  function leaveNeighborhood(){if(currentHome)visitHome(null);else changeDistrict(false);}
+ function canTravel(){return dialog.open&&!local&&roaming()&&!run()?.battle&&!opening&&!resolving&&!loading&&!exitDock?.open&&!cards.busy&&!presentation?.busy;}
+ async function leaveForMap(){
+  if(!canTravel())return false;
+  stopWalk();const token=generation;
+  if(!await api.flush()||generation!==token||!canTravel())return false;
+  return leaveArea(true);
+ }
+ async function goWithin(place){
+  if(!canTravel()||place.zone!==z.id)return false;
+  if(place.shop){if(isVillage())changeDistrict(false);await visitShop();return true;}
+  if(place.id.startsWith('field:')){if(isVillage())changeDistrict(false);return true;}
+  if(!isVillage()||currentHome)changeDistrict(true);
+  if(place.house!==undefined)visitHome(communityStreets[z.id].homes[place.house]);
+  return true;
+ }
  function approach(foot,gap,action,cancel){
   stopWalk();
   const goal={x:foot[0],y:foot[1]};
@@ -108,7 +124,7 @@ export function createExpedition(api){
   return 'assets/exploration/'+(id==='mushroom'?'mushroom-spar':id)+'-v1.webp';
  }
  const cards=createGuardianCards({state});
- function openCards(){if(resolving||(!dialog.open&&api.blocked()))return;stopWalk();api.stop();cards.open();}
+ function openCards(zoneId){if(resolving||(!dialog.open&&api.blocked()))return;stopWalk();api.stop();cards.open(zoneId);}
  const transaction=fn=>{saveFailed=false;const before=structuredClone(state()),result=fn();if(!result||result.ok===false)return false;if(!api.save()){saveFailed=true;Object.assign(state(),before);message='💾 暫時無法儲存，這次操作未生效。請再試一次。';return false;}api.changed();return result;};
  function fitBattle(){
   if(!dialog.open||(local&&!presentation)||view!=='battle')return;
@@ -150,7 +166,7 @@ export function createExpedition(api){
  const layoutObserver=new ResizeObserver(()=>{fitBattle();fitIntro();});layoutObserver.observe(dialog);
  let releaseQuestionMusic=null;
  function stopAudio(){audio?.pause();audio=null;releaseQuestionMusic?.();releaseQuestionMusic=null;stopDialogueVoice(dialog);}
- function close(){exitDock?.close();exitDock=null;followerTrail.reset();stopWalk();currentHome=null;updateResident=null;mixed.reset();presentation?.close();cards.close();forestMusic.setArea(api.scene()?.area||null);forestMusic.setBattle(false);motion?.dispose();motion=null;resolving=false;generation++;loading=false;cancelAnimationFrame(raf);dialog.close();if(local&&api.scene())api.scene().castAt=0;api.stop();}
+ function close(){travelBag?.close();exitDock?.close();exitDock=null;followerTrail.reset();stopWalk();currentHome=null;updateResident=null;mixed.reset();presentation?.close();cards.close();forestMusic.setArea(api.scene()?.area||null);forestMusic.setBattle(false);motion?.dispose();motion=null;resolving=false;generation++;loading=false;cancelAnimationFrame(raf);dialog.close();if(local&&api.scene())api.scene().castAt=0;api.stop();}
  function leaveArea(suspend){
   if(resolving||presentation?.busy)return false;
   if(!local&&run()&&!transaction(()=>leaveExpedition(state(),{suspend}))){
@@ -340,7 +356,7 @@ export function createExpedition(api){
   dialog.toggleAttribute('data-bridge-duel',regionalFight&&z.id==='bridge'&&currentEnemy(state())?.boss);
   if(!local||regionalFight)dialog.style.setProperty('--zone-scene',`url("${regionalFight?battlefield():PAINTED_ISLAND?(isVillage()&&currentHome?currentHome.art:neighborhoodArt(z.id,isVillage())):z.id==='bud'?api.art().terrain.village.src:'assets/expedition/'+z.scene+'.webp'}")`);
   const e=exp(),p=playerStats(e.level),head=dialog.querySelector('header div');head.innerHTML=`<strong>${z.icon} ${presentation?placeName():z.name}</strong><span>Lv.${e.level}　♥ ${e.hp}/${p.hp}　⚔ ${p.attack}　🛡 ${p.defense}</span><small>✦ ${state().stars}　🥄 ${state().life.nutrition.energy}/100　${experienceLabel(e)}</small>`;
-  const nav=dialog.querySelector('nav');nav.append(button('🎒',()=>{view='food';render();}),button('🃏',openCards),button('💾 ↩',()=>depart(true)));nav.children[0].ariaLabel='遠征食物';nav.children[1].ariaLabel='守護者好友卡';nav.children[2].ariaLabel=local?'儲存並離開挑戰':'存檔休息，下次繼續這次遠征';
+  const nav=dialog.querySelector('nav');nav.append(packButton(),button('🃏',openCards),button('💾 ↩',()=>depart(true)));nav.children[1].ariaLabel='守護者好友卡';nav.children[2].ariaLabel=local?'儲存並離開挑戰':'存檔休息，下次繼續這次遠征';
   const musicButton=button(forestMusic.state().enabled?'♫ 音樂':'♫ 靜音',()=>{document.getElementById('forest-music-toggle')?.click();musicButton.textContent=forestMusic.state().enabled?'♫ 音樂':'♫ 靜音';});musicButton.ariaLabel='背景音樂開關';nav.append(musicButton);
   if(api.profile&&!isVillage())nav.append(api.profile.makeButton({combat:!!run()?.battle,stopHere:stopWalk}));
   const field=dialog.querySelector('.exp-field');field.onclick=event=>{if(event.target.closest('button')||!roaming()||local||isVillage()&&!dialog.querySelector('.exp-panel').hidden)return;const b=field.querySelector('.exp-world').getBoundingClientRect();const point={x:(event.clientX-b.left)/b.width*100,y:(event.clientY-b.top)/b.height*100};if(isVillage()&&(point.x<0||point.y<0||point.x>100||point.y>100))return;if(isVillage()){
@@ -374,33 +390,44 @@ export function createExpedition(api){
  }
  function portrait(src,name,cls=''){const img=document.createElement('img');img.src=src;img.alt=name;img.className=cls;img.onerror=()=>{message='圖片暫時載入失敗，可離開後再進入。';};return img;}
  function supplyHint(panel,boss=false){const text=expeditionSupplyHint(state(),z,{boss});if(!text)return;const hint=document.createElement('small');hint.className='exp-supply-hint';hint.textContent=text;panel.append(hint);}
- function showFood(panel,battle){
-  const back=()=>{view=battle?'battle':'field';render();};
-  panel.innerHTML='<header class="exp-food-head"><h2>🎒 遠征食物</h2></header><small>料理補一半生命；原食材補一成。戰鬥中吃東西會用掉攻擊回合。</small>';
-  panel.firstElementChild.append(button('↩ 返回',back));
-  supplyHint(panel);
-  const notice=document.createElement('p'),grid=document.createElement('div');
-  notice.textContent=saveFailed?message:'';
-  grid.className='exp-food-grid';
-  panel.append(notice,grid);
-  fillBattleFoodGrid(grid,state().life,api.art(),(id,cooked)=>{
-   if(transaction(()=>expeditionFood(state(),id,cooked))){
-    message='🍽️ 補充好了';back();completeAction('eat',{host:dialog,anchor:'.exp-player'});
-   }else if(saveFailed)render();
-   else notice.textContent=battle&&battle.phase!=='attack'?'🛡 防禦後才能吃東西':'已經補滿了';
+ let travelBag;
+ function packButton(){
+  const b=button('🎒 背包',openPack);b.setAttribute('aria-label','打開背包');return b;
+ }
+ function openPack(){
+  if(resolving||!run()||!dialog.open)return;
+  travelBag??=createMapBackpack({id:'expedition-backpack',state,art:api.art,stop:stopWalk});
+  travelBag.open({
+   foodOnly:!!run().battle,
+   note:run().battle?'戰鬥中吃一份食物會用掉這次攻擊。':'',
+   foodDisabled:()=>{
+    const b=run()?.battle,e=exp();
+    if(!dialog.open||!run()||resolving)return '請稍候';
+    if(b&&b.phase!=='attack')return '等待攻擊回合';
+    return e.hp>=playerStats(e.level).hp&&state().life.nutrition.energy>=100?'生命與體力已滿':'';
+   },
+   eat:item=>{
+    if(!dialog.open||!run()||resolving)return false;
+    return transaction(()=>expeditionFood(state(),item.id,item.kind==='meal'))||(saveFailed?null:false);
+   },
+   afterEat:()=>{message='🥄 補充好了';render();completeAction('eat',{host:dialog,anchor:'.exp-player'});}
   });
-  if(!grid.childElementCount)notice.textContent=saveFailed?message:'背包裡還沒有食物。';
  }
  function render(){
   if(!dialog.open||!z)return;if(saveFailed)message='💾 暫時無法儲存，這次操作未生效。請再試一次。';shell();const panel=dialog.querySelector('.exp-panel'),r=run(),e=exp();if(!r)return;const b=r.battle;
+  if(!local&&!b&&roaming()){
+   api.travel?.arrived(currentHome?'home:'+z.id+':'+communityStreets[z.id].homes.indexOf(currentHome):(isVillage()?'community:':'field:')+z.id,dialog);
+   if(!isVillage())addTravelButton(dialog.querySelector('nav'),api.travel);
+  }
   if(isVillage()){
    updateResident=showNeighborhood({party:api.party,level:()=>exp().level,home:currentHome,enter:visitHome,approach,id:z.id,world:dialog.querySelector('.exp-world'),header:dialog.querySelector('header div'),nav:dialog.querySelector('nav'),panel,layout:fieldLayout(z.id),leave:leaveNeighborhood,stop:stopWalk});
+   dialog.querySelector('.exp-header nav').append(packButton());
    if(api.profile)dialog.querySelector('.exp-header nav').append(api.profile.makeButton({stopHere:stopWalk}));
+   addTravelButton(dialog.querySelector('nav'),api.travel);
    const field=dialog.querySelector('.exp-field');
    communityView=communityZoom(field,dialog.querySelector('nav'),stopWalk,(x,y)=>field.onclick({target:field,clientX:x,clientY:y}),()=>position,()=>joystick.input.active);
    return;
   }
-  if(view==='food'){showFood(panel,b);return;}
   if(b){reconcilePartyRound(b,team());view='battle';dialog.dataset.view='battle';const enemy=currentEnemy(state()),area=dialog.querySelector('.exp-field');if(!local||presentation){const hero=dialog.querySelector('.exp-player'),foe=portrait(foeArt(enemy),enemy.name,'exp-foe');area.append(foe,hero);for(const id of team()){
     const ally=partyFigure(id,true);ally.classList.add('party-fighter');ally.classList.toggle('party-ready',b.phase==='attack'&&b.support?.[0]===id);area.append(ally);
    }api.scene().drawPlayer(hero.getContext('2d'),api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:PAINTED_ISLAND?3:1,walking:false,phase:0});motion=mountSparring({hero,foe,characterId:state().companions.active,zone:z,beast:b.transformed,boss:enemy.boss});requestAnimationFrame(fitBattle);}panel.innerHTML=`${local&&!presentation?'<small>Lv.'+e.level+'　♥ '+e.hp+'/'+playerStats(e.level).hp+'　'+experienceLabel(e)+'</small>':''}<strong>${enemy.boss?'👑 ':''}${enemy.name} · Lv.${enemy.level}</strong><label>♥ ${b.hp}/${enemy.hp}<progress max="${enemy.hp}" value="${b.hp}"></progress></label><p>${message}</p>`;supplyHint(panel);
@@ -506,8 +533,13 @@ export function createExpedition(api){
    }
    if(result.lost){close();api.defeated();return;}if(local&&result.won){const callback=localWon;close();callback?.();completeAction(exp().level>previousLevel?'level':'win',{detail:'✦ +'+result.stars+'　EXP +'+result.xp});return;}if(local&&result.correct&&previousPhase==='attack')api.scene().castAt=performance.now();if(result.newFriend)message='🤝 '+z.boss+' 成為好友了！好友卡已加入收藏。';else if(result.friend)message='🤝 切磋成功！下次再一起練習吧。';if(result.gift)message+=' 🎁 '+FURNITURE.find(f=>f.id===result.gift)?.name+'，已放入家具收藏！';else if(result.giftOwned)message+=' 🎁 這份紀念品已收藏。';view=run().battle?'battle':'field';render();completeAction(result.card?'card':result.friend?'spar':result.won?(exp().level>previousLevel?'level':'win'):result.correct?(previousPhase==='attack'?'attack':'defend'):'retry',{host:dialog,anchor:'.exp-player',detail:result.won?'✦ +'+result.stars+'　EXP +'+result.xp+(exp().level>previousLevel?'　Lv.'+exp().level:''):undefined});
  }
- async function open(id,{approved=false}={}){
+ async function open(id,{approved=false,place=null}={}){
   if(opening||dialog.open||api.blocked())return;loading=false;local=false;localWon=null;dialog.classList.remove('exp-local');z=zoneById(id);if(!z)return;generation++;message='';questionFailed=false;api.stop();
+  if(place?.zone===id&&!run()?.battle){
+   enter({resume:!run()?.complete});
+   if(dialog.open)await goWithin(place);
+   return;
+  }
   // Show a local confirmation before entering an over-level area, without charging.
   if(!approved&&exp().level+2<z.level){dialog.dataset.view='warning';dialog.showModal();dialog.innerHTML=`<section class="exp-warning"><h2>${z.icon} ${z.name}</h2><p>建議 Lv.${z.level}～${z.maxLevel}，你目前 Lv.${exp().level}。</p><p>這裡的敵人很強，記得帶料理。</p></section>`;const box=dialog.querySelector('section');box.append(button('⚔ 仍要前往',chooseVisit),button('↩',close));}else chooseVisit();
  }
@@ -533,5 +565,6 @@ export function createExpedition(api){
    z=expeditionZone(exp());generation++;api.stop();view='battle';await startStage(()=>{dialog.showModal();render();});
   }finally{opening=false;}
   }
- return {open,openEncounter,openCards,close,get localBattle(){return dialog.open&&local&&!presentation;},get busy(){return dialog.open||cards.busy;}};
+ dialog.addEventListener('close',()=>{if(!dialog.open&&!document.getElementById('island-shop')?.open)api.travel?.arrived(api.scene()?.area);});
+ return {open,openEncounter,openCards,close,leaveForMap,goWithin,pauseTravel:stopWalk,get canTravel(){return canTravel();},get currentZone(){return z?.id;},get localBattle(){return dialog.open&&local&&!presentation;},get busy(){return dialog.open||cards.busy;}};
 }
