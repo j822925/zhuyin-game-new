@@ -10,7 +10,7 @@ async function trialGrade(ch,strokes,pad,kind){
 }
 export function practiceFragments({ch,kind,pad,client,demo,owner,belongs,current,ink,isTracing}){
   const submit=document.getElementById('send-writing'),progress=document.getElementById('fragment-progress'),note=document.getElementById('feedback');
-  const seat=demo?(fragmentSession(true)?.seat||'1'):owner?.seat;
+  const seat=demo?(fragmentSession(true)?.seat||'01'):owner?.seat;
   const key=classStorageKey('fragments.pending.v1:'+new URL('.',location.href).pathname+':'+(demo?'trial:':'live:')+seat+':'+ch);
   let busy=false,revision=0,count=null;
   let pending=null;try{pending=JSON.parse(sessionStorage.getItem(key));}catch{}

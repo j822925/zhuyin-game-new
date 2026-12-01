@@ -1,4 +1,4 @@
-import {practiceFragments} from './fragment-practice.js?v=20261201-fragments1';
+import {practiceFragments} from './fragment-practice.js?v=20261201-fragments2';
 import {classUrl,classStorageKey,currentClass} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {createHanziClient} from './hanzi-client.js?v=20261201-fragments1';
