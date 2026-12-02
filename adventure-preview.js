@@ -186,7 +186,7 @@ const chapter=typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__?createChap
   state:()=>state,save,art:()=>art,changed:renderState,stop:stopMoving,toast,
   paintHero:(c,pose)=>scene.drawPlayer(c,art,{outfit:state.outfit,wand:state.wand,...pose}),
   direct:globalThis.ForestStudent?.chapterShortcut===true,
-  trialGrant:globalThis.ForestStudent?.trialGrant,
+  trialGrant:typeof __BAISHA_JOURNEY_BUILD__==='undefined'||__BAISHA_JOURNEY_BUILD__?globalThis.ForestStudent?.trialGrant:null,
   available:()=>!!scene&&!exitsBlocked()&&!mapZoom.active,
   returnToBridge:()=>{
     const land=()=>{

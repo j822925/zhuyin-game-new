@@ -1,0 +1,2 @@
+# Preserve the signed-off animation package's exact manifest hashes across platforms.
+island-battle-cast-20261202-v2/**/*.js -text whitespace=trailing-space,cr-at-eol

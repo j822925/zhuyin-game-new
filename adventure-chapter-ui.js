@@ -16,6 +16,7 @@ import {mountMission,mountShore} from './adventure-chapter-map.js';
 import {missions} from './data/baisha-places.js';
 import {empressCommission,plazaStory} from './data/baisha-plaza-story.js';
 import {relics} from './adventure-gallery-model.js';
+import {mountChapterCast} from './adventure-chapter-cast.js';
 
 export function createChapter(api){
  const dialog=document.createElement('dialog');dialog.className='baisha-chapter';dialog.setAttribute('aria-label','跨越星門長橋');document.body.append(dialog);
@@ -27,7 +28,7 @@ export function createChapter(api){
  const mapMemory={};
  function endConversation(){conversation?.close();conversation=null;}
  const mixed=mixedBattleWidget(api.questionSource);
- let disposeMap=null,request=null,audio=null,foeMotion=null,revision=0,busy=false;
+ let disposeMap=null,request=null,audio=null,chapterCast=null,revision=0,busy=false;
  function saveRoot(next){
    const state=api.state(),before=state.chapter;
    state.chapter=next;
@@ -44,7 +45,7 @@ export function createChapter(api){
    if(!foodBag)return;
    foodBag.close();foodBag.remove();foodBag=null;
  }
- function stop(){closeFood();mixed.hide();revision++;disposeMap?.();disposeMap=null;foeMotion?.dispose();foeMotion=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
+ function stop(){closeFood();mixed.hide();revision++;disposeMap?.();disposeMap=null;chapterCast?.dispose();chapterCast=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
  function close(){endConversation();mixed.reset();stop();dialog.close();api.stop();}
  function page(title,kind='talk'){
    endConversation();stop();api.stop();dialog.replaceChildren();dialog.dataset.page=kind;
@@ -56,22 +57,6 @@ export function createChapter(api){
  function button(host,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;host.append(b);return b;}
  function line(host,text){const p=document.createElement('p');p.textContent=text;host.append(p);return p;}
  function picture(host,url,name){const img=document.createElement('img');img.className='bs-portrait';img.alt=name;img.src=url;host.append(img);return img;}
- async function animateFoe(portrait,opponent){
-   const turn=revision;
-   try{
-     const {BattleSprite}=await import('./battle-sprite.js');
-     if(turn!==revision||!portrait.isConnected)return;
-     const canvas=document.createElement('canvas');
-     canvas.className=portrait.className;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',opponent.name);
-     const rig=new BattleSprite(canvas,{side:'enemy'});
-     foeMotion=rig;
-     await rig.character(opponent.actor);
-     if(turn!==revision||!portrait.isConnected){rig.dispose();return;}
-     portrait.replaceWith(canvas);
-   }catch{
-     if(turn===revision){foeMotion?.dispose();foeMotion=null;}
-   }
- }
  function speak(text){
   if(!globalThis.speechSynthesis)return;
   speechSynthesis.cancel();const s=new SpeechSynthesisUtterance(text);s.lang='zh-TW';s.rate=.84;speechSynthesis.speak(s);
@@ -232,7 +217,6 @@ export function createChapter(api){
    body.dataset.opponent=b.id;
    if(b.id==='empress')body.style.setProperty('--chapter-scene','url("'+bridgeBattleArt+'")');
    const portrait=picture(body,art,name);
-   if(opponent)void animateFoe(portrait,opponent);
    body.append(box);line(box,(b.turn==='attack'?(active?'🤝 '+neighborhoods[active].resident+'接力':'⚔ 輪到你出招'):'🛡 守住這一回合')+'　♥ '+b.heroHP+'　對手 ♥ '+b.hp);
    const hero=document.createElement('canvas');hero.className='bs-fighter';hero.width=180;hero.height=220;hero.setAttribute('aria-label','我的角色');body.append(hero);
    api.paintHero(hero.getContext('2d'),{x:90,y:205,height:170,direction:3,walking:false,phase:0});
@@ -241,6 +225,7 @@ export function createChapter(api){
     for(const id of ids){const ally=partyFigure(id,true);ally.classList.toggle('party-ready',active===id);team.append(ally);}
     body.append(team);
    }
+   if(opponent)chapterCast=mountChapterCast(body,portrait,hero,opponent,api.state());
    if(notice)line(box,notice);
    const header=dialog.querySelector('header');
    if(b.id==='empress'){
@@ -291,14 +276,14 @@ export function createChapter(api){
        return outcome;
      });
      if(!result)return;
-     const allyStrike=active&&correct&&result!=='retry';
-     if(allyStrike)body.querySelector('.party-chapter-line [data-ally="'+active+'"]')?.classList.add('party-strike');
-     if(opponent||allyStrike){
+     const allyStrike=b.turn==='attack'&&active&&correct&&result!=='retry';
+     if(chapterCast||allyStrike){
        answers.inert=true;const revisionAtStrike=revision;
-       const action=result==='won'?'defeated':result==='lost'?'victory':b.turn==='defend'?'attack':correct?'hurt':'guard';
-       if(opponent)foeMotion?.play(action);
-       const delay=matchMedia('(prefers-reduced-motion:reduce)').matches?100:opponent?1000:360;
-       await new Promise(done=>setTimeout(done,delay));
+       if(chapterCast)await chapterCast.exchange({turn:b.turn,active,correct,result,skillReady:b.skillReady});
+       else{
+         body.querySelector('.party-chapter-line [data-ally="'+active+'"]')?.classList.add('party-strike');
+         await new Promise(done=>setTimeout(done,matchMedia('(prefers-reduced-motion:reduce)').matches?100:360));
+       }
        if(revision!==revisionAtStrike||!dialog.open)return;
      }
      if(result==='won'||result==='lost'){showReport();return;}

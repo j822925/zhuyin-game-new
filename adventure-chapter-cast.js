@@ -1,0 +1,111 @@
+import {prepareCastDrawing} from './adventure-candidate-cast-art.js';
+import {equippedOutfit} from './adventure-model.js';
+
+// All four actors share stage coordinates, so a ray can travel from the mirror
+// surface to the defender even on a rotated tablet. HTML anchors own the layout.
+export function mountChapterCast(body, portrait, heroNode, opponent, state) {
+ const canvas=document.createElement('canvas');
+ canvas.dataset.chapterCast='';canvas.ariaHidden='true';
+ canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;';
+ body.style.position='relative';body.style.isolation='isolate';body.dataset.plaza=opponent.actor;
+ const article=body.querySelector('article');
+ article.style.position='relative';article.style.zIndex='2';
+ body.append(canvas);
+ const ctx=canvas.getContext('2d'), reduced=matchMedia('(prefers-reduced-motion:reduce)');
+ const actor=(node,spec)=>({node,spec,action:'idle',since:0,target:null,painter:null,anchor:null,hitUntil:0});
+ const foe=actor(portrait,{kind:'plaza',id:opponent.actor});
+ const hero=actor(heroNode,{kind:'hero',id:state.companions.active,outfit:equippedOutfit(state)});
+ const allies=Array.from(body.querySelectorAll('.party-chapter-line [data-ally]'),node=>actor(node,{kind:'ally',id:node.dataset.ally}));
+ const party=[hero,...allies],actors=[foe,...party];
+ let dead=false,raf=0,last=-Infinity,ratio=1;
+ function measure(){
+  if(dead)return;
+  const stage=canvas.getBoundingClientRect();
+  if(!stage.width||!stage.height)return;
+  ratio=Math.min(devicePixelRatio||1,1.75,1680/Math.max(stage.width,stage.height));
+  const w=Math.round(stage.width*ratio),h=Math.round(stage.height*ratio);
+  if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;}
+  for(const p of actors){
+   const rect=p.node.getBoundingClientRect();
+   const height=Math.min(rect.height*(p===hero?.77:.94),rect.width*1.35,stage.height*.75);
+   if(!height){p.anchor=null;continue;}
+   const shift=p===foe?-.075:p===hero?.075:0;
+   const y=rect.top-stage.top+rect.height*.5+height*.5+stage.height*shift;
+   p.anchor={x:rect.left-stage.left+rect.width*.5,y:Math.max(height,Math.min(stage.height,y)),height};
+  }
+ }
+ function paint(now){
+  if(dead)return;
+  if(!document.hidden&&now-last>=1000/(reduced.matches?10:24)){
+   last=now;ctx.setTransform(ratio,0,0,ratio,0,0);
+   ctx.clearRect(0,0,canvas.width/ratio,canvas.height/ratio);
+   for(const p of actors){
+    if(!p.painter||!p.anchor)continue;
+    const dest=(p.target||(p===foe?hero:foe)).anchor;
+    const target=dest&&{x:dest.x,y:dest.y-dest.height*.53};
+    ctx.save();
+    try{
+     if(p.hitUntil>now)ctx.filter='brightness(1.3)';
+     p.painter.draw(ctx,{action:p.action,elapsed:Math.max(0,now-p.since),clock:now,reduced:reduced.matches,anchor:p.anchor,target});
+     if(p.node.dataset.castReady!=='true'){p.node.style.opacity='0';p.node.dataset.castReady='true';}
+    }catch{p.painter=null;p.node.style.opacity='';delete p.node.dataset.castReady;}
+    finally{ctx.restore();}
+   }
+  }
+  raf=requestAnimationFrame(paint);
+ }
+ const observer=new ResizeObserver(measure);
+ for(const node of [body,article,...actors.map(p=>p.node)])observer.observe(node);
+ const ready=Promise.all(actors.map(async p=>{
+  p.node.dataset.castAction='idle';
+  try{
+   const painter=await prepareCastDrawing(p.spec);
+   if(!dead){p.painter=painter;measure();}
+  }catch{/* Leave the equipped illustration visible if an image is unavailable. */}
+ }));
+ measure();raf=requestAnimationFrame(paint);
+ const waits=new Map();
+ function wait(ms){
+  if(dead)return Promise.resolve();
+  return new Promise(resolve=>{
+   const timer=setTimeout(()=>{waits.delete(timer);resolve();},reduced.matches?Math.min(70,ms):ms);
+   waits.set(timer,resolve);
+  });
+ }
+ function play(p,action,target){
+  if(dead)return;
+  p.action=action;p.since=performance.now();p.target=target;p.node.dataset.castAction=action;
+ }
+ async function exchange({turn,active,correct,result,skillReady}){
+  const striker=allies.find(p=>p.spec.id===active)||hero;
+  article.inert=true;article.style.visibility='hidden';
+  try{
+   await Promise.race([ready,wait(650)]);
+   if(dead)return;
+   if(turn==='attack'){
+    play(striker,skillReady==='fox'&&correct&&striker===hero?'skill':'attack',foe);
+    if(!correct)play(foe,'defend',striker);
+    await wait(345);
+    if(correct)play(foe,'hurt',striker);
+   }else if(result!=='retry'){
+    play(foe,opponent.actor==='mirror-countess'||!correct?'skill':'attack',hero);
+    if(correct)for(const p of party)play(p,p===hero&&skillReady==='bear'?'skill':'defend',foe);
+    await wait(350);
+    if(!dead&&!correct)hero.hitUntil=performance.now()+170;
+   }
+   await wait(turn==='defend'&&result!=='retry'?980:660);
+   if(result==='won'||result==='lost'){
+    const won=result==='won';
+    play(foe,won?'defeated':'victory',hero);
+    for(const p of party)play(p,won?'victory':'defeat',foe);
+    await wait(1120);
+   }
+  }finally{if(!dead){article.inert=false;article.style.visibility='';}}
+ }
+ return {exchange,dispose(){
+  if(dead)return;dead=true;cancelAnimationFrame(raf);observer.disconnect();
+  for(const [timer,resolve] of waits){clearTimeout(timer);resolve();}waits.clear();
+  for(const p of actors){p.node.style.opacity='';delete p.node.dataset.castReady;delete p.node.dataset.castAction;}
+  canvas.remove();article.inert=false;article.style.visibility='';
+ }};
+}

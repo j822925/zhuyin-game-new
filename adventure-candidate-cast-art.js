@@ -1,6 +1,6 @@
-const folder = 'assets/island-battle-cast-20261202-v1/';
+const folder = 'assets/island-battle-cast-20261202-v2/';
 const minions = ['field-sprout','field-pebble','field-crab','field-cloud','field-snail','field-calf'];
-const duration = {idle:2300, attack:1030, defend:1050, skill:1390, victory:1080, defeat:1080};
+const duration = {idle:2300, attack:1030, defend:1050, skill:1390, hurt:760, victory:1080, defeat:1080, defeated:1080};
 
 // Load only the cast used in this fight, after authenticated selection of the trial build.
 const group = name => import(new URL(folder+name+'/index.js',document.baseURI).href);
@@ -26,6 +26,10 @@ export async function prepareCastDrawing(actor) {
     const api=await group('residents');
     id='npc-street-'+actor.id;
     await api.prepareResident(id);draw=api.drawResident;
+  }else if(actor.kind==='plaza'){
+    const api=await group('plaza');
+    id='plaza-'+actor.id;
+    await api.preparePlaza(id);draw=api.drawPlaza;
   }else if(actor.kind==='local'&&actor.zone==='local-forest'&&actor.id==='mushroom'){
     const api=await group('village');
     id='village-mushroom';
@@ -43,13 +47,13 @@ export async function prepareCastDrawing(actor) {
     await api.prepareIslander(id);draw=api.drawIslander;
   }
   const ally=actor.kind==='hero'||actor.kind==='ally';
-  return {draw(ctx,{action,elapsed,clock,reduced,size,body}){
+  return {draw(ctx,{action,elapsed,clock,reduced,size,body,anchor,target}){
     const t=action==='idle'?(clock%duration.idle)/duration.idle:Math.min(1,elapsed/duration[action]);
     const height=body*(actor.kind==='hero'?.86:.94);
     const ground=size*.88-body*(actor.kind==='hero'?.04:.01);
     const frame=draw(ctx,id,{...options,action:action==='defend'?'guard':action,side:ally?'hero':'enemy',
-      t:reduced&&action!=='idle'?(action==='defeat'?1:.52):t,clock:reduced?0:clock/1000,
-      x:size*.5,y:ground,height,reducedMotion:reduced,reduced,effects:!reduced});
+      t:reduced&&action!=='idle'?(action==='defeat'||action==='defeated'?1:.52):t,clock:reduced?0:clock/1000,
+      x:anchor?.x??size*.5,y:anchor?.y??ground,height:anchor?.height??height,target,reducedMotion:reduced,reduced,effects:!reduced});
     if(frame===false)throw Error('Actor could not paint its frame');
   }};
 }
