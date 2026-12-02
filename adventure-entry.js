@@ -16,7 +16,19 @@ function blocked(reason){
 const gate=createForestAccess({classId,onBlocked:blocked,endpoint:resolveApiEndpoint('https://zhuyin-api.j822925.workers.dev/api')});
 // Shared by battle entry points; never called for individual answers.
 globalThis.ForestAccess=gate;
-if(await gate.check()){try{globalThis.ForestStudent=await connectForestStudent({classId,blocked});if(globalThis.ForestStudent)await startAdventureRelease({student:globalThis.ForestStudent,policy:ADVENTURE_RELEASE_POLICY,loadCandidate:url=>import(url+'?v=20261202-casttrial1'),loadStable:()=>import('./adventure-play.bundle.js?v=20261202-islandhud1')});}catch(e){blocked(e.message==='forest_closed'?'closed':e.message==='authentication_required'?'login':'offline');}}
+if(await gate.check()){
+ try{
+  const student=await connectForestStudent({classId,blocked});
+  globalThis.ForestStudent=student;
+  if(globalThis.ForestStudent)await startAdventureRelease({
+   student,policy:ADVENTURE_RELEASE_POLICY,
+   loadCandidate:url=>student.trialGrant==='baisha-v1:journey'
+    ?import('./adventure-candidate-baisha-journey.bundle.js?v=20261202-baishacast1')
+    :import(url+'?v=20261202-casttrial1'),
+   loadStable:()=>import('./adventure-play.bundle.js?v=20261202-islandhud1')
+  });
+ }catch(e){blocked(e.message==='forest_closed'?'closed':e.message==='authentication_required'?'login':'offline');}
+}
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden||document.querySelector('#expedition[open],.in-battle'))return;
  void gate.check();

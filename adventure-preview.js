@@ -186,8 +186,18 @@ const chapter=typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__?createChap
   state:()=>state,save,art:()=>art,changed:renderState,stop:stopMoving,toast,
   paintHero:(c,pose)=>scene.drawPlayer(c,art,{outfit:state.outfit,wand:state.wand,...pose}),
   direct:globalThis.ForestStudent?.chapterShortcut===true,
+  trialGrant:globalThis.ForestStudent?.trialGrant,
   available:()=>!!scene&&!exitsBlocked()&&!mapZoom.active,
-  returnToBridge:()=>{const land=()=>{Object.assign(scene.player,BRIDGE_RETURN,{moving:false});Object.assign(scene.camera,BRIDGE_RETURN);exitProximity.reset('island',scene.player);stopMoving();};if(scene.area==='island')land();else void switchArea('island',land,{chapterTravel:true});}
+  returnToBridge:()=>{
+    const land=()=>{
+      Object.assign(scene.player,BRIDGE_RETURN,{moving:false});
+      Object.assign(scene.camera,BRIDGE_RETURN);
+      exitProximity.reset('island',scene.player);
+      stopMoving();scene.render(performance.now(),state,false);positionHotspots();
+    };
+    if(scene.area==='island'){land();return true;}
+    return switchArea('island',land,{chapterTravel:true});
+  }
 }):null;
 const chapterPost=chapter?createPost(chapter,walkTo):null;
 function move(dt){

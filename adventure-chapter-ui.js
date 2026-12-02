@@ -7,35 +7,44 @@ import {playerStats} from './adventure-expedition-model.js';
 import {neighborhoods,regionalBattleArt} from './data/island-neighborhoods.js';
 import {mixedBattleWidget} from './adventure-mixed-widget.js';
 import {battleSnapshot,earnedBetween} from './adventure-battle-presentation.js';
-import {allFriends,answerChallenge,beginChallenge,bridgeEntered,chapterEvent,cleanChapter,eatEmpressFood,freshChapter,mailbox,prepareSkill,questOffer,QUESTS} from './adventure-chapter-model.js';
+import {allFriends,answerChallenge,beginChallenge,bridgeEntered,chapterEvent,cleanChapter,currentChapter,eatEmpressFood,freshChapter,mailbox,openingForTrial,prepareSkill,questOffer,QUESTS,withChapterProgress} from './adventure-chapter-model.js';
 import {gradeReading} from './hanzi-bank.js';
 import {zoneById} from './data/adventure-zones.js';
 import {audioSource} from './audio-source.js';
 import {guidedQuestion,nextQuestion} from './adventure-chapter-questions.js';
 import {mountMission,mountShore} from './adventure-chapter-map.js';
 import {missions} from './data/baisha-places.js';
+import {empressCommission,plazaStory} from './data/baisha-plaza-story.js';
 import {relics} from './adventure-gallery-model.js';
 
 export function createChapter(api){
  const dialog=document.createElement('dialog');dialog.className='baisha-chapter';dialog.setAttribute('aria-label','跨越星門長橋');document.body.append(dialog);
- const get=()=>api.state().chapter||freshChapter();
+ const journey=api.trialGrant==='baisha-v1:journey';
+ const get=()=>currentChapter(api.state().chapter,journey)||freshChapter();
+ const story=id=>journey&&api.state().chapter?.openingRun?plazaStory[id]:undefined;
  const bridgeBattleArt=regionalBattleArt('bridge');
  let shortcutVisit=false,conversation=null,shoreState=null,foodBag=null,area='shore';
  const mapMemory={};
  function endConversation(){conversation?.close();conversation=null;}
  const mixed=mixedBattleWidget(api.questionSource);
- let disposeMap=null,request=null,audio=null,revision=0,busy=false;
+ let disposeMap=null,request=null,audio=null,foeMotion=null,revision=0,busy=false;
+ function saveRoot(next){
+   const state=api.state(),before=state.chapter;
+   state.chapter=next;
+   try{if(api.save())return true;}catch{}
+   if(before)state.chapter=before;else delete state.chapter;
+   api.toast('進度還在保存，請稍後再試。');return false;
+ }
  function write(change){
-   const state=api.state(),before=state.chapter,next=cleanChapter(before);
+   const root=api.state().chapter,next=cleanChapter(currentChapter(root,journey));
    const result=change(next);if(!result)return false;
-   state.chapter=next;if(api.save())return result;
-   if(before)state.chapter=before;else delete state.chapter;api.toast('進度還在保存，請稍後再試。');return false;
+   return saveRoot(withChapterProgress(root,next,journey))&&result;
  }
  function closeFood(){
    if(!foodBag)return;
    foodBag.close();foodBag.remove();foodBag=null;
  }
- function stop(){closeFood();mixed.hide();revision++;disposeMap?.();disposeMap=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
+ function stop(){closeFood();mixed.hide();revision++;disposeMap?.();disposeMap=null;foeMotion?.dispose();foeMotion=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
  function close(){endConversation();mixed.reset();stop();dialog.close();api.stop();}
  function page(title,kind='talk'){
    endConversation();stop();api.stop();dialog.replaceChildren();dialog.dataset.page=kind;
@@ -46,7 +55,23 @@ export function createChapter(api){
  }
  function button(host,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;host.append(b);return b;}
  function line(host,text){const p=document.createElement('p');p.textContent=text;host.append(p);return p;}
- function picture(host,url,name){const img=document.createElement('img');img.className='bs-portrait';img.alt=name;img.src=url;host.append(img);}
+ function picture(host,url,name){const img=document.createElement('img');img.className='bs-portrait';img.alt=name;img.src=url;host.append(img);return img;}
+ async function animateFoe(portrait,opponent){
+   const turn=revision;
+   try{
+     const {BattleSprite}=await import('./battle-sprite.js');
+     if(turn!==revision||!portrait.isConnected)return;
+     const canvas=document.createElement('canvas');
+     canvas.className=portrait.className;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',opponent.name);
+     const rig=new BattleSprite(canvas,{side:'enemy'});
+     foeMotion=rig;
+     await rig.character(opponent.actor);
+     if(turn!==revision||!portrait.isConnected){rig.dispose();return;}
+     portrait.replaceWith(canvas);
+   }catch{
+     if(turn===revision){foeMotion?.dispose();foeMotion=null;}
+   }
+ }
  function speak(text){
   if(!globalThis.speechSynthesis)return;
   speechSynthesis.cancel();const s=new SpeechSynthesisUtterance(text);s.lang='zh-TW';s.rate=.84;speechSynthesis.speak(s);
@@ -70,6 +95,20 @@ export function createChapter(api){
    close();area='shore';delete mapMemory.shore;api.returnToBridge();
  }
  function shore(){openMap('shore');}
+ function crossBridge(){
+   if(!write(c=>{
+     if(!chapterEvent(c,'cross'))return false;
+     if(story('fog'))c.reachedShore=true;
+     return true;
+   }))return;
+   shortcutVisit=false;api.stop();shore();
+ }
+ function receiveStar(z){
+   const stay=()=>{close();if(shortcutVisit){shortcutVisit=false;api.returnToBridge();}};
+   if(story('fog')){
+     textPage(z.boss,['這顆引路星交給你。看，它正飄向橋的另一端！'],[['跟著引路星過橋',crossBridge],['收好引路星，自己走',stay]],z.human);
+   }else textPage(z.boss,['這顆引路星送給你。走到長橋的最尾端，起霧時就跟著它！'],[['收好引路星',stay]],z.human);
+ }
  function openMap(id){
    const c=get(),key=JSON.stringify([id,c.phase,c.stars,c.quests]);
    if(conversation?.open&&dialog.open&&dialog.dataset.page==='map'&&shoreState===key){
@@ -78,7 +117,7 @@ export function createChapter(api){
    area=id;shoreState=key;
    const main=id==='shore',shop=id==='shop',title=main?(c.phase==='clear'?'白沙・通梁':'白沙・橋頭霧地'):shop?'建屋材料行':missions[id].place;
    const body=page(title,'map'),header=dialog.querySelector('header');button(header,main?'↩ 回長橋':'↩ 回白沙',main?returnHome:shore);
-   const options={chapter:get,party:api.party,paintHero:api.paintHero,memory:mapMemory,onArrive:main?enter:target=>interact(id,target)};
+   const options={chapter:get,opponent:story(id),party:api.party,paintHero:api.paintHero,memory:mapMemory,onArrive:main?enter:target=>interact(id,target)};
    disposeMap=main?mountShore(body,options):mountMission(body,id,options);
  }
  function enter(id){
@@ -93,14 +132,16 @@ export function createChapter(api){
    if(target==='exit'){shore();return;}
    const back=()=>openMap(id);
    if(id==='shop'){textPage('材料行師傅',['搭屋頂要選乾透的木頭；海邊的牆，村裡常用石頭砌。','木料和石材都在架上，等正式開賣再來看看！'],[['再逛逛',back]]);return;}
-   const c=get(),m=missions[id],q=QUESTS.find(v=>v.id===id),name=shoreEnemies[id].name;
+   const c=get(),m=missions[id],q=QUESTS.find(v=>v.id===id),opponent=story(id),name=opponent?.name??shoreEnemies[id].name;
    if(target==='foe'){
     if(id!=='fog'&&c.quests[id]!=='active'){textPage(name,['白霧把路封住了。回西嶼問問守護者，看看誰需要幫忙。'],[['知道了',back]]);return;}
-    textPage(name,[id==='fog'?'捲霧獸把引路星的光藏進了霧裡。':'造霧魔王的手下守在這裡，把通往'+m.object+'的路藏起來了。',api.party?.members.length?'你和夥伴準備好一起封印牠了嗎？':'這股霧很強。先回西嶼社區邀一位夥伴，就能輪流出招。'],[['開始封印',()=>void launch(id)],['再準備一下',back]],'assets/baisha-minions/'+id+'.webp');return;
+    const greeting=opponent?.greeting??(id==='fog'?'捲霧獸把引路星的光藏進了霧裡。':'造霧魔王的手下守在這裡，把通往'+m.object+'的路藏起來了。');
+    const ready=opponent?(api.party?.members.length?'夥伴都到了。一起驅散這裡的霧吧！':'你可以自己挑戰，也可以邀西嶼的夥伴來幫忙。'):(api.party?.members.length?'你和夥伴準備好一起封印牠了嗎？':'這股霧很強。先回西嶼社區邀一位夥伴，就能輪流出招。');
+    textPage(name,[greeting,ready],[['開始封印',()=>void launch(id)],['再準備一下',back]],opponent?.image??'assets/baisha-minions/'+id+'.webp');return;
    }
    if(target==='goal'&&id!=='fog'&&c.quests[id]==='item'){
-    textPage(m.object,[m.task+'，就能完成守護者的請託。'],[[m.task,()=>{if(write(s=>chapterEvent(s,'deliver',id)))textPage(m.place,[q.ending],[['回白沙',shore],['在這裡走走',back]]);}],['等一下',back]]);
-   }else if(target==='goal')textPage(m.object,[m.done],[['回白沙',shore],['再逛逛',back]]);
+    textPage(m.object,[m.task+'，就能完成守護者的請託。'],[[m.task,()=>{if(write(s=>chapterEvent(s,'deliver',id)))textPage(m.place,[opponent?.ending??q.ending],[['回白沙',shore],['在這裡走走',back]]);}],['等一下',back]]);
+   }else if(target==='goal')textPage(m.object,[opponent?.ending??m.done],[['回白沙',shore],['再逛逛',back]]);
  }
  function audience(id){
    const c=get();
@@ -108,27 +149,36 @@ export function createChapter(api){
    if(id==='bridge'&&allFriends(api.state())){
      if(c.phase==='friends')return '找星翼女帝切磋';
      if(c.phase==='promise')return '聽女帝說';
+     if(c.phase==='star'&&!c.reachedShore&&story('fog'))return '跟著引路星過橋';
    }
    const quest=QUESTS.find(q=>q.id===id);
    return quest&&c.phase==='clear'&&(questOffer(c,id)||c.quests[id])?'和'+zoneById(id).boss+'說話':'';
  }
  function visit(id){
+   if(id==='bridge'){
+     const opening=openingForTrial(api.state(),api.trialGrant);
+     if(opening&&!saveRoot(opening))return;
+   }
    const z=zoneById(id),c=get();
    if(id==='bud'&&c.mail.stage==='search'&&c.mail.letters===3){textPage(z.boss,['是小苗的畫！我一直替牠留著一個位子。'],[['投進收件籃',()=>{if(write(s=>mailbox(s,'post')))close();}],['等一下',close]],z.human);return;}
    if(id==='bridge'&&c.phase==='friends'){
-     textPage(z.boss,['還記得我的星翼嗎？一起練一場吧！'],[['來切磋',()=>void launch('empress')],['等一下',close]],z.human);return;
+     const options=[['來切磋',()=>void launch('empress')]];
+     options.push(['等一下',close]);
+     textPage(z.boss,['還記得我的星翼嗎？一起練一場吧！'],options,z.human);return;
    }
    if(id==='bridge'&&c.phase==='promise'){
-     textPage(z.boss,['朋友，我想請你幫個忙。','長橋那頭，有一隻捲霧獸。牠把整座島藏進霧裡。','小怪想回去，居民也找不到路。','你願意和夥伴走進霧裡，封印捲霧獸，把路找回來嗎？'],[
-       ['我願意',()=>{if(write(s=>chapterEvent(s,'accept')))textPage(z.boss,['這顆引路星送給你。走到長橋的最尾端，起霧時就跟著它！'],[['收好引路星',()=>{close();if(shortcutVisit){shortcutVisit=false;api.returnToBridge();}}]],z.human);}],['我等一下來',close]],z.human);return;
+     textPage(z.boss,story('fog')?empressCommission:['朋友，我想請你幫個忙。','長橋那頭，有一隻捲霧獸。牠把整座島藏進霧裡。','小怪想回去，居民也找不到路。','你願意和夥伴走進霧裡，封印捲霧獸，把路找回來嗎？'],[
+       ['我願意',()=>{if(write(s=>chapterEvent(s,'accept')))receiveStar(z);}],['我等一下來',close]],z.human);return;
    }
+   if(id==='bridge'&&c.phase==='star'&&!c.reachedShore&&story('fog')){receiveStar(z);return;}
    const q=QUESTS.find(q=>q.id===id);if(!q)return;
+   const opponent=story(id);
    const active=Object.values(c.quests).filter(v=>v!=='done').length;
    if(c.quests[id]||active>=2){
-     const msg=c.quests[id]==='done'?q.ending:c.quests[id]?'我等著你的好消息！去'+q.place+'看看吧。':'先把手上兩件事辦好，我在這裡等你。';
+     const msg=c.quests[id]==='done'?(opponent?.ending??q.ending):c.quests[id]?'我等著你的好消息！去'+q.place+'看看吧。':'先把手上兩件事辦好，我在這裡等你。';
      textPage(z.boss,[msg],[['再見',close]],z.human);return;
    }
-   textPage(z.boss,[q.request],[['我來幫忙',()=>{if(write(s=>chapterEvent(s,'quest',id)))textPage(z.boss,['謝謝你！過橋後，到'+q.place+'找一找。'],[['出發',close]],z.human);}],['等一下',close]],z.human);
+   textPage(z.boss,[opponent?.request??q.request],[['我來幫忙',()=>{if(write(s=>chapterEvent(s,'quest',id)))textPage(z.boss,['謝謝你！過橋後，到'+q.place+'找一找。'],[['出發',close]],z.human);}],['等一下',close]],z.human);
  }
  async function launch(id){
    if(busy)return;busy=true;const generation=revision;
@@ -140,7 +190,7 @@ export function createChapter(api){
      else api.toast('先完成原來的挑戰，再來幫忙。');
    }finally{busy=false;}
  }
- function leaveBattle(){get().island==='baisha'?openMap(area):close();}
+ function leaveBattle(){if(get().report){showReport();return;}get().island==='baisha'?openMap(area):close();}
  function showFood(){
    const state=api.state(),b=get().battle;
    if(foodBag||b?.id!=='empress')return;
@@ -156,7 +206,7 @@ export function createChapter(api){
    const grid=document.createElement('div');grid.className='exp-food-grid';bag.append(grid);
    fillBattleFoodGrid(grid,state.life,api.art?.(),(id,cooked)=>{
      if(foodBag!==bag||!bag.open||get().battle?.roundId!==b.roundId)return;
-     const result=eatEmpressFood(api.state(),id,cooked,api.save);
+     const result=eatEmpressFood(api.state(),id,cooked,api.save,journey);
      if(result==='used'){
        const after=get().battle;
        api.changed?.();
@@ -175,13 +225,15 @@ export function createChapter(api){
    const b=get().battle;if(!b)return;
    const ids=api.party?.members??[];reconcilePartyRound(b,ids,'turn');
    const active=b.support?.[0];
-   const name=b.id==='empress'?'星翼女帝':shoreEnemies[b.id].name;
+   const opponent=story(b.id),name=b.id==='empress'?'星翼女帝':opponent?.name??shoreEnemies[b.id].name;
    const body=page(name,'battle'),box=document.createElement('article');
    const art=b.id==='empress'?(b.transformed?zoneById('bridge').beast:zoneById('bridge').human):
-     'assets/baisha-minions/'+b.id+'.webp';
+     opponent?.image??'assets/baisha-minions/'+b.id+'.webp';
    body.dataset.opponent=b.id;
    if(b.id==='empress')body.style.setProperty('--chapter-scene','url("'+bridgeBattleArt+'")');
-   picture(body,art,name);body.append(box);line(box,(b.turn==='attack'?(active?'🤝 '+neighborhoods[active].resident+'接力':'⚔ 輪到你出招'):'🛡 守住這一回合')+'　♥ '+b.heroHP+'　對手 ♥ '+b.hp);
+   const portrait=picture(body,art,name);
+   if(opponent)void animateFoe(portrait,opponent);
+   body.append(box);line(box,(b.turn==='attack'?(active?'🤝 '+neighborhoods[active].resident+'接力':'⚔ 輪到你出招'):'🛡 守住這一回合')+'　♥ '+b.heroHP+'　對手 ♥ '+b.hp);
    const hero=document.createElement('canvas');hero.className='bs-fighter';hero.width=180;hero.height=220;hero.setAttribute('aria-label','我的角色');body.append(hero);
    api.paintHero(hero.getContext('2d'),{x:90,y:205,height:170,direction:3,walking:false,phase:0});
    if(ids.length){
@@ -232,16 +284,22 @@ export function createChapter(api){
        if(api.presentation)c.battle.question={prompt:'隨機題',choices:['出招'],answer:'出招',retried:c.battle.question?.retried===true};
        const finished=c.battle;
        const outcome=answerChallenge(api.state(),c,correct,ids);
-       if(outcome==='won'||outcome==='lost')c.report={id:b.id,roundId:b.roundId,won:outcome==='won',snapshot:before,after:battleSnapshot(api.state()),remainingHP:Math.max(0,finished.heroHP)};
+       if(outcome==='won'||outcome==='lost'){
+         c.report={id:b.id,roundId:b.roundId,won:outcome==='won',snapshot:before,after:battleSnapshot(api.state()),remainingHP:Math.max(0,finished.heroHP)};
+         if(outcome==='won'&&journey&&api.state().chapter?.openingRun&&api.state().chapter.seals?.[b.id])c.report.repeatRelic=true;
+       }
        return outcome;
      });
      if(!result)return;
-     if(active&&correct&&result!=='retry'){
-      answers.inert=true;const revisionAtStrike=revision;
-      const striker=body.querySelector('.party-chapter-line [data-ally="'+active+'"]');
-      striker?.classList.add('party-strike');
-      await new Promise(done=>setTimeout(done,matchMedia('(prefers-reduced-motion:reduce)').matches?80:360));
-      if(revision!==revisionAtStrike||!dialog.open)return;
+     const allyStrike=active&&correct&&result!=='retry';
+     if(allyStrike)body.querySelector('.party-chapter-line [data-ally="'+active+'"]')?.classList.add('party-strike');
+     if(opponent||allyStrike){
+       answers.inert=true;const revisionAtStrike=revision;
+       const action=result==='won'?'defeated':result==='lost'?'victory':b.turn==='defend'?'attack':correct?'hurt':'guard';
+       if(opponent)foeMotion?.play(action);
+       const delay=matchMedia('(prefers-reduced-motion:reduce)').matches?100:opponent?1000:360;
+       await new Promise(done=>setTimeout(done,delay));
+       if(revision!==revisionAtStrike||!dialog.open)return;
      }
      if(result==='won'||result==='lost'){showReport();return;}
      void battle(result==='transform'?'星翼真身，降臨！':result==='retry'?(hint||'再試一次，看看題目裡的提示。'):result==='miss'?'下一回合再試試。':'答對了！');
@@ -250,15 +308,17 @@ export function createChapter(api){
  }
  function showReport(){
    const receipt=get().report;if(!receipt)return;
-   const {id,won,roundId,snapshot,after=snapshot}=receipt,duel=id==='empress',name=duel?'星翼女帝':shoreEnemies[id].name;
+   const {id,won,roundId,snapshot,after=snapshot}=receipt,duel=id==='empress',opponent=story(id),name=duel?'星翼女帝':opponent?.name??shoreEnemies[id].name;
    const place=duel?'星門長橋':missions[id].place,title=won?(duel?'切磋勝利':'封印成功'):'挑戰落敗';
-   const keepsake=!won?'夥伴和你可以休息後再次挑戰。':duel?'星翼女帝願意託付引路星。':('獲得寶物「'+relics[id][0]+'」，可以放進小屋展示室。'+(id==='fog'?'橋頭的霧散開，榕根路和潮灘已開通。':'通往'+missions[id].object+'的路已開通。'));
+   const prize=duel?'':receipt.repeatRelic?'寶物「'+relics[id][0]+'」已在你的收藏裡。':'獲得寶物「'+relics[id][0]+'」，可以放進小屋展示室。';
+   const keepsake=!won?'夥伴和你可以休息後再次挑戰。':duel?'星翼女帝願意託付引路星。':(prize+(id==='fog'?'橋頭的霧散開，榕根路和潮灘已開通。':'通往'+missions[id].object+'的路已開通。'));
    const next=()=>{
     if(get().report?.roundId!==roundId)return;
     if(!write(c=>{delete c.report;return true;})){showReport();return;}
+    if(journey&&!api.state().chapter?.openingRun&&allFriends(api.state())){void restore();return;}
     if(duel){if(won)visit('bridge');else textPage(name,['歇一歇，準備好再來。'],[['好的',close]]);return;}
     openMap(id);
-    if(won)textPage(id==='fog'?'星翼女帝':missions[id].place,[id==='fog'?'星燈亮了。白霧退開了一些，我已經看得見榕樹和沙灘了！':'霧獸安靜地睡進封印了。前面就是'+missions[id].object+'。'],[['繼續探索',()=>openMap(id)]],id==='fog'?zoneById('bridge').human:undefined);
+    if(won)textPage(id==='fog'?'星翼女帝':missions[id].place,[opponent?.aftermath??(id==='fog'?'星燈亮了。白霧退開了一些，我已經看得見榕樹和沙灘了！':'霧獸安靜地睡進封印了。前面就是'+missions[id].object+'。')],[['繼續探索',()=>openMap(id)]],id==='fog'?zoneById('bridge').human:undefined);
    };
    if(api.presentation){
     api.presentation.show({before:snapshot,after,result:{won,lost:!won,...earnedBetween(snapshot,after)},enemy:name,place,keepsake,outcomeTitle:title,earnedOnly:true,explicitContinue:true,drawHero:canvas=>api.paintHero(canvas.getContext('2d'),{x:78,y:151,height:137,direction:0,phase:0,walking:false}),returnHint:'這場結束時的生命 '+receipt.remainingHP+' / '+after.stats.hp,onReturn:next});
@@ -289,11 +349,32 @@ export function createChapter(api){
    if(get().phase==='promise')visit('bridge');
    else{api.returnToBridge();api.toast('沿長橋往右上方走，就會抵達白沙。');}
  });
- return {audience,visit,visitMail,mail:()=>get().mail,get busy(){return dialog.open||!!conversation?.open||!!get().report;},restore(){const old=api.state().chapter;if(old?.phase==='clear'&&!old.seals?.fog)write(()=>true);if(get().report){showReport();return;}if(get().island==='baisha'){if(get().battle&&get().battle.id!=='empress'){area=get().battle.id;void battle();}else shore();}},
+ async function restore(){
+   const state=api.state(),opening=openingForTrial(state,api.trialGrant);
+   if(opening&&!saveRoot(opening))return;
+   const c=get();
+   if(c.phase==='clear'&&!c.seals?.fog)write(()=>true);
+   if(c.report){showReport();return;}
+   if(c.island==='baisha'){
+     if(c.battle&&c.battle.id!=='empress'){area=c.battle.id;void battle();}
+     else shore();
+     return;
+   }
+   const prologue=c.phase==='friends'||c.phase==='promise';
+   if(journey&&state.chapter?.openingRun&&(prologue||c.phase==='star'&&!c.reachedShore)){
+     if(await api.returnToBridge()===false)return;
+     if(prologue){
+       shortcutVisit=true;
+       if(c.battle?.id==='empress')void battle();
+       else visit('bridge');
+     }else receiveStar(zoneById('bridge'));
+   }
+ }
+ return {audience,visit,visitMail,mail:()=>get().mail,get busy(){return dialog.open||!!conversation?.open||!!get().report;},restore,
    step(before,after){
      if(!bridgeEntered(before,after))return;
      const c=get();if(['star','clear'].includes(c.phase)){
-       if(write(s=>chapterEvent(s,'cross'))){api.stop();shore();}
+       crossBridge();
      }else api.toast(!allFriends(api.state())?'橋那頭起霧了。先和島上的十位守護者交朋友吧！':c.phase==='promise'?'星翼女帝有話要跟你說。':'回星門長橋找星翼女帝切磋吧！');
    }};
 }

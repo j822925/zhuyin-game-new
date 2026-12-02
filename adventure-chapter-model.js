@@ -21,6 +21,28 @@ export const STARS=[[25,78],[38,65],[48,54],[55,46]];
 export const POS={bud:[34,36],sand:[70,65],stone:[24,24],sail:[79,51],shell:[88,37],whale:[34,16],watch:[47,15],port:[69,26],deep:[56,11]};
 export const freshChapter=()=>({version:1,phase:'friends',island:'xiyu',stars:0,quests:{},seals:{},mail:{stage:'new',letters:0,partner:false},battle:null});
 export const allFriends=state=>ZONES.every(({id})=>state.expedition?.cards?.[id]?.wins>0);
+// The regular chapter remains intact while the teacher plays a second journey.
+export function openingForTrial(state,grant){
+ const past=state.chapter;
+ if(grant!=='baisha-v1:journey'||!allFriends(state)||past?.report)return null;
+ const wonDuel=['promise','star','clear'].includes(past?.phase);
+ if(past?.openingRun){
+   const run=past.openingRun;
+   if(wonDuel&&run.phase==='friends'&&!run.battle&&!run.report)return {...past,openingRun:{...run,phase:'promise'}};
+   return null;
+ }
+ const original=cleanChapter(past);
+ const run={...freshChapter(),phase:wonDuel?'promise':'friends',mail:{...original.mail}};
+ return {...(past||original),seals:{...past?.seals,...original.seals},openingRun:run};
+}
+export function currentChapter(root,journey){
+ return journey&&root?.openingRun?root.openingRun:root;
+}
+export function withChapterProgress(root,progress,journey){
+ if(!journey||!root?.openingRun)return progress;
+ // The postman's friendship and the gallery belong to the same child in both journeys.
+ return {...root,openingRun:progress,mail:progress.mail,seals:{...root.seals,...progress.seals}};
+}
 export function bridgeEntered(before,after){
  const near=p=>Math.hypot(p.x-BRIDGE_END.x,p.y-BRIDGE_END.y)<62;
  return !near(before)&&near(after)&&(after.x-before.x)*.94-(after.y-before.y)*.34>0;
@@ -72,8 +94,8 @@ export function beginChallenge(state,c,id){
  if(id!=='empress')c.battle.balanceVersion=2;
  return true;
 }
-export function eatEmpressFood(state,id,cooked,save){
- const chapter=state.chapter,battle=chapter?.battle;
+export function eatEmpressFood(state,id,cooked,save,journey=false){
+ const root=state.chapter,chapter=currentChapter(root,journey),battle=chapter?.battle;
  if(battle?.id!=='empress'||battle.turn!=='attack')return 'defend';
  const previousLife=state.life,life=structuredClone(previousLife);
  const maxHP=playerStats(state.expedition.level).hp;
@@ -82,9 +104,9 @@ export function eatEmpressFood(state,id,cooked,save){
  const next={...battle,heroHP:hp,turn:'defend',question:null};
  delete next.support;
  // Save the portion, healing and spent turn together. A rejected save can be retried.
- state.chapter={...chapter,battle:next};state.life=life;
+ state.chapter=withChapterProgress(root,{...chapter,battle:next},journey);state.life=life;
  try{if(save())return 'used';}catch{}
- state.chapter=chapter;state.life=previousLife;return 'save-failed';
+ state.chapter=root;state.life=previousLife;return 'save-failed';
 }
 export function answerChallenge(state,c,correct,members=[]){
  const b=c.battle;if(!b?.question)return null;reconcilePartyRound(b,members,'turn');
@@ -138,6 +160,7 @@ export function cleanChapter(raw){
  const c=freshChapter();if(raw?.version!==1)return c;
  if(['friends','promise','star','clear'].includes(raw.phase))c.phase=raw.phase;
  if(['star','clear'].includes(c.phase)){
+   if(raw.reachedShore===true)c.reachedShore=true;
    if(raw.island==='baisha')c.island='baisha';
    if(Number.isInteger(raw.stars))c.stars=Math.min(3,Math.max(0,raw.stars));
  }
@@ -150,6 +173,7 @@ export function cleanChapter(raw){
   const before=reportStats(report.snapshot),after=reportStats(report.after)||before;
   if(before)c.report={roundId:report.roundId,id:report.id,won:report.won,snapshot:before,after,remainingHP:Math.min(after.stats.hp,Math.max(0,Number.isSafeInteger(report.remainingHP)?report.remainingHP:after.hp))};
  }
+ if(c.report?.won&&report.repeatRelic===true)c.report.repeatRelic=true;
  if(['search','sent','friend'].includes(raw.mail?.stage))c.mail={stage:raw.mail.stage,letters:Number.isInteger(raw.mail.letters)?raw.mail.letters&3:0,partner:raw.mail.stage==='friend'&&raw.mail.partner===true};
  const b=raw.battle;
  if(b&&typeof b.roundId==='string'&&b.roundId.length<=80&&Number.isSafeInteger(b.hp)&&b.hp>0&&b.hp<2000&&Number.isSafeInteger(b.heroHP)&&b.heroHP>0&&b.heroHP<1000&&['attack','defend'].includes(b.turn)&&
