@@ -1,0 +1,6 @@
+/* Leave the full stage visible during the exchange; retain the question's layout for foot placement. */
+#expedition[data-view=battle][data-resolving=true] > .exp-panel,
+#expedition[data-view=battle][data-resolving=true] .action-feedback {
+  visibility: hidden;
+  pointer-events: none;
+}

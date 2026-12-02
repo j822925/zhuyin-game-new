@@ -1,4 +1,4 @@
 // The authenticated forest response supplies the trial entitlement.
 export const ADVENTURE_RELEASE_POLICY=Object.freeze({
-  candidate:Object.freeze({id:'baisha-v1',bundle:'./adventure-candidate-baisha-v1.bundle.js',styles:['./adventure-candidate-baisha-v1.css','./adventure-candidate-baisha-v1-shore.css']})
+  candidate:Object.freeze({id:'baisha-v1',bundle:'./adventure-candidate-baisha-v1.bundle.js',styles:['./adventure-candidate-baisha-v1.css','./adventure-candidate-baisha-v1-shore.css','./adventure-candidate-baisha-v1-cast.css']})
 });

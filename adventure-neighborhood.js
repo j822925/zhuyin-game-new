@@ -65,7 +65,8 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  header.replaceChildren(Object.assign(document.createElement('strong'),{textContent:home?.name??area.name}));
  nav.replaceChildren();
  const exit=room?()=>{if(panel.hidden)approach(room.door,0,leave);}:leave;
- world.append(doorway(room?area.name:zoneById(id).name,room?.door??layout.return,exit,'village-return'));
+ const returnDoor=doorway(room?area.name:zoneById(id).name,room?.door??layout.return,exit,'village-return');
+ world.append(returnDoor);
  if(!home){
   const buildings=street.buildings??(street.foreground?[street.foreground]:[]);
   buildings.forEach(({outline},index)=>{
@@ -118,7 +119,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  const away=()=>canInvite&&party.has(id);
  function goOn(){
   stop();panel.hidden=true;panel.replaceChildren();paused=false;waiting=.5;actor.hidden=away();
-  (actor.hidden?back:actor).focus({preventScroll:true});
+  (actor.hidden?returnDoor:actor).focus({preventScroll:true});
  }
  function talkButton(label,action){
   const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b;

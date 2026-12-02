@@ -2,6 +2,7 @@ import {GUARDIAN_EYES,GUARDIAN_COLORS,blinkAmount,guardianPose,turnMotion} from 
 import {GUARDIAN_PORTRAITS} from './data/guardian-portraits.js';
 import {createPortraitCloth,drawGuardianBlink} from './adventure-guardian-portrait.js';
 import {battleCharacter} from './data/battle-catalog.js';
+import {mountSparringCast} from './adventure-candidate-sparring.js';
 
 // A local puppet, not a new image sequence. The original face/art stays intact;
 // tiny clipped texture strips close the eyelids briefly. No per-frame downloads.
@@ -26,12 +27,15 @@ export function mountGuardian(image,{zone,beast=false,boss=true}={}){
  return {play(next){action=next;started=performance.now();},dispose(){dead=true;cancelAnimationFrame(raf);image.removeEventListener('load',loaded);host.replaceWith(image);}};
 }
 
-export function mountSparring({hero,foe,characterId,zone,beast=false,boss=true}){
+export function mountSparring({hero,foe,characterId,zone,beast=false,boss=true,castContext}){
  let dead=false,rig=null,pendingAction='idle',pendingAt=0,finish=null,timers=[];
- const reduced=matchMedia('(prefers-reduced-motion: reduce)'),guardian=foe?mountGuardian(foe,{zone,beast,boss}):null;
- hero.classList.add('exp-battle-player');hero.dataset.motionStatus='loading';
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ hero.classList.add('exp-battle-player');
+ const cast=typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__&&castContext?mountSparringCast(hero,foe,characterId,castContext):null;
+ const guardian=!cast&&foe?mountGuardian(foe,{zone,beast,boss}):null;
+ hero.dataset.motionStatus=cast?'cast':'loading';
  // Keep the same canvas/renderer used by the original zhuyin rounds.
- import('./battle-sprite.js').then(async({BattleSprite})=>{
+ if(!cast)import('./battle-sprite.js').then(async({BattleSprite})=>{
   if(dead)return;const fallback=document.createElement('canvas');fallback.width=hero.width;fallback.height=hero.height;fallback.getContext('2d').drawImage(hero,0,0);rig=new BattleSprite(hero,{side:'hero'});hero.getContext('2d').drawImage(fallback,0,0,480,480);await rig.character(battleCharacter(characterId)||'rabbit');
   if(dead){rig.dispose();return;}hero.dataset.motionStatus='ready';rig.play(pendingAction);if(pendingAt)rig.started=pendingAt;
  }).catch(()=>{if(!dead)hero.dataset.motionStatus='fallback';});
@@ -51,13 +55,25 @@ export function mountSparring({hero,foe,characterId,zone,beast=false,boss=true})
  return {
   play(result){release(false);const motion=turnMotion(result);return new Promise(resolve=>{
    const ally=result.ally&&hero.parentElement.querySelector('.party-fighter[data-ally="'+result.ally+'"]');
-   if(ally)ally.classList.add('party-strike');
-   finish=resolve;playHero(!ally&&motion.hero==='attack'?'attack':'idle');if(motion.foe==='attack')guardian?.play('attack');
-   if(result.damage)later(()=>flight(motion.target,ally||hero),reduced.matches?0:180);
-   later(()=>{if(motion.foe==='hurt')guardian?.play('hurt');if(motion.hero==='hurt')playHero('hurt');effect(motion.target,result.damage?`${motion.guard?'🛡 ':''}−${result.damage}`:'再試試',motion.guard);},reduced.matches?0:520);
-   if(result.won)later(()=>playHero('victory'),reduced.matches?0:1050);
-   later(()=>release(true),reduced.matches?160:result.won?2200:1550);
+   finish=resolve;
+   if(cast)cast.begin(result);
+   else{
+    if(ally)ally.classList.add('party-strike');
+    playHero(!ally&&motion.hero==='attack'?'attack':'idle');
+    if(motion.foe==='attack')guardian?.play('attack');
+   }
+   const blockedAttack=cast&&result.phase==='attack'&&!result.correct;
+   if(result.damage||blockedAttack)later(()=>flight(motion.target,ally||hero),reduced.matches?0:180);
+   later(()=>{
+    cast?.contact(result);
+    if(!cast&&motion.foe==='hurt')guardian?.play('hurt');
+    if(!cast&&motion.hero==='hurt')playHero('hurt');
+    effect(motion.target,result.damage?`${motion.guard?'🛡 ':''}−${result.damage}`:'再試試',motion.guard||blockedAttack);
+   },reduced.matches?0:520);
+   const ending=result.won||(cast&&result.lost);
+   if(ending)later(()=>cast?cast.settle(result.won):playHero('victory'),reduced.matches?(cast?80:0):1050);
+   later(()=>release(true),reduced.matches?(ending&&cast?650:160):ending?2200:1550);
   });},
-  dispose(){dead=true;release(false);rig?.dispose();guardian?.dispose();hero.parentElement?.querySelectorAll('.spar-impact,.spar-flight').forEach(el=>el.remove());document.removeEventListener('visibilitychange',hidden);}
+  dispose(){dead=true;release(false);cast?.dispose();rig?.dispose();guardian?.dispose();hero.parentElement?.querySelectorAll('.spar-impact,.spar-flight').forEach(el=>el.remove());document.removeEventListener('visibilitychange',hidden);}
  };
 }

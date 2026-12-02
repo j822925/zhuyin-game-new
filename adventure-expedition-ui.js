@@ -26,6 +26,7 @@ import {FURNITURE} from './data/home-furniture.js';
 import {walkingFacing,fieldLayout,fieldWalkable,fieldPoint,makeFieldActors,stepFieldActors} from './adventure-expedition-field.js';
 import {FIELD_CREATURES,fieldFigure,paintFieldFigure} from './adventure-painted-actors.js';
 import {mountSparring} from './adventure-expedition-motion.js';
+import {equippedOutfit} from './adventure-model.js';
 import {battleStageLayout,empressBattleLayout,empressHeight} from './adventure-battle-layout.js';
 import {completeAction} from './adventure-action-feedback.js';
 import {ZONES,zoneById,MINIONS} from './data/adventure-zones.js';
@@ -430,7 +431,17 @@ export function createExpedition(api){
   }
   if(b){reconcilePartyRound(b,team());view='battle';dialog.dataset.view='battle';const enemy=currentEnemy(state()),area=dialog.querySelector('.exp-field');if(!local||presentation){const hero=dialog.querySelector('.exp-player'),foe=portrait(foeArt(enemy),enemy.name,'exp-foe');area.append(foe,hero);for(const id of team()){
     const ally=partyFigure(id,true);ally.classList.add('party-fighter');ally.classList.toggle('party-ready',b.phase==='attack'&&b.support?.[0]===id);area.append(ally);
-   }api.scene().drawPlayer(hero.getContext('2d'),api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:PAINTED_ISLAND?3:1,walking:false,phase:0});motion=mountSparring({hero,foe,characterId:state().companions.active,zone:z,beast:b.transformed,boss:enemy.boss});requestAnimationFrame(fitBattle);}panel.innerHTML=`${local&&!presentation?'<small>Lv.'+e.level+'　♥ '+e.hp+'/'+playerStats(e.level).hp+'　'+experienceLabel(e)+'</small>':''}<strong>${enemy.boss?'👑 ':''}${enemy.name} · Lv.${enemy.level}</strong><label>♥ ${b.hp}/${enemy.hp}<progress max="${enemy.hp}" value="${b.hp}"></progress></label><p>${message}</p>`;supplyHint(panel);
+   }api.scene().drawPlayer(hero.getContext('2d'),api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:PAINTED_ISLAND?3:1,walking:false,phase:0});
+    let castContext;
+    if(typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__){
+      const opponent=local?{kind:'local',id:r.encounter,zone:z.id}:enemy.boss?
+        {kind:'guardian',id:z.id,beast:!!b.transformed}:{kind:'mob',id:r.monsters[b.slot].art};
+      castContext={outfit:equippedOutfit(state()),opponent};
+    }
+    motion=mountSparring({hero,foe,characterId:state().companions.active,zone:z,beast:b.transformed,boss:enemy.boss,castContext});
+    requestAnimationFrame(fitBattle);
+   }
+   panel.innerHTML=`${local&&!presentation?'<small>Lv.'+e.level+'　♥ '+e.hp+'/'+playerStats(e.level).hp+'　'+experienceLabel(e)+'</small>':''}<strong>${enemy.boss?'👑 ':''}${enemy.name} · Lv.${enemy.level}</strong><label>♥ ${b.hp}/${enemy.hp}<progress max="${enemy.hp}" value="${b.hp}"></progress></label><p>${message}</p>`;supplyHint(panel);
    if(b.phase==='transform'){
     area.classList.add('exp-transform');
     const ready=button('🛡 準備好了',()=>{if(transaction(()=>acknowledgeTransform(state())))message='獸形：攻擊提升、防禦降低';render();});
