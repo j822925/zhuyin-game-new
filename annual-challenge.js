@@ -18,9 +18,9 @@ let listenDraftKey='',listenDraft=[],listenFocus=0,listenReplanning=false;
 let rehearsalResetPending=null,fullEvent=null,accessDrafts={},rosterPage=0,extendCount=1,extensionPlanning=false;
 let workingMode=new URL(location.href).searchParams.get('mode')==='official'?'official':'rehearsal';
 const modeName=()=>workingMode==='rehearsal'?'預演':'正式闖關';
-const homeClass=new URL(location.href).searchParams.get('class')==='grade2'?'grade2':'main';
-const homeUrl='https://j822925.github.io/zhuyin-game-new/'+(homeClass==='grade2'?'grade2.html?class=grade2':'?class=main');
-const adminHome='/admin/?class='+homeClass+'#annual-challenge';
+const homeClass=new URL(location.href).searchParams.get('class')??'main';
+const homeUrl='https://j822925.github.io/zhuyin-game-new/'+(homeClass==='grade2'?'grade2.html':'')+'?class='+encodeURIComponent(homeClass);
+const adminHome='/admin/?class='+encodeURIComponent(homeClass)+'#annual-challenge';
 $('home-link').href=homeUrl;document.querySelector('.brand').href=location.href.split('#')[0];
 const completeAttempt=a=>!!a?.rounds?.length&&a.rounds.every(roundComplete);
 const toneCompletionKey=()=>JSON.stringify([card?.mode,card?.rehearsalRound,card?.seat,station,card?.attempts.tone?.rounds.length]);
@@ -368,7 +368,7 @@ async function systemSetup(){
   try{
    const bootController=new AbortController(),bootMessage='登入準備逾時，請確認網路後按「重新載入」再試。';let bootTimer;
    try{
-    const ready=await Promise.race([(async()=>{const helpers=await import('./annual-challenge-production.js?v=20261202-annual1');if(bootController.signal.aborted)throw Error(bootMessage);const adapter=await helpers.createProductionAdapter({year,signal:bootController.signal,onExpired:()=>{resetViewSession();loginScreen();toast('關主登入已到期，請重新登入');}});if(bootController.signal.aborted)throw Error(bootMessage);return {helpers,adapter};})(),new Promise((resolve,reject)=>{bootTimer=setTimeout(()=>{bootController.abort();reject(Error(bootMessage));},15000);})]);
+    const ready=await Promise.race([(async()=>{const helpers=await import('./annual-challenge-production.js?v=20261202-annual2');if(bootController.signal.aborted)throw Error(bootMessage);const adapter=await helpers.createProductionAdapter({year,signal:bootController.signal,onExpired:()=>{resetViewSession();loginScreen();toast('關主登入已到期，請重新登入');}});if(bootController.signal.aborted)throw Error(bootMessage);return {helpers,adapter};})(),new Promise((resolve,reject)=>{bootTimer=setTimeout(()=>{bootController.abort();reject(Error(bootMessage));},15000);})]);
     liveHelpers=ready.helpers;productionAdapter=ready.adapter;
    }finally{clearTimeout(bootTimer);}
    poller=liveHelpers.createStationPoller({read:refresh,eligible:()=>!!session&&!!station&&active(event)&&!busy&&!pending&&!spinning&&document.visibilityState==='visible'&&navigator.onLine!==false,onError:(error,count)=>{if(count===1)toast(error.message);}});

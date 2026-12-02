@@ -6,7 +6,7 @@ await import('./child-navigation.js?v=20260928-all1');
 await import('./reading-entry.js?v=20261025-homegallery1');
 await import('./tone-entry.js?v=20261011-teacher1');
 await import('./teacher-hub.js?v=20261202-annual1');
-await import('./annual-challenge-entry.js?v=20261202-annual1').catch(()=>{});
+await import('./annual-challenge-entry.js?v=20261202-annual2').catch(()=>{});
 await import('./arithmetic-entry.js?v=20261115-math3').catch(()=>{});
 await import('./hanzi-entry.js?v=20261123-starenvoys1').catch(()=>{});
 await import('./helper-entry.js?v=20261201-fragments1').catch(()=>{});

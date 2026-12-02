@@ -1,7 +1,7 @@
 // Both annual doors stay visible. Only the server decides who may use each mode.
 import {currentClass,classStorageKey,classUrl} from './class-context.js';
 const annualYear=()=>Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Taipei'}).format(new Date()));
-if(['main','grade2'].includes(currentClass)&&new URL(location.href).searchParams.get('demo')!=='1'){
+if(/^[a-z][a-z0-9]{1,20}$/.test(currentClass)&&new URL(location.href).searchParams.get('demo')!=='1'){
  const key=classStorageKey('zhuyin.student-session.v1:'+new URL('.',location.href).pathname+':live');
  let observed='',availability=null,generation=0,queued=false,checking=false;
  function read(){try{const s=JSON.parse(sessionStorage.getItem(key)||'null');return s?.expires>Date.now()&&typeof s.token==='string'?s:null;}catch{return null;}}

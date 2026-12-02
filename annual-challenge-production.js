@@ -3,7 +3,7 @@ export const ANNUAL_API_ORIGIN='https://zhuyin-api.j822925.workers.dev';
 export function productionContext(location){
  const url=new URL(location.href);
  const teacher=url.origin===ANNUAL_API_ORIGIN&&url.pathname.startsWith('/admin/annual/');
- return {teacher,classId:url.searchParams.get('class')||'main',mode:url.searchParams.get('mode')==='official'?'official':'rehearsal',origin:ANNUAL_API_ORIGIN};
+ return {teacher,classId:url.searchParams.get('class')??'main',mode:url.searchParams.get('mode')==='official'?'official':'rehearsal',origin:ANNUAL_API_ORIGIN};
 }
 export function validateAnnualSession(out,{teacher,classId},studentSeat=''){
  if(teacher){
@@ -69,7 +69,7 @@ export function createAnnualTransport({context,getToken,fetchImpl=globalThis.fet
 }
 export async function createProductionAdapter({location=globalThis.location,year,onExpired=()=>{},signal}={}){
  const context=productionContext(location);let studentAuth=null,teacher=null,firebaseAuth=null,sdk=null,expiryTimer=null,epoch=0;
- if(!['main','grade2'].includes(context.classId))throw Error('這個班級目前沒有開放年度闖關。');
+ if(!/^[a-z][a-z0-9]{1,20}$/.test(context.classId))throw Error('這個班級目前沒有開放年度闖關。');
  let studentSeat='';
  const transport=createAnnualTransport({context,getToken:async()=>{
   if(context.teacher)return teacher?teacher.getIdToken():null;
