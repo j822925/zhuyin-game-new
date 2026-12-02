@@ -1,6 +1,7 @@
 // Both annual doors stay visible. Only the server decides who may use each mode.
 import {currentClass,classStorageKey,classUrl} from './class-context.js';
-if(currentClass==='main'&&new URL(location.href).searchParams.get('demo')!=='1'){
+const annualYear=()=>Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Taipei'}).format(new Date()));
+if(['main','grade2'].includes(currentClass)&&new URL(location.href).searchParams.get('demo')!=='1'){
  const key=classStorageKey('zhuyin.student-session.v1:'+new URL('.',location.href).pathname+':live');
  let observed='',availability=null,generation=0,queued=false,checking=false;
  function read(){try{const s=JSON.parse(sessionStorage.getItem(key)||'null');return s?.expires>Date.now()&&typeof s.token==='string'?s:null;}catch{return null;}}
@@ -14,14 +15,14 @@ if(currentClass==='main'&&new URL(location.href).searchParams.get('demo')!=='1')
   if(entry?.dataset.state===state)return;
   if(!entry){entry=document.createElement('section');entry.id='annual-challenge-entry';entry.className='annual-portal-grid';entry.setAttribute('aria-label','一年一度注音闖關');const forest=document.getElementById('forest-game-section');if(forest)forest.before(entry);else home.append(entry);}
   entry.dataset.state=state;
-  entry.innerHTML=[['rehearsal','闖關預演','練一練，準備出發','listen-owl'],['official','正式闖關','收集五關專屬印章','read-cat']].map(([mode,title,subtitle,animal])=>'<a class="annual-portal '+mode+'" href="'+classUrl('annual-challenge.html?class=main&mode='+mode)+'"><img src="assets/annual-challenge-20261103/'+animal+'.webp" alt="" loading="lazy" width="68" height="68"><span class="annual-portal-copy"><strong>'+title+'</strong><small>'+subtitle+'</small><small class="annual-portal-status">'+label(mode)+'</small></span><span class="annual-portal-arrow" aria-hidden="true">➜</span></a>').join('');
+  entry.innerHTML=[['rehearsal','闖關預演','練一練，準備出發','listen-owl'],['official','正式闖關','收集五關專屬印章','read-cat']].map(([mode,title,subtitle,animal])=>'<a class="annual-portal '+mode+'" href="'+classUrl('annual-challenge.html?year='+annualYear()+'&mode='+mode)+'"><img src="assets/annual-challenge-20261103/'+animal+'.webp" alt="" loading="lazy" width="68" height="68"><span class="annual-portal-copy"><strong>'+title+'</strong><small>'+subtitle+'</small><small class="annual-portal-status">'+label(mode)+'</small></span><span class="annual-portal-arrow" aria-hidden="true">➜</span></a>').join('');
  }
  async function check(force=false){
   const s=read(),identity=s?s.seat+':'+s.token:'';
   if(!force&&identity===observed){paint();return;}
   observed=identity;availability=null;const epoch=++generation;checking=!!s;paint();if(!s)return;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
-  try{const r=await fetch('https://zhuyin-api.j822925.workers.dev/annual/api/availability',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+s.token},body:JSON.stringify({classId:'main',year:2026}),cache:'no-store',signal:controller.signal});if(!r.ok)return;const own=await r.json();if(epoch!==generation)return;availability=own;}
+  try{const r=await fetch('https://zhuyin-api.j822925.workers.dev/annual/api/availability',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+s.token},body:JSON.stringify({classId:currentClass,year:annualYear()}),cache:'no-store',signal:controller.signal});if(!r.ok)return;const own=await r.json();if(epoch!==generation)return;availability=own;}
   catch{}finally{clearTimeout(timer);if(epoch===generation){checking=false;paint();}}
  }
  const queue=()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;void check();});};

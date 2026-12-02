@@ -18,7 +18,10 @@ let listenDraftKey='',listenDraft=[],listenFocus=0,listenReplanning=false;
 let rehearsalResetPending=null,fullEvent=null,accessDrafts={},rosterPage=0,extendCount=1,extensionPlanning=false;
 let workingMode=new URL(location.href).searchParams.get('mode')==='official'?'official':'rehearsal';
 const modeName=()=>workingMode==='rehearsal'?'預演':'正式闖關';
-const homeUrl='https://j822925.github.io/zhuyin-game-new/?class=main';
+const homeClass=new URL(location.href).searchParams.get('class')==='grade2'?'grade2':'main';
+const homeUrl='https://j822925.github.io/zhuyin-game-new/'+(homeClass==='grade2'?'grade2.html?class=grade2':'?class=main');
+const adminHome='/admin/?class='+homeClass+'#annual-challenge';
+$('home-link').href=homeUrl;document.querySelector('.brand').href=location.href.split('#')[0];
 const completeAttempt=a=>!!a?.rounds?.length&&a.rounds.every(roundComplete);
 const toneCompletionKey=()=>JSON.stringify([card?.mode,card?.rehearsalRound,card?.seat,station,card?.attempts.tone?.rounds.length]);
 const retryResult=()=>{const a=card?.attempts[station],r=a?.rounds[a.index]?.result;return r?.completed===false?r:null;};
@@ -27,8 +30,8 @@ const retryCharacter=i=>retryResult()?.wrongCharacterIndices?.includes(i)?' retr
 const availableExtension=a=>Math.max(0,Math.min(5,(station==='listen'?59:station==='read'?9:30)-(a?.rounds.length||0)));
 function selectedEvent(config){return {...config,...config?.access?.[workingMode],mode:workingMode};}
 function accessDraft(){if(!accessDrafts[workingMode]){const source=fullEvent?.access?.[workingMode]||{enabled:false,allStudents:false,seats:[],startsAt:null,endsAt:null};accessDrafts[workingMode]={...structuredClone(source),revision:fullEvent?.revision||0,actionCount:fullEvent?.actionCount||3};}return accessDrafts[workingMode];}
-let settingsTab='stations',listenCategory=0,spellingCategory='initial',awardStep=1,awardSignPanel='signature',awardViewTab='stamp',stampManuallyChosen=false;
-const year=Number(new URL(location.href).searchParams.get('year'))||new Date().getFullYear(),local=['127.0.0.1','localhost'].includes(location.hostname)||location.protocol==='file:'&&!!previewAdapter;
+let settingsTab=new URL(location.href).searchParams.get('tab')==='access'?'access':'stations',listenCategory=0,spellingCategory='initial',awardStep=1,awardSignPanel='signature',awardViewTab='stamp',stampManuallyChosen=false;
+const year=Number(new URL(location.href).searchParams.get('year'))||Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Taipei'}).format(new Date())),local=['127.0.0.1','localhost'].includes(location.hostname)||location.protocol==='file:'&&!!previewAdapter;
 const production=!local&&!previewAdapter;
 let productionAdapter=null,liveHelpers=null,poller=null,cardFingerprint='',draftQuestionKey='',combinedOpen=false,loginGeneration=0,readSequence=0;
 const permittedStations=()=>STATIONS.filter(s=>session?.role==='organizer'||(session?.stations||[session?.station]).includes(s.id));
@@ -74,7 +77,7 @@ function loginScreen(){
 function productionLoginScreen(){
  app.dataset.screen='login';
  const teacher=productionAdapter?.teacher;
- app.innerHTML=hero()+`<section class="panel live-login"><h2>${teacher?'🧑‍🏫 關主登入':'🎒 打開我的闖關卡'}</h2><p>${teacher?'使用原本已授權的 Google 教師帳號登入，一次登入後即可連續選題、評分與簽章。':'使用池東探險島原本的六位學號和密碼登入。請從老師開放的入口進入，預演與正式闖關各自保存。'}</p>${teacher?'':`<form id="live-student-form"><label for="live-seat">六位學號</label><input id="live-seat" inputmode="numeric" autocomplete="username" maxlength="6" pattern="[0-9]{6}" required placeholder="輸入六位學號"><button class="primary wide" id="live-login">輸入密碼，打開闖關卡 →</button></form>`}${teacher?'<button class="primary wide" id="live-login">使用 Google 帳號登入</button>':''}<p id="live-login-error" role="alert"></p><p class="subtle">${teacher?'先聲奪人可由師生共用這台大屏作答，或讓孩子用自己的 iPad。離開前請登出。':'請關主在老師的裝置選題，孩子的畫面會自動接題，不必每一題重新登入。'}</p>${teacher?'<a class="quiet" href="/admin/">回老師管理</a>':'<a class="quiet" href="./?class=main">回池東探險島</a>'}</section>`;
+ app.innerHTML=hero()+`<section class="panel live-login"><h2>${teacher?'🧑‍🏫 關主登入':'🎒 打開我的闖關卡'}</h2><p>${teacher?'使用原本已授權的 Google 教師帳號登入，一次登入後即可連續選題、評分與簽章。':'使用池東探險島原本的六位學號和密碼登入。請從老師開放的入口進入，預演與正式闖關各自保存。'}</p>${teacher?'':`<form id="live-student-form"><label for="live-seat">六位學號</label><input id="live-seat" inputmode="numeric" autocomplete="username" maxlength="6" pattern="[0-9]{6}" required placeholder="輸入六位學號"><button class="primary wide" id="live-login">輸入密碼，打開闖關卡 →</button></form>`}${teacher?'<button class="primary wide" id="live-login">使用 Google 帳號登入</button>':''}<p id="live-login-error" role="alert"></p><p class="subtle">${teacher?'先聲奪人可由師生共用這台大屏作答，或讓孩子用自己的 iPad。離開前請登出。':'請關主在老師的裝置選題，孩子的畫面會自動接題，不必每一題重新登入。'}</p>${teacher?'<a class="quiet" href="'+adminHome+'">回老師管理</a>':'<a class="quiet" href="'+homeUrl+'">回池東探險島</a>'}</section>`;
  const perform=async e=>{e?.preventDefault();if(busy)return;busy=true;const button=$('live-login'),generation=loginGeneration;button.disabled=true;$('live-login-error').textContent='';
   try{const logged=await productionAdapter.login({seat:$('live-seat')?.value.trim()});if(!logged||generation!==loginGeneration)return;session=logged;target=logged.role==='student'?logged.seat:logged.seats[0]||'';station=null;cardFingerprint='';identity();await refresh();subscribe();}
   catch(error){if(generation===loginGeneration){const message=liveHelpers.annualError(error);if($('live-login-error'))$('live-login-error').textContent=message;else toast(message);}}
@@ -83,7 +86,7 @@ function productionLoginScreen(){
  if(teacher)$('live-login').onclick=perform;else $('live-student-form').onsubmit=perform;
  startupReady();
 }
-async function login(details){if(busy)return;busy=true;try{const data=await api('login',{...details,classId:'main',year});session=data;saveTabSession(session);station=null;identity();await refresh();subscribe();}catch(e){toast(e.message);}finally{busy=false;}}
+async function login(details){if(busy)return;busy=true;try{const data=await api('login',{...details,classId:homeClass,year});session=data;saveTabSession(session);station=null;identity();await refresh();subscribe();}catch(e){toast(e.message);}finally{busy=false;}}
 function renderUnavailable(message){
  card=null;station=null;app.dataset.screen='closed';identity();
  app.innerHTML=hero()+'<section class="panel closed"><div class="big-icon">🌙</div><h2>'+modeName()+'目前無法進入</h2><p>'+escape(message)+'</p><button id="closed-refresh">↻ 重新確認</button><a class="primary preview-open" href="'+homeUrl+'">回池東探險島</a></section>';
@@ -364,7 +367,7 @@ async function systemSetup(){
   try{
    const bootController=new AbortController(),bootMessage='登入準備逾時，請確認網路後按「重新載入」再試。';let bootTimer;
    try{
-    const ready=await Promise.race([(async()=>{const helpers=await import('./annual-challenge-production.js?v=20261107-teachers1');if(bootController.signal.aborted)throw Error(bootMessage);const adapter=await helpers.createProductionAdapter({year,signal:bootController.signal,onExpired:()=>{resetViewSession();loginScreen();toast('關主登入已到期，請重新登入');}});if(bootController.signal.aborted)throw Error(bootMessage);return {helpers,adapter};})(),new Promise((resolve,reject)=>{bootTimer=setTimeout(()=>{bootController.abort();reject(Error(bootMessage));},15000);})]);
+    const ready=await Promise.race([(async()=>{const helpers=await import('./annual-challenge-production.js?v=20261202-annual1');if(bootController.signal.aborted)throw Error(bootMessage);const adapter=await helpers.createProductionAdapter({year,signal:bootController.signal,onExpired:()=>{resetViewSession();loginScreen();toast('關主登入已到期，請重新登入');}});if(bootController.signal.aborted)throw Error(bootMessage);return {helpers,adapter};})(),new Promise((resolve,reject)=>{bootTimer=setTimeout(()=>{bootController.abort();reject(Error(bootMessage));},15000);})]);
     liveHelpers=ready.helpers;productionAdapter=ready.adapter;
    }finally{clearTimeout(bootTimer);}
    poller=liveHelpers.createStationPoller({read:refresh,eligible:()=>!!session&&!!station&&active(event)&&!busy&&!pending&&!spinning&&document.visibilityState==='visible'&&navigator.onLine!==false,onError:(error,count)=>{if(count===1)toast(error.message);}});

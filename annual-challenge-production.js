@@ -69,7 +69,7 @@ export function createAnnualTransport({context,getToken,fetchImpl=globalThis.fet
 }
 export async function createProductionAdapter({location=globalThis.location,year,onExpired=()=>{},signal}={}){
  const context=productionContext(location);let studentAuth=null,teacher=null,firebaseAuth=null,sdk=null,expiryTimer=null,epoch=0;
- if(context.classId!=='main')throw Error('這個班級目前沒有開放年度闖關。');
+ if(!['main','grade2'].includes(context.classId))throw Error('這個班級目前沒有開放年度闖關。');
  let studentSeat='';
  const transport=createAnnualTransport({context,getToken:async()=>{
   if(context.teacher)return teacher?teacher.getIdToken():null;
@@ -125,7 +125,7 @@ export async function createProductionAdapter({location=globalThis.location,year
    if(path==='logout'){await logout();return {ok:true};}
    const [name,query='']=path.split('?'),params=Object.fromEntries(new URLSearchParams(query));
    const action=name==='configure'?'config':name;
-   const data={...params,...body};if(data.year!==undefined)data.year=Number(data.year);
+   const data={year,...params,...body};if(data.year!==undefined)data.year=Number(data.year);
    if(!context.teacher)data.seat=studentSeat;
    return transport(action,annualRequestData(action,data));
   }
