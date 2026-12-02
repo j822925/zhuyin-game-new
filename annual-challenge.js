@@ -30,7 +30,8 @@ const retryCharacter=i=>retryResult()?.wrongCharacterIndices?.includes(i)?' retr
 const availableExtension=a=>Math.max(0,Math.min(5,(station==='listen'?59:station==='read'?9:30)-(a?.rounds.length||0)));
 function selectedEvent(config){return {...config,...config?.access?.[workingMode],mode:workingMode};}
 function accessDraft(){if(!accessDrafts[workingMode]){const source=fullEvent?.access?.[workingMode]||{enabled:false,allStudents:false,seats:[],startsAt:null,endsAt:null};accessDrafts[workingMode]={...structuredClone(source),revision:fullEvent?.revision||0,actionCount:fullEvent?.actionCount||3};}return accessDrafts[workingMode];}
-let settingsTab=new URL(location.href).searchParams.get('tab')==='access'?'access':'stations',listenCategory=0,spellingCategory='initial',awardStep=1,awardSignPanel='signature',awardViewTab='stamp',stampManuallyChosen=false;
+const requestedTab=new URL(location.href).searchParams.get('tab');
+let settingsTab=['activity','access'].includes(requestedTab)?requestedTab:'stations',listenCategory=0,spellingCategory='initial',awardStep=1,awardSignPanel='signature',awardViewTab='stamp',stampManuallyChosen=false;
 const year=Number(new URL(location.href).searchParams.get('year'))||Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Taipei'}).format(new Date())),local=['127.0.0.1','localhost'].includes(location.hostname)||location.protocol==='file:'&&!!previewAdapter;
 const production=!local&&!previewAdapter;
 let productionAdapter=null,liveHelpers=null,poller=null,cardFingerprint='',draftQuestionKey='',combinedOpen=false,loginGeneration=0,readSequence=0;
