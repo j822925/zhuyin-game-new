@@ -11,7 +11,7 @@ export function mountExamReview(host,run,{loadReference}={}){
  for(const r of rows){const card=node('article');card.className='exam-ink-card';card.dataset.status=r.status;const q=r.question;
  card.append(node('h3','第 '+r.number+' 題 · '+q.word+' · '+q.bopomofo),node('p',r.status==='correct'?'✓ 答對':r.status==='incorrect'?'↻ 答錯':'◷ 尚未完成判定'));
  if(r.review)card.append(node('p','老師已複核：'+(r.review.correct?'答對':'答錯')));
- if(run.mode==='writing'){
+ if((q.mode||run.mode)==='writing'){
  const details=node('details'),summary=node('summary','查看我原本寫的字與筆順');details.append(summary);card.append(details);let built=false;
  details.addEventListener('toggle',()=>{if(!details.open||built||disposed)return;built=true;const paths=inkPaths(r.answer),columns=node('div');columns.className='exam-ink-columns';details.append(columns);
  const addBoard=(label,initial)=>{const col=node('section');col.append(node('h4',label));const canvas=node('canvas');canvas.width=canvas.height=480;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',label+'：第 '+r.number+' 題');col.append(canvas);const controls=node('div');controls.className='exam-review-actions';col.append(controls);const status=node('p');status.setAttribute('role','status');col.append(status);columns.append(col);const ctx=canvas.getContext('2d');let data=initial,token=0,index=initial.length;

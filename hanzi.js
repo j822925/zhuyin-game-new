@@ -1,5 +1,5 @@
 import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
-import {mountExamReview,createExamHistory,scoreLabel} from './hanzi-exam-review.js?v=20261124-review1';
+import {mountExamReview,createExamHistory,scoreLabel} from './hanzi-exam-review.js?v=20261205-name1';
 import {createExamRoundStore} from './hanzi-session-store.js?v=20261124-exams1';
 import {showRoundOutcome} from './round-outcome.js?v=20261127-defeat1';
 import {createFarmLessonLink,requestedFarmLesson} from './farm-lesson-link.js?v=20261122-farm6';
@@ -47,7 +47,7 @@ function modernPractice(){return !isExam()&&(round?.run?.snapshot||round?.snapsh
 function stopCorrectionAudio(){audioCancel?.();audioCancel=null;correctionAudio.pause();correctionAudio.removeAttribute('src');correctionAudio.load();}
 function node(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
 function pronounce(value){const out=node('span',undefined,'zhuyin-stack'),symbols=node('span',value.replace(/[ˊˇˋ˙]/g,''),'symbols');out.setAttribute('aria-label',value);out.append(symbols);const tone=value.match(/[ˊˇˋ˙]/)?.[0];if(tone)out.append(node('span',tone,tone==='˙'?'neutral':'tone'));return out;}
-function renderWord(q,reveal=false){$('word').replaceChildren();[...q.word].forEach((ch,i)=>{const unit=node('span',undefined,'word-unit'+(i===q.targetIndex?' target':''));if(i===q.targetIndex&&questionMode()==='writing'&&!reveal){const box=node('span',undefined,'target-pronunciation');box.append(pronounce(q.readings[i]));unit.append(box);}else{unit.append(node('span',ch,'word-char'));if(i!==q.targetIndex||reveal)unit.append(pronounce(q.readings[i]));}$('word').append(unit);});}
+function renderWord(q,reveal=false){$('word').replaceChildren();if(q.source==='personal-name'&&!reveal){if(q.bopomofo)$('word').append(pronounce(q.bopomofo));return;}[...q.word].forEach((ch,i)=>{const unit=node('span',undefined,'word-unit'+(i===q.targetIndex?' target':''));if(i===q.targetIndex&&questionMode()==='writing'&&!reveal){const box=node('span',undefined,'target-pronunciation');box.append(pronounce(q.readings[i]));unit.append(box);}else{unit.append(node('span',ch,'word-char'));if(i!==q.targetIndex||reveal)unit.append(pronounce(q.readings[i]));}$('word').append(unit);});}
 
 async function template(char){
   if(!templates.has(char)){
@@ -93,7 +93,7 @@ async function drawQuestion(restored=false){
   try{
     const q=question(),writing=questionMode()==='writing';
     if(!q)throw Error('invalid_response');
-    $('instruction').textContent=writing?'看注音，寫國字':'看國字，拼注音';$('progress-label').textContent=(index+1)+' / '+round.questions.length;$('progress').max=round.questions.length;$('progress').value=index;
+    $('instruction').textContent=q.source==='personal-name'?'寫姓名的第 '+(q.nameIndex+1)+' 個字':writing?'看注音，寫國字':'看國字，拼注音';$('progress-label').textContent=(index+1)+' / '+round.questions.length;$('progress').max=round.questions.length;$('progress').value=index;
     $('reading-input').hidden=writing;$('writing-input').hidden=!writing;$('feedback').textContent='';$('feedback').removeAttribute('data-state');$('next').hidden=true;$('submit').hidden=false;$('submit').textContent='送出';$('correction-demo').hidden=true;
 
     if(!restored){correctionPhase='none';hintBeforeFirst=false;currentAnswer={};activePart='initial';submitted=false;hintUsed=false;inputInterrupted=false;draftStrokes=[];inputTooComplex=false;}
@@ -101,7 +101,7 @@ async function drawQuestion(restored=false){
     if(writing){
       const restoreInterrupted=inputInterrupted,restoreInk=restored?(draftStrokes.length?draftStrokes:currentAnswer.strokes||[]):[];
       $('handwriting').style.pointerEvents='';$('handwriting').replaceChildren();$('demo-ink').hidden=isExam();$('demo-ink').textContent=hintBeforeFirst?'再看筆順':modernPractice()?'看筆順 ＋1題':'看筆順';
-      board=createHandwriting($('handwriting'),{allowDemo:!isExam(),allowTrace:!isExam(),disabled:true,traceFeedbackElement:$('feedback'),loadReference:template,onChange:info=>{
+      board=createHandwriting($('handwriting'),{allowDemo:!isExam(),allowTrace:!isExam(),disabled:true,traceFeedbackElement:$('feedback'),loadReference:q.source==='personal-name'?async()=>q.reference:template,onChange:info=>{
         // The factory may call onChange before assignment; stale boards and
         // older question loads must never persist into the new question.
         if(!board||!current())return;

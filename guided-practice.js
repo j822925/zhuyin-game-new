@@ -37,7 +37,7 @@ function retry(error,again){$('status').replaceChildren(document.createTextNode(
 async function listing(){
  if(busy)return;activity('away');visit=null;clean();screen('plans');$('status').textContent='';$('plans').replaceChildren();busy=true;
  try{const {plans}=await api('list');if(!plans.length)$('plans').append(element('p','老師目前還沒有開放課堂練習。'));
- for(const p of plans){const b=element('button',p.title+'　'+(p.position===null?'開始練習':p.position===p.total?'已完成，查看成績':'繼續第 '+(p.position+1)+' 題')+'　／共 '+p.total+' 題');b.className='plan';b.onclick=()=>start(p.id);$('plans').append(b);}
+ for(const p of plans){const b=element('button',p.title+'　'+(p.position===null?'開始練習':p.position===p.total?'已完成，查看成績':'繼續第 '+(p.position+1)+' 題')+(p.total==null?'　／請先設定姓名':'　／共 '+p.total+' 題'));b.className='plan';b.onclick=()=>start(p.id);$('plans').append(b);}
  }catch(e){retry(e,listing);}finally{busy=false;}
 }
 async function start(id){
@@ -93,7 +93,7 @@ async function render(){
  $('notice').replaceChildren(phoneticFeedback(state.feedback?.correct===false&&state.feedback.position===state.position?state.feedback.tip:''));
  $('exercise').dataset.mode=q.mode;
  $('context').textContent='';$('prompt').replaceChildren();
- const phrases={write:['看注音','寫國字'],read:['看國字','寫注音'],listen:['聽國字','拼注音'],copy:['看範例','寫一寫']}[q.mode];
+ const phrases=q.source==='personal-name'?['寫自己的姓名','第 '+(q.nameIndex+1)+' 個字']:{write:['看注音','寫國字'],read:['看國字','寫注音'],listen:['聽國字','拼注音'],copy:['看範例','寫一寫']}[q.mode];
  if(phrases){for(const phrase of phrases)$('prompt').append(element('span',phrase));}else $('prompt').textContent=labels[q.mode];$('sound').hidden=q.mode!=='listen';$('sound').onclick=()=>say(q);
  if(q.mode==='write'||q.mode==='copy'){
   if(q.mode==='copy')$('model').append(example(q));else $('context').append(writingPrompt(q));
