@@ -31,6 +31,10 @@ export async function prepareCastDrawing(actor) {
     const api=await group('plaza');
     id='plaza-'+actor.id;
     await api.preparePlaza(id);draw=api.drawPlaza;
+  }else if(actor.kind==='shore'){
+    const api=await import(new URL('assets/baisha-battle-motion-v1/index.js',document.baseURI).href);
+    id='baisha-'+actor.id;
+    await api.prepareShore(id);draw=api.drawShore;
   }else if(actor.kind==='local'&&actor.zone==='local-forest'&&actor.id==='mushroom'){
     const api=await group('village');
     id='village-mushroom';

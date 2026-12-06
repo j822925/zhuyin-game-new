@@ -94,9 +94,9 @@ export function beginChallenge(state,c,id){
  if(id!=='empress')c.battle.balanceVersion=2;
  return true;
 }
-export function eatEmpressFood(state,id,cooked,save,journey=false){
+export function eatChapterFood(state,id,cooked,save,journey=false){
  const root=state.chapter,chapter=currentChapter(root,journey),battle=chapter?.battle;
- if(battle?.id!=='empress'||battle.turn!=='attack')return 'defend';
+ if(!battle||battle.turn!=='attack')return 'defend';
  const previousLife=state.life,life=structuredClone(previousLife);
  const maxHP=playerStats(state.expedition.level).hp;
  const hp=restoreBattleFood(life,id,cooked,battle.heroHP,maxHP);
@@ -108,6 +108,7 @@ export function eatEmpressFood(state,id,cooked,save,journey=false){
  try{if(save())return 'used';}catch{}
  state.chapter=root;state.life=previousLife;return 'save-failed';
 }
+export {eatChapterFood as eatEmpressFood};
 export function answerChallenge(state,c,correct,members=[]){
  const b=c.battle;if(!b?.question)return null;reconcilePartyRound(b,members,'turn');
  const shore=b.balanceVersion===2?shoreEnemies[b.id]:null;

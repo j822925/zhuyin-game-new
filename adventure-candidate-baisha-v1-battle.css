@@ -1,0 +1,43 @@
+.baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] {
+  position:relative; isolation:isolate; display:flex; flex-direction:column;
+  justify-content:flex-end; align-items:center; box-sizing:border-box; overflow:hidden;
+  padding:clamp(4px,1.2vh,12px);
+  background-color:#afc9d5;
+  background-image:var(--chapter-scene),linear-gradient(#a9d3e4 0%,#cbdfdf 42%,#abc19a 62%,#c3b38e);
+  background-position:center; background-size:cover; background-repeat:no-repeat;
+}
+.baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] > article {
+  position:relative; z-index:2; flex:0 1 auto; box-sizing:border-box; overflow:auto;
+  width:min(94%,430px); max-width:94%; max-height:62%;
+}
+.baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] > article:has(.study-keys[data-kind=reading]) {
+  width:min(98%,520px); max-width:98%; max-height:calc(100% - 105px);
+}
+.baisha-chapter[open][data-page=battle] .bs-body[data-top-stage] {
+  background:#d7e0d4;
+}
+.bs-body[data-top-stage]::before {
+  content:""; position:absolute; inset:0 0 auto; height:var(--baisha-stage-height); pointer-events:none;
+  background:#bad3d3 var(--chapter-scene) center 67% / cover no-repeat;
+}
+.bs-body[data-shore-battle] .study-controls .study-keys[data-kind=reading] {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,44px),1fr));
+}
+.bs-body[data-shore-battle] .study-actions {position:sticky; bottom:0; background:#fff9e9; border-radius:8px;}
+.baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] > :is(.bs-portrait,.bs-fighter) {
+  position:absolute; max-width:none; max-height:none; margin:0; object-fit:contain; object-position:bottom center; pointer-events:none;
+}
+.bs-body[data-shore-battle] > .bs-fighter { transform:translate(-50%,-100%); }
+.bs-body[data-shore-battle] .party-chapter-line { position:absolute; inset:0; display:block; pointer-events:none; }
+.bs-body[data-shore-battle] .party-fighter { position:absolute; transform:translate(-50%,-100%); }
+.baisha-chapter:has([data-shore-battle]) > header {flex-wrap:wrap; gap:4px 8px; padding:4px clamp(8px,2vw,20px);}
+.bs-vitals {display:flex; width:100%; gap:clamp(12px,4vw,44px); font:600 clamp(12px,1.7vw,16px) system-ui; color:#fff9e8;}
+.bs-vitals > span {flex:1; display:flex; align-items:center; gap:6px; min-width:0;}
+.bs-vitals progress {flex:1; width:10px; min-width:0; height:8px; accent-color:#8bc481;}
+.bs-vitals > span+span progress {accent-color:#eb9264;}
+@media(max-height:520px) and (min-width:540px) {
+  .baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] > article,
+  .baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] > article:has(.study-keys[data-kind=reading]) {
+    align-self:flex-end; width:min(57%,560px); max-height:100%;
+  }
+}

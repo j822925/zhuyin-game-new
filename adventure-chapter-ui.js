@@ -1,5 +1,6 @@
 import {dialogueButton,openDialogueDock,renderDialogue} from './adventure-dialogue.js';
-import {partyFigure} from './adventure-party-art.js';
+import {partyFigure,fitPartyFighters} from './adventure-party-art.js';
+import {battleStageLayout} from './adventure-battle-layout.js';
 import {shoreEnemies} from './data/baisha-enemies.js';
 import {reconcilePartyRound} from './adventure-travel-party.js';
 import {fillBattleFoodGrid} from './adventure-battle-food-ui.js';
@@ -7,7 +8,7 @@ import {playerStats} from './adventure-expedition-model.js';
 import {neighborhoods,regionalBattleArt} from './data/island-neighborhoods.js';
 import {mixedBattleWidget} from './adventure-mixed-widget.js';
 import {battleSnapshot,earnedBetween} from './adventure-battle-presentation.js';
-import {allFriends,answerChallenge,beginChallenge,bridgeEntered,chapterEvent,cleanChapter,currentChapter,eatEmpressFood,freshChapter,mailbox,openingForTrial,prepareSkill,questOffer,QUESTS,withChapterProgress} from './adventure-chapter-model.js';
+import {allFriends,answerChallenge,beginChallenge,bridgeEntered,chapterEvent,cleanChapter,currentChapter,eatChapterFood,freshChapter,mailbox,openingForTrial,prepareSkill,questOffer,QUESTS,withChapterProgress} from './adventure-chapter-model.js';
 import {gradeReading} from './hanzi-bank.js';
 import {zoneById} from './data/adventure-zones.js';
 import {audioSource} from './audio-source.js';
@@ -23,12 +24,12 @@ export function createChapter(api){
  const journey=api.trialGrant==='baisha-v1:journey';
  const get=()=>currentChapter(api.state().chapter,journey)||freshChapter();
  const story=id=>journey&&api.state().chapter?.openingRun?plazaStory[id]:undefined;
- const bridgeBattleArt=regionalBattleArt('bridge');
+ const battleArt=id=>id==='empress'?regionalBattleArt('bridge'):'assets/baisha-battles-v1/'+id+'.webp';
  let shortcutVisit=false,conversation=null,shoreState=null,foodBag=null,area='shore';
  const mapMemory={};
  function endConversation(){conversation?.close();conversation=null;}
  const mixed=mixedBattleWidget(api.questionSource);
- let disposeMap=null,request=null,audio=null,chapterCast=null,revision=0,busy=false;
+ let disposeMap=null,stageObserver=null,request=null,audio=null,chapterCast=null,revision=0,busy=false;
  function saveRoot(next){
    const state=api.state(),before=state.chapter;
    state.chapter=next;
@@ -45,7 +46,7 @@ export function createChapter(api){
    if(!foodBag)return;
    foodBag.close();foodBag.remove();foodBag=null;
  }
- function stop(){closeFood();mixed.hide();revision++;disposeMap?.();disposeMap=null;chapterCast?.dispose();chapterCast=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
+ function stop(){closeFood();mixed.hide();revision++;disposeMap?.();disposeMap=null;stageObserver?.disconnect();stageObserver=null;chapterCast?.dispose();chapterCast=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
  function close(){endConversation();mixed.reset();stop();dialog.close();api.stop();}
  function page(title,kind='talk'){
    endConversation();stop();api.stop();dialog.replaceChildren();dialog.dataset.page=kind;
@@ -170,7 +171,7 @@ export function createChapter(api){
    try{
      if(!(await (globalThis.ForestAccess?.check()??true))||generation!==revision)return;
      if(write(c=>beginChallenge(api.state(),c,id))){
-       if(api.presentation)await api.presentation.changeScene(()=>battle(),id==='empress'?bridgeBattleArt:undefined);else await battle();
+       if(api.presentation)await api.presentation.changeScene(()=>battle(),battleArt(id));else await battle();
      }
      else api.toast('先完成原來的挑戰，再來幫忙。');
    }finally{busy=false;}
@@ -178,12 +179,13 @@ export function createChapter(api){
  function leaveBattle(){if(get().report){showReport();return;}get().island==='baisha'?openMap(area):close();}
  function showFood(){
    const state=api.state(),b=get().battle;
-   if(foodBag||b?.id!=='empress')return;
+   if(foodBag||!b||dialog.querySelector('article[inert],article [inert]'))return;
+   const duel=b.id==='empress';
    const bag=document.createElement('dialog');
-   bag.className='chapter-food';bag.setAttribute('aria-label','切磋食物背包');
+   bag.className='chapter-food';bag.setAttribute('aria-label',duel?'切磋食物背包':'白沙戰鬥食物背包');
    const head=document.createElement('header'),title=document.createElement('h2');
    title.textContent='🎒 食物背包';head.append(title);bag.append(head);
-   button(head,'回到切磋',closeFood);
+   button(head,duel?'回到切磋':'回到戰鬥',closeFood);
    const maxHP=playerStats(state.expedition.level).hp;
    line(bag,'♥ 生命 '+b.heroHP+'／'+maxHP+'　體力 '+state.life.nutrition.energy+'／100');
    line(bag,'料理補一半生命，原食材補一成。吃一份會用掉這個攻擊回合。');
@@ -191,7 +193,7 @@ export function createChapter(api){
    const grid=document.createElement('div');grid.className='exp-food-grid';bag.append(grid);
    fillBattleFoodGrid(grid,state.life,api.art?.(),(id,cooked)=>{
      if(foodBag!==bag||!bag.open||get().battle?.roundId!==b.roundId)return;
-     const result=eatEmpressFood(api.state(),id,cooked,api.save,journey);
+     const result=eatChapterFood(api.state(),id,cooked,api.save,journey);
      if(result==='used'){
        const after=get().battle;
        api.changed?.();
@@ -206,6 +208,36 @@ export function createChapter(api){
    bag.addEventListener('keydown',e=>e.stopPropagation());
    foodBag=bag;document.body.append(bag);bag.showModal();
  }
+ function shoreStage(body,panel,foe,hero,team){
+   // Use the expedition's actual stage coordinates, including its narrow keyboard layout.
+   function fit(){
+     const rect=body.getBoundingClientRect(),card=panel.getBoundingClientRect();
+     if(!rect.width||!rect.height)return;
+     const bounds={top:card.top-rect.top,left:card.left-rect.left,right:card.right-rect.left};
+     const topStage=bounds.left<122&&rect.width-bounds.right<122;
+     body.toggleAttribute('data-top-stage',topStage);
+     if(topStage)body.style.setProperty('--baisha-stage-height',Math.max(0,bounds.top)+'px');
+     const layout=battleStageLayout(rect.width,rect.height,bounds.top,0,bounds);
+     for(const [node,r] of [[foe,layout.foe],[hero,layout.player]]){
+       Object.assign(node.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'});
+     }
+     if(team)fitPartyFighters(team,layout.player,bounds.top,bounds.left,bounds.right,0);
+     chapterCast?.measure();
+   }
+   fit();stageObserver=new ResizeObserver(fit);stageObserver.observe(body);stageObserver.observe(panel);
+ }
+ function showVitals(header,b){
+   const level=api.state().expedition.level,group=document.createElement('div');
+   group.className='bs-vitals';
+   const maxFoe=b.balanceVersion===2?shoreEnemies[b.id].hp:0;
+   for(const [label,value,max] of [['我方 Lv.'+level,b.heroHP,playerStats(level).hp],['對手',b.hp,maxFoe]]){
+     const item=document.createElement('span'),text=document.createElement('span');
+     text.textContent=label+' ♥ '+value+(max?'／'+max:'');item.append(text);
+     if(max){const meter=document.createElement('progress');meter.max=max;meter.value=value;meter.setAttribute('aria-label',label+'生命');item.append(meter);}
+     group.append(item);
+   }
+   header.append(group);
+ }
  async function battle(notice=''){
    const b=get().battle;if(!b)return;
    const ids=api.party?.members??[];reconcilePartyRound(b,ids,'turn');
@@ -215,23 +247,28 @@ export function createChapter(api){
    const art=b.id==='empress'?(b.transformed?zoneById('bridge').beast:zoneById('bridge').human):
      opponent?.image??'assets/baisha-minions/'+b.id+'.webp';
    body.dataset.opponent=b.id;
-   if(b.id==='empress')body.style.setProperty('--chapter-scene','url("'+bridgeBattleArt+'")');
+   const shoreFight=b.id!=='empress';
+   body.toggleAttribute('data-shore-battle',shoreFight);
+   body.style.setProperty('--chapter-scene','url("'+battleArt(b.id)+'")');
    const portrait=picture(body,art,name);
-   body.append(box);line(box,(b.turn==='attack'?(active?'🤝 '+neighborhoods[active].resident+'接力':'⚔ 輪到你出招'):'🛡 守住這一回合')+'　♥ '+b.heroHP+'　對手 ♥ '+b.hp);
+   const turn=b.turn==='attack'?(active?'🤝 '+neighborhoods[active].resident+'接力':'⚔ 輪到你出招'):'🛡 守住這一回合';
+   body.append(box);line(box,shoreFight?turn:turn+'　♥ '+b.heroHP+'　對手 ♥ '+b.hp);
    const hero=document.createElement('canvas');hero.className='bs-fighter';hero.width=180;hero.height=220;hero.setAttribute('aria-label','我的角色');body.append(hero);
    api.paintHero(hero.getContext('2d'),{x:90,y:205,height:170,direction:3,walking:false,phase:0});
    if(ids.length){
     const team=document.createElement('div');team.className='party-chapter-line';
-    for(const id of ids){const ally=partyFigure(id,true);ally.classList.toggle('party-ready',active===id);team.append(ally);}
+     for(const id of ids){const ally=partyFigure(id,true);ally.classList.toggle('party-ready',active===id);ally.classList.toggle('party-fighter',shoreFight);team.append(ally);}
     body.append(team);
    }
-   if(opponent)chapterCast=mountChapterCast(body,portrait,hero,opponent,api.state());
+   if(shoreFight)chapterCast=mountChapterCast(body,portrait,hero,opponent??{id:b.id},api.state());
    if(notice)line(box,notice);
    const header=dialog.querySelector('header');
-   if(b.id==='empress'){
-     const bagButton=button(header,'🎒 食物',showFood);bagButton.setAttribute('aria-label','食物背包');
-   }
+   const bagButton=button(header,'🎒 食物',showFood);bagButton.setAttribute('aria-label','食物背包');
    button(header,'稍後再來',leaveBattle);
+   if(shoreFight){
+     showVitals(header,b);
+     shoreStage(body,box,portrait,hero,body.querySelector('.party-chapter-line'));
+   }
    const answers=document.createElement('div');
    if(api.presentation){
      const skill=structuredClone(b);if(prepareSkill(api.state(),skill))button(box,skill.skillReady==='fox'?'使出送信快步':'準備蜂巢護盾',()=>{if(write(c=>prepareSkill(api.state(),c.battle)))void battle('技能準備好了。');});
@@ -263,7 +300,7 @@ export function createChapter(api){
        submit(grade.correct,part?'再聽聽看「'+part+'」這一格。':'');});
    }else for(const choice of q.choices)button(answers,choice||'∅',()=>submit(choice===q.answer,q.hint));
    async function submit(correct,hint){
-     if(get().battle?.roundId!==b.roundId||!answers.isConnected||answers.inert)return;
+     if(foodBag||get().battle?.roundId!==b.roundId||!answers.isConnected||answers.inert)return;
      const before=battleSnapshot(api.state());
      const result=write(c=>{
        if(api.presentation)c.battle.question={prompt:'隨機題',choices:['出招'],answer:'出招',retried:c.battle.question?.retried===true};

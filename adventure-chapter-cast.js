@@ -7,13 +7,14 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state) {
  const canvas=document.createElement('canvas');
  canvas.dataset.chapterCast='';canvas.ariaHidden='true';
  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;';
- body.style.position='relative';body.style.isolation='isolate';body.dataset.plaza=opponent.actor;
+ body.style.position='relative';body.style.isolation='isolate';
+ if(opponent.actor)body.dataset.plaza=opponent.actor;
  const article=body.querySelector('article');
  article.style.position='relative';article.style.zIndex='2';
  body.append(canvas);
  const ctx=canvas.getContext('2d'), reduced=matchMedia('(prefers-reduced-motion:reduce)');
  const actor=(node,spec)=>({node,spec,action:'idle',since:0,target:null,painter:null,anchor:null,hitUntil:0});
- const foe=actor(portrait,{kind:'plaza',id:opponent.actor});
+ const foe=actor(portrait,opponent.actor?{kind:'plaza',id:opponent.actor}:{kind:'shore',id:opponent.id});
  const hero=actor(heroNode,{kind:'hero',id:state.companions.active,outfit:equippedOutfit(state)});
  const allies=Array.from(body.querySelectorAll('.party-chapter-line [data-ally]'),node=>actor(node,{kind:'ally',id:node.dataset.ally}));
  const party=[hero,...allies],actors=[foe,...party];
@@ -29,8 +30,7 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state) {
    const rect=p.node.getBoundingClientRect();
    const height=Math.min(rect.height*(p===hero?.77:.94),rect.width*1.35,stage.height*.75);
    if(!height){p.anchor=null;continue;}
-   const shift=p===foe?-.075:p===hero?.075:0;
-   const y=rect.top-stage.top+rect.height*.5+height*.5+stage.height*shift;
+   const y=rect.bottom-stage.top;
    p.anchor={x:rect.left-stage.left+rect.width*.5,y:Math.max(height,Math.min(stage.height,y)),height};
   }
  }
@@ -102,7 +102,7 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state) {
    }
   }finally{if(!dead){article.inert=false;article.style.visibility='';}}
  }
- return {exchange,dispose(){
+ return {exchange,measure,dispose(){
   if(dead)return;dead=true;cancelAnimationFrame(raf);observer.disconnect();
   for(const [timer,resolve] of waits){clearTimeout(timer);resolve();}waits.clear();
   for(const p of actors){p.node.style.opacity='';delete p.node.dataset.castReady;delete p.node.dataset.castAction;}
