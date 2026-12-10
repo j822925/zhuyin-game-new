@@ -4,23 +4,65 @@ import {existsSync} from 'node:fs';
 import {plazaStory,empressCommission} from '../data/baisha-plaza-story.js';
 import {missions} from '../data/baisha-places.js';
 import {CONCEPT_BATTLES} from '../data/concept-battle-catalog.js';
+import {shoreEnemies} from '../data/baisha-enemies.js';
+import {battleStageLayout} from '../adventure-battle-layout.js';
+import {dragonBox,focusDragon} from '../adventure-baisha-dragon.js';
 import {freshState} from '../adventure-model.js';
 import {ZONES} from '../data/adventure-zones.js';
 import {openingForTrial,chapterEvent,beginChallenge,answerChallenge,openRoads,withChapterProgress} from '../adventure-chapter-model.js';
 
-test('every White Sand encounter reuses a different existing Plaza portrait and its battle sheets',()=>{
+test('the first nine encounters retain their Plaza cast and the tidal path uses the original dragon',()=>{
  assert.deepEqual(Object.keys(plazaStory).sort(),Object.keys(missions).sort());
- assert.equal(new Set(Object.values(plazaStory).map(scene=>scene.actor)).size,10);
+ assert.deepEqual(Object.values(plazaStory).map(scene=>scene.actor).filter(Boolean),
+  ['mist-stag','vine-mantis','coral-captain','sandstone-tortoise','storm-griffin','pearl-shell','nightmare-unicorn','mirror-countess','abyss-angler']);
  for(const [id,scene] of Object.entries(plazaStory)){
-  const original=CONCEPT_BATTLES.find(actor=>actor.id===scene.actor);
-  assert.equal(scene.name,original.name);assert.equal(scene.image,original.image);
-  for(const art of [original.image,original.attackImage,original.reactionsImage,'assets/battle-ipad-v1/'+scene.actor+'.webp'])
-   assert.ok(existsSync(new URL('../'+art,import.meta.url)),art);
+  if(id==='deep'){
+   assert.equal(scene.id,id);assert.equal(scene.actor,undefined);
+   assert.equal(scene.name,shoreEnemies.deep.name);assert.equal(scene.name,'迷途霧蛟');
+   assert.equal(scene.image,'assets/baisha-minions/deep.webp');
+   assert.ok(existsSync(new URL('../'+scene.image,import.meta.url)));
+   assert.doesNotMatch(JSON.stringify(scene),/銀狼侯|mistblade-wolf/);
+   assert.match(scene.aftermath,/回信星盤/);
+   assert.ok(CONCEPT_BATTLES.some(actor=>actor.id==='mistblade-wolf'));
+  }else{
+   const original=CONCEPT_BATTLES.find(actor=>actor.id===scene.actor);
+   assert.equal(scene.name,original.name);assert.equal(scene.image,original.image);
+   for(const art of [original.image,original.attackImage,original.reactionsImage,'assets/battle-ipad-v1/'+scene.actor+'.webp'])
+    assert.ok(existsSync(new URL('../'+art,import.meta.url)),art);
+  }
   assert.ok(scene.greeting.includes(scene.name));assert.ok(scene.aftermath.length);
   if(id!=='fog'){assert.ok(scene.request.includes(scene.name));assert.ok(scene.ending.length);}
  }
  assert.ok(empressCommission.some(line=>line.includes(plazaStory.fog.name)));
  assert.ok(plazaStory.deep.ending.includes('中屯'));
+});
+
+test('the dragon fits above or beside the question without taking the party lane',()=>{
+ for(const [w,h,left,right,top,above] of [[1018,608,249,769,137,false],[384,688,14,370,130,true],[838,267,361,834,5,false],[762,855,121,641,315,true]]){
+  const panel={left,right,top};
+  const layout=battleStageLayout(w,h,top,0,panel);
+  const boss=dragonBox(layout,panel,w,h,above);
+  assert.ok(boss.x>=0&&boss.y>=0&&boss.y+boss.height<=h);
+  assert.ok(boss.width>=layout.foe.height);
+  assert.ok(above?boss.y+boss.height<top:boss.x+boss.width<left);
+  assert.ok(boss.x+boss.width<=layout.player.x-layout.player.width/2);
+ }
+});
+
+test('the whole party returns to the answer layout after a dragon counter, including on rotation',()=>{
+ const actors=[{x:88,y:90,height:76},{x:270,y:121,height:64},{x:298,y:85,height:40},{x:245,y:72,height:38}].map(anchor=>({anchor}));
+ focusDragon(actors,384,688,0,1330);
+ for(const p of actors)assert.deepEqual(p.focus,p.anchor);
+ for(const [w,h] of [[384,688],[838,267],[762,855],[1018,608]]){
+  focusDragon(actors,w,h,670,660);
+  const dragon=actors[0].focus;
+  for(const {focus:p} of actors){
+   assert.ok(p.y-p.height>0&&p.y<h&&p.x-p.height*.5>0&&p.x+p.height*.5<w);
+   if(p!==dragon)assert.ok(p.x-.5*p.height>dragon.x+dragon.height*.5);
+  }
+ }
+ focusDragon(actors,384,688,1330,0);
+ for(const p of actors)assert.deepEqual(p.focus,p.anchor);
 });
 
 test('the replay completes the ten encounters on the existing map without advancing the original quests',()=>{

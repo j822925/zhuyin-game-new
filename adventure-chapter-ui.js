@@ -18,6 +18,7 @@ import {missions} from './data/baisha-places.js';
 import {empressCommission,plazaStory} from './data/baisha-plaza-story.js';
 import {relics} from './adventure-gallery-model.js';
 import {mountChapterCast} from './adventure-chapter-cast.js';
+import {dragonBox} from './adventure-baisha-dragon.js';
 
 export function createChapter(api){
  const dialog=document.createElement('dialog');dialog.className='baisha-chapter';dialog.setAttribute('aria-label','跨越星門長橋');document.body.append(dialog);
@@ -26,6 +27,7 @@ export function createChapter(api){
  const story=id=>journey&&api.state().chapter?.openingRun?plazaStory[id]:undefined;
  const battleArt=id=>id==='empress'?regionalBattleArt('bridge'):'assets/baisha-battles-v1/'+id+'.webp';
  let shortcutVisit=false,conversation=null,shoreState=null,foodBag=null,area='shore';
+ let lastDragonRound=null;
  const mapMemory={};
  function endConversation(){conversation?.close();conversation=null;}
  const mixed=mixedBattleWidget(api.questionSource);
@@ -216,8 +218,9 @@ export function createChapter(api){
      const bounds={top:card.top-rect.top,left:card.left-rect.left,right:card.right-rect.left};
      const topStage=bounds.left<122&&rect.width-bounds.right<122;
      body.toggleAttribute('data-top-stage',topStage);
-     if(topStage)body.style.setProperty('--baisha-stage-height',Math.max(0,bounds.top)+'px');
+     if(topStage)body.style.setProperty('--baisha-stage-height',body.dataset.opponent==='deep'?'100%':Math.max(0,bounds.top)+'px');
      const layout=battleStageLayout(rect.width,rect.height,bounds.top,0,bounds);
+     if(body.dataset.opponent==='deep')layout.foe=dragonBox(layout,bounds,rect.width,rect.height,topStage);
      for(const [node,r] of [[foe,layout.foe],[hero,layout.player]]){
        Object.assign(node.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'});
      }
@@ -260,7 +263,12 @@ export function createChapter(api){
      for(const id of ids){const ally=partyFigure(id,true);ally.classList.toggle('party-ready',active===id);ally.classList.toggle('party-fighter',shoreFight);team.append(ally);}
     body.append(team);
    }
-   if(shoreFight)chapterCast=mountChapterCast(body,portrait,hero,opponent??{id:b.id},api.state());
+   if(shoreFight){
+     // The question view remounts after each answer or meal. Only introduce the boss once.
+     const entrance=b.id==='deep'&&lastDragonRound!==b.roundId;
+     if(entrance)lastDragonRound=b.roundId;
+     chapterCast=mountChapterCast(body,portrait,hero,opponent??{id:b.id},api.state(),entrance);
+   }
    if(notice)line(box,notice);
    const header=dialog.querySelector('header');
    const bagButton=button(header,'🎒 食物',showFood);bagButton.setAttribute('aria-label','食物背包');

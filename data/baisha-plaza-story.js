@@ -1,4 +1,5 @@
 import {CONCEPT_BATTLES} from './concept-battle-catalog.js';
+import {shoreEnemies} from './baisha-enemies.js';
 
 export const empressCommission=[
  '你看，橋那頭有三點星光。我今早點的燈，只剩這三點還看得見。',
@@ -70,16 +71,17 @@ const scenes={
    ending:'岸燈亮起，末班船直直駛回碼頭。船長搖鈴三下，向還在霧裡的人報平安。'
  },
  deep:{
-   actor:'mistblade-wolf',
-   request:'旗已立好，貝鈴和岸燈也有了回音。霧刃銀狼侯卻攔住最後一隊居民。你願意帶著回信星盤，領大家走過潮道嗎？',
-   greeting:'霧刃銀狼侯在沙上畫出三條路。「哪條能回家？」霧遮住腳印，你還聽得見貝鈴，也看得見岸燈。',
-   aftermath:'銀狼侯收起刀，讓開潮道。你把回信星盤轉向岸燈，遠處的貝鈴響了一聲。',
+   id:'deep',name:shoreEnemies.deep.name,image:'assets/baisha-minions/deep.webp',
+   request:'岸燈亮了，最後一隊人卻還沒回來。迷途霧蛟把潮道藏進了霧裡。你願意去找回信星盤，帶大家回家嗎？',
+   greeting:'貝鈴忽然靜了。迷途霧蛟從浪裡昂起頭，一口氣吹出三條一模一樣的路。「哪一條，才是回家的路？」',
+   aftermath:'你封住了迷途霧蛟，兩條假路化成了白霧。叮、叮、叮！順著貝鈴聲，你看見石頭上閃閃發亮的回信星盤。',
    ending:'你舉著星盤，等最後一位居民也跨過潮道。女帝收下回信，指向海面：「下次，換你帶我去中屯吧！」'
  }
 };
 
 const cast=new Map(CONCEPT_BATTLES.map(actor=>[actor.id,actor]));
 for(const scene of Object.values(scenes)){
+ if(!scene.actor)continue; // The last encounter uses the original shore art and motion.
  const actor=cast.get(scene.actor);
  scene.name=actor.name;
  scene.image=actor.image;

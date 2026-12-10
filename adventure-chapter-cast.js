@@ -1,9 +1,10 @@
 import {prepareCastDrawing} from './adventure-candidate-cast-art.js';
 import {equippedOutfit} from './adventure-model.js';
+import {drawTide,focusDragon} from './adventure-baisha-dragon.js';
 
 // All four actors share stage coordinates, so a ray can travel from the mirror
 // surface to the defender even on a rotated tablet. HTML anchors own the layout.
-export function mountChapterCast(body, portrait, heroNode, opponent, state) {
+export function mountChapterCast(body, portrait, heroNode, opponent, state, entrance=false) {
  const canvas=document.createElement('canvas');
  canvas.dataset.chapterCast='';canvas.ariaHidden='true';
  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;';
@@ -18,6 +19,8 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state) {
  const hero=actor(heroNode,{kind:'hero',id:state.companions.active,outfit:equippedOutfit(state)});
  const allies=Array.from(body.querySelectorAll('.party-chapter-line [data-ally]'),node=>actor(node,{kind:'ally',id:node.dataset.ally}));
  const party=[hero,...allies],actors=[foe,...party];
+ const dragon=foe.spec.kind==='shore'&&foe.spec.id==='deep';
+ let arrivalTime=null,shot=null;
  let dead=false,raf=0,last=-Infinity,ratio=1;
  function measure(){
   if(dead)return;
@@ -39,14 +42,22 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state) {
   if(!document.hidden&&now-last>=1000/(reduced.matches?10:24)){
    last=now;ctx.setTransform(ratio,0,0,ratio,0,0);
    ctx.clearRect(0,0,canvas.width/ratio,canvas.height/ratio);
+   if(shot&&!reduced.matches)focusDragon(actors,canvas.width/ratio,canvas.height/ratio,now-shot.start,shot.end-now);
    for(const p of actors){
     if(!p.painter||!p.anchor)continue;
-    const dest=(p.target||(p===foe?hero:foe)).anchor;
+    const other=p.target||(p===foe?hero:foe);
+    const dest=other.focus||other.anchor;
     const target=dest&&{x:dest.x,y:dest.y-dest.height*.53};
     ctx.save();
     try{
      if(p.hitUntil>now)ctx.filter='brightness(1.3)';
-     p.painter.draw(ctx,{action:p.action,elapsed:Math.max(0,now-p.since),clock:now,reduced:reduced.matches,anchor:p.anchor,target});
+     const frame={action:p.action,elapsed:Math.max(0,now-p.since),clock:now,reduced:reduced.matches,anchor:p.focus||p.anchor,target};
+     if(dragon&&p===foe){
+      arrivalTime??=now;
+      const progress=entrance&&!frame.reduced?Math.min(1,(now-arrivalTime)/1550):1;
+      drawTide(ctx,frame,progress);
+     }
+     p.painter.draw(ctx,frame);
      if(p.node.dataset.castReady!=='true'){p.node.style.opacity='0';p.node.dataset.castReady='true';}
     }catch{p.painter=null;p.node.style.opacity='';delete p.node.dataset.castReady;}
     finally{ctx.restore();}
@@ -82,25 +93,35 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state) {
   try{
    await Promise.race([ready,wait(650)]);
    if(dead)return;
+   const counter=turn==='defend'&&result!=='retry';
+   const finished=result==='won'||result==='lost';
+   const impact=counter?350:345,hold=counter?980:660,ending=1120;
+   if(dragon&&!reduced.matches){
+    const start=performance.now();
+    shot={start,end:start+impact+hold+(finished?ending:0)};
+   }
    if(turn==='attack'){
     play(striker,skillReady==='fox'&&correct&&striker===hero?'skill':'attack',foe);
     if(!correct)play(foe,'defend',striker);
-    await wait(345);
+    await wait(impact);
     if(correct)play(foe,'hurt',striker);
    }else if(result!=='retry'){
-    play(foe,opponent.actor==='mirror-countess'||!correct?'skill':'attack',hero);
+    play(foe,dragon||opponent.actor==='mirror-countess'||!correct?'skill':'attack',hero);
     if(correct)for(const p of party)play(p,p===hero&&skillReady==='bear'?'skill':'defend',foe);
-    await wait(350);
+    await wait(impact);
     if(!dead&&!correct)hero.hitUntil=performance.now()+170;
    }
-   await wait(turn==='defend'&&result!=='retry'?980:660);
-   if(result==='won'||result==='lost'){
+   await wait(hold);
+   if(finished){
     const won=result==='won';
     play(foe,won?'defeated':'victory',hero);
     for(const p of party)play(p,won?'victory':'defeat',foe);
-    await wait(1120);
+    await wait(ending);
    }
-  }finally{if(!dead){article.inert=false;article.style.visibility='';}}
+  }finally{
+   if(shot){shot=null;for(const p of actors)p.focus=null;}
+   if(!dead){article.inert=false;article.style.visibility='';}
+  }
  }
  return {exchange,measure,dispose(){
   if(dead)return;dead=true;cancelAnimationFrame(raf);observer.disconnect();
