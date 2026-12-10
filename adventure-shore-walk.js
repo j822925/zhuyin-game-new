@@ -1,6 +1,7 @@
 import {advanceWalkPhase} from './adventure-animation.js';
 import {drawPartyMember,partyWalkFrame} from './adventure-party-art.js';
 import {createFootTrail} from './adventure-travel-party.js';
+import {mountShopkeeper} from './adventure-baisha-shopkeeper.js';
 
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 const xyDistance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -39,6 +40,8 @@ export function mountWalk(host,scene,api){
   const label=document.createElement('small');label.textContent=p.name;b.append(label);world.append(b);
   let picture;if(p.sprite){picture=new Image();picture.src=p.sprite;}return {...p,button:b,picture};
  });
+ const counter=scene.keeper&&pins.find(p=>p.id==='counter');
+ const placeKeeper=counter?mountShopkeeper(world,()=>go(counter.xy,counter)):null;
  function say(message){toast.textContent=message;quietUntil=performance.now()+2400;}
  function setZoom(n){zoom=clamp(n,1,4);meters.value=Math.round(zoom*100)+'%';out.disabled=zoom<=1;closer.disabled=zoom>=4;}
  const out=button('−','',()=>setZoom(zoom/1.35)),closer=button('＋','',()=>setZoom(zoom*1.35));
@@ -81,6 +84,7 @@ export function mountWalk(host,scene,api){
   scale=Math.min(boxW/scene.w,boxH/scene.h)*zoom;
   const camera=(f,sz,view)=>sz*scale<=view?(sz-view/scale)/2:clamp(f-view/scale/2,0,sz-view/scale);
   left=camera(foot[0],scene.w,boxW);top=camera(foot[1],scene.h,boxH);
+  placeKeeper?.(left,top,scale,boxW,boxH);
   ctx.setTransform(dpi*scale,0,0,dpi*scale,-left*dpi*scale,-top*dpi*scale);
   if(land.complete&&land.naturalWidth)ctx.drawImage(land,0,0,scene.w,scene.h);
   else{ctx.fillStyle='#adc8bd';ctx.fillRect(0,0,scene.w,scene.h);}

@@ -1,5 +1,5 @@
 import {dialogueButton,openDialogueDock,renderDialogue} from './adventure-dialogue.js';
-import {partyFigure,fitPartyFighters} from './adventure-party-art.js';
+import {partyFigure} from './adventure-party-art.js';
 import {battleStageLayout} from './adventure-battle-layout.js';
 import {shoreEnemies} from './data/baisha-enemies.js';
 import {reconcilePartyRound} from './adventure-travel-party.js';
@@ -21,6 +21,9 @@ import {empressCommission,plazaStory} from './data/baisha-plaza-story.js';
 import {relics} from './adventure-gallery-model.js';
 import {mountChapterCast} from './adventure-chapter-cast.js';
 import {dragonBox} from './adventure-baisha-dragon.js';
+import {shopkeeper} from './adventure-baisha-shopkeeper.js';
+import {foeLines} from './data/baisha-challenge-lines.js';
+import {stagBox,placeParty} from './adventure-baisha-stage.js';
 
 export function createChapter(api){
  const dialog=document.createElement('dialog');dialog.className='baisha-chapter';dialog.setAttribute('aria-label','跨越星門長橋');document.body.append(dialog);
@@ -121,13 +124,11 @@ export function createChapter(api){
  function interact(id,target){
    if(target==='exit'){shore();return;}
    const back=()=>openMap(id);
-   if(id==='shop'){textPage('材料行師傅',['搭屋頂要選乾透的木頭；海邊的牆，村裡常用石頭砌。','木料和石材都在架上，等正式開賣再來看看！'],[['再逛逛',back]]);return;}
+   if(id==='shop'){textPage(shopkeeper.name,['來看看這塊木頭，摸起來乾乾的，剛好能拿來搭屋頂！','木料和石材都在架上，等正式開賣再來看看！'],[['再逛逛',back]],shopkeeper.image);return;}
    const c=get(),m=missions[id],q=QUESTS.find(v=>v.id===id),opponent=story(id),name=opponent?.name??shoreEnemies[id].name;
    if(target==='foe'){
-    if(id!=='fog'&&c.quests[id]!=='active'){textPage(name,['白霧把路封住了。回西嶼問問守護者，看看誰需要幫忙。'],[['知道了',back]]);return;}
-    const greeting=opponent?.greeting??(id==='fog'?'捲霧獸把引路星的光藏進了霧裡。':'造霧魔王的手下守在這裡，把通往'+m.object+'的路藏起來了。');
-    const ready=opponent?(api.party?.members.length?'夥伴都到了。一起驅散這裡的霧吧！':'你可以自己挑戰，也可以邀西嶼的夥伴來幫忙。'):(api.party?.members.length?'你和夥伴準備好一起封印牠了嗎？':'這股霧很強。先回西嶼社區邀一位夥伴，就能輪流出招。');
-    textPage(name,[greeting,ready],[['開始封印',()=>void launch(id)],['再準備一下',back]],opponent?.image??'assets/baisha-minions/'+id+'.webp');return;
+    if(id!=='fog'&&c.quests[id]!=='active'){textPage(m.place,['白霧把路封住了。回西嶼問問守護者，看看誰需要幫忙。'],[['知道了',back]]);return;}
+    textPage(name,foeLines(id,opponent,api.party?.members.length),[['開始封印',()=>void launch(id)],['再準備一下',back]],opponent?.image??'assets/baisha-minions/'+id+'.webp');return;
    }
    if(target==='goal'&&id!=='fog'&&c.quests[id]==='item'){
     textPage(m.object,[m.task+'，就能完成守護者的請託。'],[[m.task,()=>{if(write(s=>chapterEvent(s,'deliver',id)))textPage(m.place,[opponent?.ending??q.ending],[['回白沙',shore],['在這裡走走',back]]);}],['等一下',back]]);
@@ -213,7 +214,7 @@ export function createChapter(api){
    bag.addEventListener('keydown',e=>e.stopPropagation());
    foodBag=bag;document.body.append(bag);bag.showModal();
  }
- function shoreStage(body,panel,foe,hero,team){
+ function shoreStage(body,panel,foe,hero,team,active){
    // Use the expedition's actual stage coordinates, including its narrow keyboard layout.
    function fit(){
      const rect=body.getBoundingClientRect(),card=panel.getBoundingClientRect();
@@ -224,10 +225,9 @@ export function createChapter(api){
      if(topStage)body.style.setProperty('--baisha-stage-height',body.dataset.opponent==='deep'?'100%':Math.max(0,bounds.top)+'px');
      const layout=battleStageLayout(rect.width,rect.height,bounds.top,0,bounds);
      if(body.dataset.opponent==='deep')layout.foe=dragonBox(layout,bounds,rect.width,rect.height,topStage);
-     for(const [node,r] of [[foe,layout.foe],[hero,layout.player]]){
-       Object.assign(node.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'});
-     }
-     if(team)fitPartyFighters(team,layout.player,bounds.top,bounds.left,bounds.right,0);
+     if(body.dataset.plaza==='mist-stag')layout.foe=stagBox(layout,bounds,rect.width,rect.height,topStage);
+     const r=layout.foe;Object.assign(foe.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'});
+     placeParty(hero,team,active,layout.player,bounds);
      chapterCast?.measure();
    }
    fit();stageObserver=new ResizeObserver(fit);stageObserver.observe(body);stageObserver.observe(panel);
@@ -247,7 +247,7 @@ export function createChapter(api){
  async function battle(notice=''){
    const b=get().battle;if(!b)return;
    const ids=api.party?.members??[];reconcilePartyRound(b,ids,'turn');
-   const active=b.support?.[0];
+   const active=b.turn==='attack'?b.support?.[0]:null;
    const opponent=story(b.id),name=b.id==='empress'?'星翼女帝':opponent?.name??shoreEnemies[b.id].name;
    const body=page(name,'battle'),box=document.createElement('article');
    const art=b.id==='empress'?(b.transformed?zoneById('bridge').beast:zoneById('bridge').human):
@@ -270,7 +270,7 @@ export function createChapter(api){
      // The question view remounts after each answer or meal. Only introduce the boss once.
      const entrance=b.id==='deep'&&lastDragonRound!==b.roundId;
      if(entrance)lastDragonRound=b.roundId;
-     chapterCast=mountChapterCast(body,portrait,hero,opponent??{id:b.id},api.state(),entrance);
+     chapterCast=mountChapterCast(body,portrait,hero,opponent??{id:b.id},api.state(),entrance,active);
    }
    if(notice)line(box,notice);
    const header=dialog.querySelector('header');
@@ -278,7 +278,7 @@ export function createChapter(api){
    button(header,'稍後再來',leaveBattle);
    if(shoreFight){
      showVitals(header,b);
-     shoreStage(body,box,portrait,hero,body.querySelector('.party-chapter-line'));
+     shoreStage(body,box,portrait,hero,body.querySelector('.party-chapter-line'),active);
    }
    const answers=document.createElement('div');
    if(api.presentation){

@@ -1,10 +1,11 @@
 import {prepareCastDrawing} from './adventure-candidate-cast-art.js';
 import {equippedOutfit} from './adventure-model.js';
 import {drawTide,focusDragon} from './adventure-baisha-dragon.js';
+import {hoofShadow} from './adventure-baisha-stage.js';
 
 // All four actors share stage coordinates, so a ray can travel from the mirror
 // surface to the defender even on a rotated tablet. HTML anchors own the layout.
-export function mountChapterCast(body, portrait, heroNode, opponent, state, entrance=false) {
+export function mountChapterCast(body, portrait, heroNode, opponent, state, entrance=false, active=null) {
  const canvas=document.createElement('canvas');
  canvas.dataset.chapterCast='';canvas.ariaHidden='true';
  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;';
@@ -18,7 +19,8 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state, entr
  const foe=actor(portrait,opponent.actor?{kind:'plaza',id:opponent.actor}:{kind:'shore',id:opponent.id});
  const hero=actor(heroNode,{kind:'hero',id:state.companions.active,outfit:equippedOutfit(state)});
  const allies=Array.from(body.querySelectorAll('.party-chapter-line [data-ally]'),node=>actor(node,{kind:'ally',id:node.dataset.ally}));
- const party=[hero,...allies],actors=[foe,...party];
+ const party=[hero,...allies],front=allies.find(p=>p.spec.id===active)||hero;
+ const reserves=party.filter(p=>p!==front),actors=[foe,front,...reserves],paintOrder=[foe,...reserves,front];
  const dragon=foe.spec.kind==='shore'&&foe.spec.id==='deep';
  let arrivalTime=null,shot=null;
  let dead=false,raf=0,last=-Infinity,ratio=1;
@@ -31,7 +33,7 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state, entr
   if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;}
   for(const p of actors){
    const rect=p.node.getBoundingClientRect();
-   const height=Math.min(rect.height*(p===hero?.77:.94),rect.width*1.35,stage.height*.75);
+   const height=Math.min(rect.height*(p===front?(p===hero?.77:.87):.94),rect.width*1.35,stage.height*.75);
    if(!height){p.anchor=null;continue;}
    const y=rect.bottom-stage.top;
    p.anchor={x:rect.left-stage.left+rect.width*.5,y:Math.max(height,Math.min(stage.height,y)),height};
@@ -43,15 +45,16 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state, entr
    last=now;ctx.setTransform(ratio,0,0,ratio,0,0);
    ctx.clearRect(0,0,canvas.width/ratio,canvas.height/ratio);
    if(shot&&!reduced.matches)focusDragon(actors,canvas.width/ratio,canvas.height/ratio,now-shot.start,shot.end-now);
-   for(const p of actors){
+   for(const p of paintOrder){
     if(!p.painter||!p.anchor)continue;
-    const other=p.target||(p===foe?hero:foe);
+    const other=p.target||(p===foe?front:foe);
     const dest=other.focus||other.anchor;
     const target=dest&&{x:dest.x,y:dest.y-dest.height*.53};
     ctx.save();
     try{
      if(p.hitUntil>now)ctx.filter='brightness(1.3)';
      const frame={action:p.action,elapsed:Math.max(0,now-p.since),clock:now,reduced:reduced.matches,anchor:p.focus||p.anchor,target};
+     if(p===foe&&opponent.actor==='mist-stag')hoofShadow(ctx,frame.anchor);
      if(dragon&&p===foe){
       arrivalTime??=now;
       const progress=entrance&&!frame.reduced?Math.min(1,(now-arrivalTime)/1550):1;

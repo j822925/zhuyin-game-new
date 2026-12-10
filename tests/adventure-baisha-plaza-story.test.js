@@ -5,6 +5,7 @@ import {plazaStory,empressCommission} from '../data/baisha-plaza-story.js';
 import {missions} from '../data/baisha-places.js';
 import {CONCEPT_BATTLES} from '../data/concept-battle-catalog.js';
 import {shoreEnemies} from '../data/baisha-enemies.js';
+import {foeLines} from '../data/baisha-challenge-lines.js';
 import {battleStageLayout} from '../adventure-battle-layout.js';
 import {dragonBox,focusDragon} from '../adventure-baisha-dragon.js';
 import {freshState} from '../adventure-model.js';
@@ -30,11 +31,27 @@ test('the first nine encounters retain their Plaza cast and the tidal path uses 
    for(const art of [original.image,original.attackImage,original.reactionsImage,'assets/battle-ipad-v1/'+scene.actor+'.webp'])
     assert.ok(existsSync(new URL('../'+art,import.meta.url)),art);
   }
-  assert.ok(scene.greeting.includes(scene.name));assert.ok(scene.aftermath.length);
+  assert.ok(scene.aftermath.length);
   if(id!=='fog'){assert.ok(scene.request.includes(scene.name));assert.ok(scene.ending.length);}
  }
  assert.ok(empressCommission.some(line=>line.includes(plazaStory.fog.name)));
  assert.ok(plazaStory.deep.ending.includes('中屯'));
+});
+
+test('both casts speak as opponents in solo and party encounters, distinct from the map guide',()=>{
+ for(const cast of [plazaStory,{}]){
+  const seen=new Set();
+  for(const id of Object.keys(missions)){
+   const solo=foeLines(id,cast[id],0),team=foeLines(id,cast[id],1);
+   assert.equal(solo[0],team[0]);assert.notEqual(team[1],solo[1]);assert.deepEqual(team,foeLines(id,cast[id],2));
+   assert.doesNotMatch(solo.join(''),/你們|你帶了夥伴/);
+   for(const line of [...solo,team[1]]){
+    assert.ok(line.length&&line.length<75);assert.ok(!seen.has(line));seen.add(line);
+    assert.doesNotMatch(line,/一起驅散|邀.*夥伴|準備好一起封印|回西嶼/);
+   }
+  }
+ }
+ assert.deepEqual(foeLines('deep',undefined,2),foeLines('deep',plazaStory.deep,2));
 });
 
 test('the dragon fits above or beside the question without taking the party lane',()=>{

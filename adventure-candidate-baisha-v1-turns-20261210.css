@@ -1,0 +1,44 @@
+/* Give the answer its natural height. On a wide screen the cast can stand
+   beside a tall card, so the card does not need a percentage height cap. */
+.baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] > article,
+.baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] > article:has(.study-keys[data-kind=reading]) {
+ flex:0 1 auto; width:min(96%,490px); max-width:98%; max-height:100%; padding:8px 12px;
+ overflow:auto; overscroll-behavior:contain;
+}
+.baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] > article:has(.study-keys[data-kind=reading]) {width:min(98%,520px)}
+.bs-body[data-shore-battle] > article > p {margin:0 0 4px;font-size:clamp(17px,2.65vh,23px);line-height:1.22}
+.bs-body[data-shore-battle] > article > p+p {font-size:clamp(15px,2.15vh,19px)}
+.bs-body[data-shore-battle] .mixed-question > strong {line-height:1.25}
+.bs-body[data-shore-battle] .mixed-question .study-controls:has(.study-ink) {
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(116px,38%);align-items:center;justify-items:center;gap:5px 8px;
+}
+.bs-body[data-shore-battle] .mixed-question .study-controls.study-word-layout {
+ grid-template-areas:"ink word" "ink actions";grid-template-rows:auto auto;
+}
+.bs-body[data-shore-battle] .mixed-question .study-controls .study-ink {
+ width:min(100%,32vh,260px);margin:0;justify-self:center;
+}
+.bs-body[data-shore-battle] .mixed-question .study-controls:has(.study-ink) .study-actions {
+ display:flex;align-content:center;align-self:center;justify-content:center;gap:3px;margin:0;max-width:100%;
+}
+.bs-body[data-shore-battle] .mixed-question .study-actions {position:static}
+.bs-body[data-shore-battle] .mixed-question .study-actions button {margin:0;min-height:42px;font-size:clamp(16px,2.1vh,21px);line-height:1.15;padding:4px 6px}
+.bs-body[data-shore-battle] .mixed-question .study-controls .study-keys[data-kind=reading] {grid-template-columns:repeat(9,minmax(0,1fr))}
+@media (max-height:520px) and (min-width:540px) {
+ .baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] > article,
+ .baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] > article:has(.study-keys[data-kind=reading]) {
+  align-self:flex-end;width:min(59%,550px);padding:3px 7px;
+ }
+ .bs-body[data-shore-battle] > article > p {font-size:16px;margin:0;line-height:1.12}
+ .bs-body[data-shore-battle] > article > p+p {font-size:14px}
+ .bs-body[data-shore-battle] .mixed-question .study-controls .study-ink {width:min(100%,43vh,194px)}
+ .bs-body[data-shore-battle] .mixed-question .study-actions button {min-height:32px;font-size:15px;padding:2px 5px}
+ .bs-body[data-shore-battle] .study-controls:has(.study-keys[data-kind=reading]) {
+  display:grid;grid-template-columns:auto minmax(24px,1fr) auto;grid-template-areas:"listen value actions" "keys keys keys";align-items:center;gap:2px;
+ }
+ .bs-body[data-shore-battle] .study-controls:has(.study-keys[data-kind=reading]) > button {grid-area:listen;min-height:30px;margin:0;padding:1px 3px;font-size:15px}
+ .bs-body[data-shore-battle] .study-controls:has(.study-keys[data-kind=reading]) > output {grid-area:value;font-size:17px}
+ .bs-body[data-shore-battle] .study-controls .study-keys[data-kind=reading] {grid-area:keys;gap:1px}
+ .bs-body[data-shore-battle] .study-controls .study-keys[data-kind=reading] + .study-actions {grid-area:actions;margin:0}
+ .baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] .study-controls .study-keys[data-kind=reading] button {min-height:30px;padding:1px;font-size:18px}
+}
