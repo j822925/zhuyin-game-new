@@ -51,6 +51,9 @@
  .atlas-destinations{max-height:30vh;max-height:30dvh}
  .visited-map-places{grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}
  #visited-map .atlas-pin{width:38px;height:38px;font-size:18px}
+ #visited-map .atlas-viewport[data-overview=true] [data-atlas-point=island]{
+  transform:translate(-50%,-50%) translate(12px,5px);
+ }
 }
 @media(orientation:landscape) and (max-height:600px){
  #visited-map{width:min(calc(100vw - 16px),calc(105vh + 220px));padding:7px}
@@ -58,4 +61,7 @@
  .atlas-body{grid-template-columns:minmax(0,1fr) minmax(140px,26%);gap:8px}
  .atlas-destinations{max-height:64vh}
  #visited-map .atlas-pin{width:38px;height:38px;font-size:18px}
+}
+@media(max-width:360px) and (orientation:portrait){
+ #visited-map{width:calc(100vw - 8px);max-width:calc(100vw - 8px);padding:6px}
 }

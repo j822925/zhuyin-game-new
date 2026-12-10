@@ -7,7 +7,7 @@ const element=(tag,text)=>Object.assign(document.createElement(tag),text===undef
 
 export function createVisitedMap(api){
   const css=element('link');
-  css.rel='stylesheet';css.href=new URL('./adventure-visited-map.css?v=20261210-visitedatlas1',import.meta.url).href;document.head.append(css);
+  css.rel='stylesheet';css.href=new URL('./adventure-visited-map.css?v=20261210-visitedatlas2',import.meta.url).href;document.head.append(css);
   const dialog=element('dialog');dialog.id='visited-map';dialog.setAttribute('aria-labelledby','visited-map-title');
   const head=element('header'),title=element('h2','西嶼地圖'),close=element('button','✕');
   title.id='visited-map-title';close.type='button';close.ariaLabel='收起地圖';close.onclick=()=>dialog.close();

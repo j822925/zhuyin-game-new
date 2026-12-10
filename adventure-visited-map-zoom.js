@@ -24,6 +24,7 @@ export function createVisitedMapZoom(viewport,surface,{plus,minus,reset:resetBut
   scale=next;
   surface.style.transform='translate('+shiftX+'px,'+shiftY+'px) scale('+scale+')';
   viewport.style.setProperty('--atlas-inverse-zoom',String(1/scale));
+  viewport.dataset.overview=String(scale===minZoom);
   plus.disabled=scale>=maxZoom;minus.disabled=scale<=minZoom;
  }
  function zoom(next,from=center(),to=from){
