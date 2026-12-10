@@ -1,19 +1,33 @@
 import { DESTINATIONS } from './adventure-exploration-model.js';
 import { visitedPlaces, rememberPlace, travelPlace } from './adventure-visited-places.js';
+import { ATLAS_IMAGE, atlasPoints, atlasPointId } from './adventure-visited-map-points.js';
+import { createVisitedMapZoom } from './adventure-visited-map-zoom.js';
 
 const element=(tag,text)=>Object.assign(document.createElement(tag),text===undefined?{}:{textContent:text});
 
 export function createVisitedMap(api){
   const css=element('link');
-  css.rel='stylesheet';css.href=new URL('./adventure-visited-map.css?v=20261201-hud1',import.meta.url).href;document.head.append(css);
+  css.rel='stylesheet';css.href=new URL('./adventure-visited-map.css?v=20261210-visitedatlas1',import.meta.url).href;document.head.append(css);
   const dialog=element('dialog');dialog.id='visited-map';dialog.setAttribute('aria-labelledby','visited-map-title');
-  const head=element('header'),title=element('h2','去過的地方'),close=element('button','✕');
+  const head=element('header'),title=element('h2','西嶼地圖'),close=element('button','✕');
   title.id='visited-map-title';close.type='button';close.ariaLabel='收起地圖';close.onclick=()=>dialog.close();
-  const list=element('div');list.className='visited-map-places';
+  const viewport=element('div'),surface=element('div'),art=element('img'),pins=element('div');
+  viewport.className='atlas-viewport';viewport.tabIndex=0;viewport.setAttribute('aria-label','西嶼全島地圖');
+  surface.className='atlas-surface';art.alt='西嶼全島';art.draggable=false;
+  surface.append(art,pins);viewport.append(surface);
+  const controls=element('div');controls.className='atlas-controls';
+  const [minus,reset,plus]=[['−','縮小地圖'],['全島','顯示全島'],['＋','放大地圖']].map(([text,label])=>{
+    const b=element('button',text);b.type='button';b.setAttribute('aria-label',label);controls.append(b);return b;
+  });
+  const zoom=createVisitedMapZoom(viewport,surface,{minus,reset,plus});
+  const panel=element('section'),where=element('h3'),list=element('div');
+  panel.className='atlas-destinations';where.id='atlas-selected';panel.setAttribute('aria-labelledby',where.id);
+  list.className='visited-map-places';panel.append(where,list);
+  const body=element('div');body.className='atlas-body';body.append(viewport,panel);
   const notice=element('p');notice.className='visited-map-note';notice.setAttribute('role','status');
-  head.append(title,close);dialog.append(head,list,notice);document.body.append(dialog);
+  head.append(title,controls,close);dialog.append(head,body,notice);document.body.append(dialog);
   dialog.addEventListener('keydown',e=>e.stopPropagation());
-  let current='',journey=false,version=0,persistTimer;
+  let current='',journey=false,version=0,persistTimer,selected='';
   const known=()=>visitedPlaces(api.state(),globalThis.ForestStudent?.currentState?.gallery);
   function arrived(id,host=null){
     const p=travelPlace(id);
@@ -41,31 +55,60 @@ export function createVisitedMap(api){
     if(api.life()?.atPond)return true;
     return !api.blocked();
   }
-  function render(places){
+  function showGroup(id,places){
+    selected=id;
+    for(const pin of pins.children)pin.setAttribute('aria-pressed',String(pin.dataset.atlasPoint===id));
+    where.textContent=travelPlace(id).name;
     list.replaceChildren();
-    const groups=new Map();
     for(const p of places){
-      if(!groups.has(p.group)){
-        const group=element('section'),label=element('h3',p.group),grid=element('div');
-        group.append(label,grid);list.append(group);groups.set(p.group,grid);
-      }
       const b=element('button');b.type='button';b.dataset.place=p.id;
       const icon=element('span',p.icon);icon.ariaHidden='true';b.append(icon,element('span',p.name));
       if(p.id===current){b.disabled=true;b.append(element('small','目前位置'));}
-      b.onclick=()=>void travel(p.id);groups.get(p.group).append(b);
+      b.onclick=()=>void travel(p.id);list.append(b);
     }
+  }
+  function render(places,checkingPeers=false){
+    const groups=new Map();
+    for(const p of places){
+      const id=atlasPointId(p);
+      if(!groups.has(id))groups.set(id,[]);
+      groups.get(id).push(p);
+    }
+    const here=places.find(p=>p.id===current);
+    const currentPin=here&&atlasPointId(here);
+    if(!groups.has(selected))selected=currentPin||groups.keys().next().value;
+    pins.replaceChildren();
+    for(const {id,x,y} of atlasPoints){
+      const destinations=groups.get(id);
+      if(!destinations)continue;
+      const place=travelPlace(id),pin=element('button',place.icon);
+      pin.type='button';pin.className='atlas-pin';pin.dataset.atlasPoint=id;
+      pin.style.left=x+'%';pin.style.top=y+'%';
+      pin.dataset.here=String(id===currentPin);
+      pin.dataset.label=place.name;
+      pin.setAttribute('aria-label',place.name+(id===currentPin?'，目前所在區域':''));
+      pin.title=place.name;
+      pin.onclick=()=>{
+        if(destinations.length===1&&destinations[0].id!==current&&!(id==='harbor'&&checkingPeers)){void travel(destinations[0].id);return;}
+        showGroup(id,destinations);
+      };
+      pins.append(pin);
+    }
+    if(selected)showGroup(selected,groups.get(selected));
   }
   async function open(){
     if(dialog.open||!canUse())return;
     api.stop();api.expedition()?.pauseTravel?.();api.shop()?.pauseTravel?.();api.visits()?.pauseTravel?.();
     const call=++version,all=known();
     const peers=all.filter(p=>p.peer);
-    notice.textContent='';render(all.filter(p=>!p.peer));dialog.showModal();
+    selected='';notice.textContent='';if(!art.hasAttribute('src'))art.src=ATLAS_IMAGE;
+    const localPlaces=all.filter(p=>!p.peer);
+    render(localPlaces,peers.length>0);dialog.showModal();zoom.reset();
     if(!peers.length)return;
     try{
       const allowed=await api.visits().openPeers();
       if(dialog.open&&version===call)render(all.filter(p=>!p.peer||allowed.includes(p.peer)));
-    }catch{if(dialog.open&&version===call)notice.textContent='暫時無法確認同學的小島是否開放。';}
+    }catch{if(dialog.open&&version===call){render(localPlaces);notice.textContent='暫時無法確認同學的小島是否開放。';}}
   }
   function land(gate){
     const scene=api.scene();Object.assign(scene.player,gate.entry,{moving:false});Object.assign(scene.camera,gate.entry);

@@ -5,6 +5,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 import {freshState} from '../adventure-model.js';
+import {atlasPointId} from '../adventure-visited-map-points.js';
 
 const root=path.resolve(import.meta.dirname,'..');
 const req=createRequire(import.meta.url);
@@ -57,7 +58,11 @@ test('a saved map opens real rooms, stores, regional houses and accessible class
     };
     const map=page.locator('#visited-map'),item=id=>map.locator('[data-place="'+id+'"]');
     const use=async(button,id)=>{
-      await page.locator(button).click();await item(id).click();await arrival(id);
+      await page.locator(button).click();
+      const pin=map.locator('[data-atlas-point="'+atlasPointId(id)+'"]');
+      await pin.click();
+      if(await map.isVisible())await item(id).click();
+      await arrival(id);
     };
     await arrival('forest');
     // Enter the child's home naturally, then check that it becomes a return destination.
@@ -68,8 +73,10 @@ test('a saved map opens real rooms, stores, regional houses and accessible class
     await use('#expedition .visited-map-open','shop:region-bud');
     await use('#island-shop .visited-map-open','room');
     await page.locator('#trail-open').click();
-    await item('peer:999991:bedroom').waitFor();assert.equal(await item('peer:999992:room').count(),0);
-    await item('peer:999991:bedroom').click();await arrival('peer:999991:bedroom');
+    await map.locator('[data-atlas-point="harbor"]').click();
+    assert.equal(await item('peer:999992:room').count(),0);
+    if(await map.isVisible())await item('peer:999991:bedroom').click();
+    await arrival('peer:999991:bedroom');
     await use('#island-visits .visited-map-open','forest');
     await use('#trail-open','gallery');
     await use('.gallery-room .visited-map-open','pond');
