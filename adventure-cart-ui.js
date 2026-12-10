@@ -8,7 +8,7 @@ import {FURNITURE,OUTFITS,eligibility} from './adventure-model.js';
 import {DESTINATIONS,unlockDestination,SEEDS} from './adventure-exploration-model.js';
 import {ensureHomeArt} from './adventure-home-art.js?v=20261010-light2';
 import {drawFurnitureThumb} from './adventure-room.js';
-import {drawDoll} from './adventure-art.js?v=20261010-light2';
+import {createClothingPicture} from './adventure-clothing-picture.js';
 import {WALLPAPERS,ensureWallpaperThumbs} from './adventure-wallpaper.js';
 import {lifeStamp} from './adventure-life-art.js';
 import {cartItem,shopIsOpen,quoteCart,checkoutCart} from './adventure-cart-model.js';
@@ -17,11 +17,12 @@ import {checkoutSound} from './adventure-shop-sound.js';
 import {HOME_STYLES} from './data/home-furniture.js';
 export function createShop(api){
  const dialog=document.createElement('dialog');dialog.id='island-shop';dialog.className='cart-shop';dialog.setAttribute('aria-label','島上商店');document.body.append(dialog);
+ const preview=document.createElement('dialog');preview.id='clothing-preview';preview.setAttribute('aria-labelledby','clothing-preview-title');document.body.append(preview);
  let active=null,category='furniture',style='daisy',version=0,mode='buy',baskets={buy:[],sell:[]},filter='all',goodsQuery='',goodsShow='all',stage='welcome',notice='',committing=false,onReturn=null,observers=[];
  const s=()=>api.state(),basket=()=>baskets[mode],near=()=>active&&(active.zone?s().expedition.active===active.zone&&!!s().expedition.runs[active.zone]&&!s().expedition.runs[active.zone].battle:api.scene()?.area==='island'&&Math.hypot(api.scene().player.x-active.entry.x,api.scene().player.y-active.entry.y)<100);
  const room=createShopRoom({...api,name:()=>active?.name||'商店',leave:close,trade:()=>{stage='browse';notice='';void render();}});
  function disconnect(){observers.forEach(o=>o.disconnect());observers=[];}
- function close(){version++;disconnect();room.unmount();dialog.close();active=null;baskets={buy:[],sell:[]};api.stop();const callback=onReturn;onReturn=null;if(callback)callback();else api.travel?.arrived(api.scene()?.area);}
+ function close(){if(preview.open)preview.close();version++;disconnect();room.unmount();dialog.close();active=null;baskets={buy:[],sell:[]};api.stop();const callback=onReturn;onReturn=null;if(callback)callback();else api.travel?.arrived(api.scene()?.area);}
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  function fail(reason){checkoutSound(false);notice=reason;void render();}
  function commit(fn){
@@ -35,6 +36,24 @@ export function createShop(api){
  async function open(id){if(api.blocked())return;active=DESTINATIONS.find(x=>x.id===id&&x.kind==='shop');if(!active||!near()){active=null;return;}api.stop();resetTrade();stage=shopIsOpen(s(),id)?'room':'welcome';category=id==='furniture'?'furniture':id==='clothes'?'clothes':'seeds';dialog.showModal();await render(true);}
  async function openRegion(id,returned){if(dialog.open)return false;const shop=zoneShop(id);if(!shop||s().expedition.active!==shop.zone||!s().expedition.runs[shop.zone]||s().expedition.runs[shop.zone].battle)return false;active=shop;onReturn=returned;api.stop();resetTrade();stage='room';category='regional';dialog.showModal();await render(true);return true;}
  function btn(text,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=text;b.className=cls;b.onclick=fn;return b;}
+ function previewClothes(item,inventory,locked,roleLocked,count){
+  if(preview.open)return;
+  const name=document.createElement('h2');name.id='clothing-preview-title';name.textContent=item.name;
+  const closePreview=btn('✕',()=>preview.close());closePreview.setAttribute('aria-label','關閉服飾大圖');
+  const head=document.createElement('header');head.append(name,closePreview);
+  const role=islandRole(item.character)?.name;
+  const info=document.createElement('p');info.textContent=[role,inventory?'持有 '+count+' 件':'售價 ✦ '+item.price].filter(Boolean).join(' · ');
+  const actions=document.createElement('footer');
+  if(!locked){
+   if(inventory)info.textContent+=' · 賣出 ✦ '+item.sellPrice;
+   actions.append(btn(inventory?'加入賣出籃':'加入購物籃',()=>{preview.close();add(item);},'primary'));
+  }else{
+   const reason=inventory?(item.sellReason||(mode==='buy'?'已擁有':'暫時無法賣出')):roleLocked?'先解鎖'+role:count?'已擁有':'切換到買入即可選購';
+   const note=document.createElement('small');note.textContent=reason;actions.append(note);
+  }
+  preview.replaceChildren(head,createClothingPicture(item,api.art(),{large:true}),info,actions);preview.showModal();
+ }
+ preview.addEventListener('keydown',e=>e.stopPropagation());
  function items(){if(category==='regional')return active.products.map(p=>cartItem(p.kind,p.id)).filter(Boolean);if(category==='furniture')return FURNITURE.filter(f=>!f.starter&&!f.zoneShop&&!f.giftOnly&&f.style===style).map(f=>({...f,kind:'furniture'}));if(category==='wallpaper')return WALLPAPERS.filter(w=>w.price>0).map(w=>({...w,kind:'wallpaper'}));if(category==='clothes')return OUTFITS.filter(o=>o.price>0&&o.character).map(o=>({...o,kind:'clothes'}));return [...Object.entries(SEEDS).map(([id,item])=>({...item,id,kind:'seeds'})),...Object.entries(BAITS).map(([id,item])=>({...item,id,kind:'bait'}))];}
  function lineItem(line){return mode==='sell'?inventoryItems(s(),active.id).find(v=>v.kind===line.kind&&v.id===line.id):cartItem(line.kind,line.id);}
  const price=item=>mode==='sell'?item?.sellPrice||0:item?.price||0;
@@ -68,13 +87,13 @@ export function createShop(api){
   if(!list.length){grid.innerHTML='<p class="cart-empty">'+(inventory?'這個分類目前沒有物品':'沒有符合條件的商品，試試其他字詞或改選全部商品。')+'</p>';return;}
   const observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);void draw(e.target,list[Number(e.target.dataset.index)]);}}, {root:grid,rootMargin:'80px'});observers.push(observer);
   async function draw(b,item){const cv=b.querySelector('canvas');if(!cv)return;try{
+   if(item.kind==='clothes'){cv.replaceWith(createClothingPicture(item,api.art()));return;}
    if(item.thumb){const image=new Image();image.alt='';image.style.cssText='width:100%;height:100%;object-fit:contain';image.src=item.thumb;await image.decode();if(token===version)cv.replaceWith(image);return;}
    if(item.kind==='furniture')await ensureHomeArt(api.art(),[item.atlas].filter(Boolean));
    if(['meal','fish','harvest','seeds'].includes(item.kind))await ensureHomeArt(api.art(),[(item.kind==='fish'?FISH[item.id]:['harvest','seeds'].includes(item.kind)?CROPS[item.id]:item)?.atlas].filter(Boolean));
    if(item.kind==='wallpaper')await ensureWallpaperThumbs(api.art(),[item.id]);
    if(token!==version||!dialog.open)return;
    if(item.kind==='furniture')drawFurnitureThumb(cv,api.art(),item.id);
-   else if(item.kind==='clothes')drawDoll(cv,api.art(),{outfit:item.id,wand:false});
    else if(item.kind==='meal')lifeStamp(cv.getContext('2d'),api.art()[item.atlas||'cooking'],item.art,100,166,140,186);
    else if(['fish','harvest','seeds'].includes(item.kind)){const definition=item.kind==='fish'?FISH[item.id]:CROPS[item.id];lifeStamp(cv.getContext('2d'),api.art()[definition?.atlas||(item.kind==='fish'?'fish':'life')],definition?.art,100,166,140,186);}
    else if(item.kind==='wallpaper')cv.getContext('2d').drawImage(api.art().wallpaperThumbs[item.id],0,20,200,125);
@@ -83,7 +102,9 @@ export function createShop(api){
    const count=ownedQuantity(s(),item.kind,item.id),selected=mode===(inventory?'sell':'buy')?(baskets[mode].find(l=>l.kind===item.kind&&l.id===item.id)?.quantity||0):0;
    const roleLocked=item.kind==='clothes'&&eligibility(s(),item.id)==='role-locked';
    const locked=inventory?mode!=='sell'||!!item.sellReason:mode==='sell'||roleLocked||(count>0&&!['seeds','meal','bait','furniture'].includes(item.kind));
-   const b=btn('',()=>add(item),'trade-slot'+(selected?' selected':''));b.dataset.index=i;b.dataset[inventory?'inventoryItem':'shopItem']=item.id;b.disabled=locked;
+   const clothing=item.kind==='clothes';
+   const b=btn('',clothing?()=>previewClothes(item,inventory,locked,roleLocked,count):()=>add(item),'trade-slot'+(selected?' selected':''));b.dataset.index=i;b.dataset[inventory?'inventoryItem':'shopItem']=item.id;b.disabled=locked&&!clothing;
+   if(clothing){b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-label','查看'+item.name+'大圖');}
    const icon=item.kind==='seeds'?'🌱':item.icon||'🐟';
    b.innerHTML=`<div class="trade-picture">${item.kind==='bait'?'<span class="trade-icon">'+(item.icon||icon)+'</span>':'<canvas width="200" height="170" aria-hidden="true"></canvas>'}<b class="trade-count">${inventory?'× '+count:'持有 '+count}</b></div><span class="trade-name">${item.name}${item.kind==='seeds'?'種子':''}</span><small>${inventory?(item.sellReason||(item.sellableQuantity<count?'可賣 '+item.sellableQuantity+' 件 · ':'')+'賣出 ✦ '+item.sellPrice):'✦ '+item.price}</small>${selected?'<em>籃內 '+selected+'</em>':''}`;
    if(!inventory&&roleLocked)b.querySelector('small').textContent='🔒 先解鎖'+(islandRole(item.character)?.name||'夥伴')+' · ✦ '+item.price;
@@ -95,7 +116,7 @@ export function createShop(api){
  async function render(reset=false){
   if(!active||!dialog.open)return;
   const scrolls=Object.fromEntries([...dialog.querySelectorAll('[data-scroll]')].map(e=>[e.dataset.scroll,[e.scrollTop,e.scrollLeft]]));
-  room.unmount();disconnect();const token=++version;dialog.dataset.stage=stage;dialog.dataset.mode=mode;dialog.dataset.regional=String(!!active.zone);dialog.style.setProperty('--shop-room',`url("${getShopRoomArt(active.id).src}")`);
+  room.unmount();disconnect();const token=++version;dialog.dataset.stage=stage;dialog.dataset.mode=mode;dialog.dataset.shop=active.id;dialog.dataset.regional=String(!!active.zone);dialog.style.setProperty('--shop-room',`url("${getShopRoomArt(active.id).src}")`);
   dialog.innerHTML=`<header><h2>${active.icon} ${active.name}</h2><strong aria-label="持有星幣">✦ ${s().stars}</strong><nav></nav></header><p class="cart-notice" role="status">${notice||'上方選商品，下方看持有物；確認後才會交易。'}</p><div class="cart-layout"><section class="shop-content"></section><aside class="cart-basket"></aside></div>`;
   const nav=dialog.querySelector('header nav'),body=dialog.querySelector('.shop-content'),aside=dialog.querySelector('aside');
   if(stage!=='room'&&shopIsOpen(s(),active.id)){
@@ -115,6 +136,10 @@ export function createShop(api){
   body.innerHTML='<section class="trade-panel merchant-panel"><h3>🏪 商店貨品 <small>點選加入購物籃</small></h3><nav class="trade-filters" data-scroll="goods-tabs"></nav></section><section class="trade-panel inventory-panel"><h3>🎒 我的持有物 <small></small></h3><nav class="trade-filters" data-scroll="inventory-tabs"></nav></section>';
   const merchant=body.children[0],owned=body.children[1],tabs=merchant.querySelector('nav'),invTabs=owned.querySelector('nav');
   merchant.querySelector('h3 small').textContent=mode==='sell'?'切換「買入」即可選購':'點選加入購物籃';owned.querySelector('h3 small').textContent=mode==='sell'?'點選加入賣出籃':'買好後會出現在這裡';
+  if(active.id==='clothes'){
+   merchant.querySelector('h3 small').textContent='點服裝看大圖';
+   owned.querySelector('h3 small').textContent=mode==='sell'?'看大圖後可加入賣出籃':'點服裝看大圖';
+  }
   if(active.id==='furniture'){
    for(const [id,label]of [['furniture','🪑 家具'],['wallpaper','🏠 室內風格']])tabs.append(btn(label,()=>{category=id;void render();},id===category?'primary':''));
    if(category==='furniture')for(const v of HOME_STYLES)tabs.append(btn(v.name,()=>{style=v.id;void render();},v.id===style?'primary':''));

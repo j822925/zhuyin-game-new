@@ -29,3 +29,43 @@
 #island-shop.cart-shop nav{margin:0;flex-wrap:nowrap}
 #island-shop.cart-shop header nav button[aria-pressed="true"]{background:#385c48;border-color:#385c48;color:#fffef6}
 @media(max-width:1000px){#island-shop.cart-shop>header{padding:8px}#island-shop.cart-shop>header h2{font-size:20px}}
+
+/* Clothing silhouettes need room for the whole outfit. */
+#island-shop[data-shop=clothes] .trade-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+#island-shop[data-shop=clothes] .trade-slot{padding:7px 6px 9px}
+#island-shop[data-shop=clothes] .trade-picture{height:clamp(112px,13vw,178px)}
+#island-shop[data-shop=clothes] .trade-name{font-size:1rem;font-weight:650}
+.clothing-picture{display:grid;place-items:center;min-width:0;min-height:0;width:100%;height:100%}
+.clothing-picture>img,.clothing-picture>canvas,#island-shop[data-shop=clothes] .trade-picture .clothing-picture>*{
+ display:block;width:100%;height:100%;object-fit:contain;min-height:0;
+}
+#clothing-preview{
+ box-sizing:border-box;width:min(510px,94vw);max-height:93vh;max-height:93dvh;overflow:auto;
+ margin:auto;padding:14px;color:#345543;background:#fff9ed;border:1px solid #c8b590;border-radius:19px;
+}
+#clothing-preview[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#clothing-preview header,#clothing-preview footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#clothing-preview h2{margin:0;font-size:1.22rem}
+#clothing-preview .clothing-picture{
+ height:clamp(120px,51vh,420px);height:clamp(120px,51dvh,420px);
+ background:radial-gradient(ellipse at 50% 75%,#ede6d3,#faf6eb 68%);border-radius:12px;
+}
+#clothing-preview p{margin:2px 0;font-size:1rem}
+#clothing-preview footer{justify-content:flex-end}
+#clothing-preview button{min-width:44px;min-height:44px;font:inherit;border:1px solid #a7b198;border-radius:10px;color:#335341;background:#fffdf4;cursor:pointer}
+#clothing-preview button.primary{padding:6px 18px;background:#365c47;color:#fffdf5}
+#clothing-preview::backdrop{background:#17251fcc}
+@media(max-width:1100px){#island-shop[data-shop=clothes] .trade-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){#island-shop[data-shop=clothes] .trade-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px) and (orientation:portrait){
+ #island-shop[data-shop=clothes] .cart-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+ #island-shop[data-shop=clothes] .shop-content{display:flex;flex-direction:column;overflow-y:auto}
+ #island-shop[data-shop=clothes] .trade-panel{flex:none;height:clamp(230px,36dvh,320px);box-sizing:border-box}
+ #island-shop[data-shop=clothes] .cart-basket{max-height:23vh;max-height:23dvh;overflow-y:auto}
+ #island-shop[data-shop=clothes] .cart-basket h2{font-size:1rem}
+ #island-shop[data-shop=clothes] .cart-lines{flex:none;max-height:80px}
+ #island-shop[data-shop=clothes] .cart-empty{margin:0}
+ #island-shop[data-shop=clothes] .cart-summary{display:flex;flex-flow:row wrap;align-items:center;gap:5px}
+ #island-shop[data-shop=clothes] .cart-summary button{margin-left:auto}
+ #island-shop[data-shop=clothes] .trade-picture{height:110px}
+}
