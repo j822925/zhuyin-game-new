@@ -2,7 +2,7 @@ import {currentClass,classStorageKey,classUrl} from './class-context.js?v=202610
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {createHandwriting} from './hanzi-handwriting.js?v=20261127-alltrace1';
 import {writingPrompt,syllable,phoneticFeedback} from './guided-prompt.js';
-import {showRewardPictures} from './guided-reward-view.js?v=20261129-classprizes2';
+import {showRewardPictures,rewardLabel} from './guided-reward-view.js?v=20261210-coastmenu1';
 import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
 const $=id=>document.getElementById(id), labels={copy:'照著範例寫',write:'看注音寫國字',read:'看國字寫注音',listen:'聽國字拼注音',math:'算算看'};
 const endpoint=['localhost','127.0.0.1'].includes(location.hostname)?location.origin:'https://zhuyin-api.j822925.workers.dev';
@@ -14,7 +14,7 @@ let visit,activitySeq=0,lastActivity;
 let plan,state,board,input='',tone='',busy=false,frame=0,replayId=0,lastInk=null,waiting=false,pending=null,generation=0,soundId=0;
 $('home').href=classUrl(currentClass==='grade2'?'grade2.html':'index.html');
 async function api(op,data={}){
- if(preview){const {trial}=await import('./guided-trial.js?v=20261129-classprizes2');return trial(op,data);}
+ if(preview){const {trial}=await import('./guided-trial.js?v=20261210-coastmenu1');return trial(op,data);}
  const session=sessions.read();
  if(!owner||session?.seat!==owner.seat||session?.token!==owner.token||session.expires<=Date.now())throw Error('請回學習廣場登入，再進入課堂練習。');
  const res=await fetch(new URL('/hanzi/guided-'+op,endpoint),{method:'POST',cache:'no-store',keepalive:op==='activity',headers:{Authorization:'Bearer '+session.token,'Content-Type':'application/json'},body:JSON.stringify({...data,classId:currentClass}),signal:AbortSignal.timeout(16000)});
@@ -84,7 +84,7 @@ function controls(){
 function top(){ $('title').textContent=state.title;$('progress').textContent='第 '+Math.min(state.position+1,state.total)+'／'+state.total+' 題';$('score').textContent='目前可得 '+state.score+' 分';}
 async function render(){
  clean();$('status').textContent='';if(state.completed){screen('result');$('final').textContent='練習完成！ '+state.score+' 分';const reward=state.reward;
- const awards=(reward?.items||[]).map(item=>item.kind==='meal'?'完成獎：'+item.name+'（補 '+item.energy+'% 體力）':'滿分加贈：'+item.name);
+ const awards=(reward?.items||[]).map(rewardLabel);
  if(!awards.length&&reward?.name)awards.push('滿分禮物：'+reward.name);
  if(awards.length)awards.push(preview?'教師試玩，獎品僅供示範。':reward.mail?'到探險島的禮物信箱領取。':'已放進探險島的收藏。');
  $('gift').textContent=awards.join('　');showRewardPictures($('reward-pictures'),reward);return;}

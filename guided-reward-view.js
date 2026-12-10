@@ -1,7 +1,14 @@
-import {CLASS_ART} from './data/guided-prize-art.js?v=20261129-classprizes2';
-import {CLASS_FURNITURE,CLASS_MEALS} from './data/guided-rewards.js?v=20261129-classprizes2';
+import {CLASS_ART} from './data/guided-prize-art.js?v=20261210-coastmenu1';
+import {CLASS_FURNITURE,CLASS_MEALS} from './data/guided-rewards.js?v=20261210-coastmenu1';
 
 const current=new Map([...CLASS_MEALS,...CLASS_FURNITURE].map(item=>[item.id,item]));
+// Older saved receipts may have only a name and energy. Use the current recipe if present.
+export function rewardLabel(item){
+  if(item.kind!=='meal')return '滿分加贈：'+item.name;
+  const recipe=current.get(item.id)||item;
+  const stats=[['體力',recipe.energy],['生命',recipe.hp]].filter(([,value])=>Number.isFinite(value)).map(([name,value])=>name+' +'+value);
+  return '完成獎：'+item.name+(stats.length?'（'+stats.join('、')+'）':'');
+}
 const images=new Map();
 function loadImage(src){
   if(!images.has(src)){

@@ -1,6 +1,65 @@
 import {COLLECTION_SHOP_FOODS} from './collection-foods.js';
+const coastMenu = [
+ [
+  "star-potato",
+  "海星烤薯餅",
+  "sand",
+  8,
+  58,
+  13,
+  "兩塊金黃海星，用薯泥烤出酥酥的角。"
+ ],
+ [
+  "tide-tofu",
+  "潮池海菜豆腐湯",
+  "sand",
+  10,
+  48,
+  50,
+  "碗裡的海菜像小小潮池，白豆腐軟嫩好入口。"
+ ],
+ [
+  "sail-pancake",
+  "風帆蔥蛋餅",
+  "sand",
+  12,
+  82,
+  27,
+  "摺好的蔥蛋餅，撐起一面起司小風帆。"
+ ],
+ [
+  "cactus-sorbet",
+  "仙人掌果雪酪",
+  "shell",
+  12,
+  58,
+  56,
+  "用仙人掌果皮當小碗，舀一口粉紅色的果冰。"
+ ],
+ [
+  "shell-cake",
+  "貝殼奶油小蛋糕",
+  "shell",
+  14,
+  88,
+  45,
+  "小蛋糕烤出一道道貝殼紋，咬下去有奶油香。"
+ ],
+ [
+  "squid-vermicelli",
+  "小管米粉湯",
+  "shell",
+  16,
+  90,
+  65,
+  "細細的米粉配上小管圈，盛在暖呼呼的湯裡。"
+ ]
+];
+export const coastMenuFor = zone => coastMenu.filter(row=>row[2]===zone).map(([key])=>({kind:'meal',id:'coast-'+key}));
+const newPortions=Object.fromEntries(coastMenu.map(([key,name,,price,energy,hp,description],art)=>
+ ['coast-'+key,{name,price,energy,hp,description,atlas:'coastMarket',art,ingredients:{},buyOnly:true}]));
 // Shop portions reuse cooking artwork but cannot be crafted for free.
-export const SHOP_FOODS={...COLLECTION_SHOP_FOODS,
+export const SHOP_FOODS={...COLLECTION_SHOP_FOODS,...newPortions,
  sandSoup:{name:'暖沙大碗蔬菜湯',price:10,energy:65,hp:42,art:2,ingredients:{},buyOnly:true,description:'滿滿一大碗暖湯，湯匙一舀就有蔬菜。'},
  sandFish:{name:'海風烤魚套餐',price:14,energy:85,hp:49,art:3,ingredients:{},buyOnly:true,description:'海邊小店的烤魚，魚皮香，魚肉嫩。'},
  shellCorn:{name:'銀貝香甜玉米餐',price:12,energy:75,hp:30,art:4,ingredients:{},buyOnly:true,description:'在銀貝小店盛上一大份金黃的甜玉米。'},
