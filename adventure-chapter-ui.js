@@ -3,6 +3,8 @@ import {partyFigure,fitPartyFighters} from './adventure-party-art.js';
 import {battleStageLayout} from './adventure-battle-layout.js';
 import {shoreEnemies} from './data/baisha-enemies.js';
 import {reconcilePartyRound} from './adventure-travel-party.js';
+import {foodVitals,foodChangeText} from './adventure-food-details.js';
+import {decayEnergy} from './adventure-food-model.js';
 import {fillBattleFoodGrid} from './adventure-battle-food-ui.js';
 import {playerStats} from './adventure-expedition-model.js';
 import {neighborhoods,regionalBattleArt} from './data/island-neighborhoods.js';
@@ -188,22 +190,23 @@ export function createChapter(api){
    const head=document.createElement('header'),title=document.createElement('h2');
    title.textContent='🎒 食物背包';head.append(title);bag.append(head);
    button(head,duel?'回到切磋':'回到戰鬥',closeFood);
-   const maxHP=playerStats(state.expedition.level).hp;
+   decayEnergy(state.life.nutrition);const vitals=foodVitals(state,b.heroHP),maxHP=vitals.maxHP;
    line(bag,'♥ 生命 '+b.heroHP+'／'+maxHP+'　體力 '+state.life.nutrition.energy+'／100');
-   line(bag,'料理補一半生命，原食材補一成。吃一份會用掉這個攻擊回合。');
+   line(bag,'吃一份可以補體力和生命，會用掉這個攻擊回合。');
    const notice=line(bag,'');notice.setAttribute('role','status');
    const grid=document.createElement('div');grid.className='exp-food-grid';bag.append(grid);
    fillBattleFoodGrid(grid,state.life,api.art?.(),(id,cooked)=>{
      if(foodBag!==bag||!bag.open||get().battle?.roundId!==b.roundId)return;
+     decayEnergy(state.life.nutrition);const before=foodVitals(state,b.heroHP);
      const result=eatChapterFood(api.state(),id,cooked,api.save,journey);
      if(result==='used'){
        const after=get().battle;
        api.changed?.();
-       void battle('吃好了！生命 '+after.heroHP+'／'+maxHP+'。輪到對手出招。');
+       void battle('吃好了！'+foodChangeText(before,foodVitals(api.state(),after.heroHP))+'。輪到對手出招。');
      }else if(result==='save-failed')notice.textContent='還沒存好，食物仍在背包裡。請再試一次。';
      else if(result==='defend')notice.textContent='這回合先防禦，輪到我方攻擊時可以吃。';
      else notice.textContent=result==='full'?'生命和體力都補滿了。':'背包裡已經沒有這份食物了。';
-   });
+   },vitals,b.turn==='attack');
    if(!grid.childElementCount)notice.textContent='背包裡還沒有食物。';
    else if(b.turn!=='attack')notice.textContent='這回合先防禦，輪到我方攻擊時可以吃。';
    bag.addEventListener('cancel',e=>{e.preventDefault();closeFood();});

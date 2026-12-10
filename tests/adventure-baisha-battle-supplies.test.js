@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {freshState} from '../adventure-model.js';
+import {RAW_FOOD,RECIPES} from '../adventure-food-model.js';
 import {beginChallenge,cleanChapter,currentChapter,eatChapterFood,freshChapter} from '../adventure-chapter-model.js';
 import {missions} from '../data/baisha-places.js';
 
@@ -22,7 +23,7 @@ for(const journey of [false,true])test('every Baisha encounter saves a serving w
     assert.deepEqual(state,before);
     const get=()=>currentChapter(state.chapter,journey);
     assert.equal(eatChapterFood(state,'soup',true,()=>true,journey),'used');
-    assert.equal(get().battle.heroHP,207);
+    assert.equal(get().battle.heroHP,40+RECIPES.soup.hp);
     assert.equal(state.life.nutrition.meals.soup,0);
     assert.equal(get().battle.turn,'defend');assert.equal(get().battle.support,undefined);
     assert.equal(get().battle.question,null);assert.equal(get().battle.roundId,round);
@@ -32,7 +33,7 @@ for(const journey of [false,true])test('every Baisha encounter saves a serving w
     assert.deepEqual(cleanChapter(get()).battle,get().battle);
     get().battle.turn='attack';
     assert.equal(eatChapterFood(state,'carrot',false,()=>true,journey),'used');
-    assert.equal(get().battle.heroHP,241);
+    assert.equal(get().battle.heroHP,40+RECIPES.soup.hp+RAW_FOOD.carrot.hp);
     assert.deepEqual(state.expedition,before.expedition);
     if(journey)assert.equal(state.chapter.battle,null);
   }

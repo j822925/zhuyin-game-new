@@ -1,14 +1,14 @@
 const dishes = [
-  ['berry-crescent', '藍莓月牙鬆餅', 70, '彎彎的鬆餅像月亮，配著酸甜的小藍莓。'],
-  ['sushi-boat', '海苔小船壽司', 85, '海苔圍著白飯，做成一艘小船。'],
-  ['pumpkin-lion', '南瓜小獅飯糰', 95, '金黃的南瓜飯糰，捏成小獅子的模樣。'],
-  ['tomato-pinwheel', '番茄風車蛋捲', 80, '蛋捲和番茄排成了小風車。'],
-  ['corn-cloud', '玉米雲朵蒸糕', 75, '玉米蒸糕軟綿綿，像一朵小雲。'],
-  ['berry-book', '草莓書本三明治', 90, '兩片麵包夾著草莓，像合起來的小書。'],
-  ['turtle-bread', '抹茶小龜麵包', 85, '小烏龜的麵包殼，帶著淡淡的茶香。'],
-  ['sunflower-jelly', '柚香向日葵果凍', 70, '花朵形的果凍，輕輕一動就搖呀搖。'],
-  ['fish-pastry', '小魚紅豆燒', 80, '掰開小魚形的餅皮，裡面是甜紅豆。'],
-  ['pepper-pasta', '彩椒螺旋麵盅', 100, '捲捲的麵條裡，拌著一塊塊彩椒。']
+  ['berry-crescent', '藍莓月牙鬆餅', 70, 55, '彎彎的鬆餅像月亮，配著酸甜的小藍莓。'],
+  ['sushi-boat', '海苔小船壽司', 85, 46, '海苔圍著白飯，做成一艘小船。'],
+  ['pumpkin-lion', '南瓜小獅飯糰', 95, 53, '金黃的南瓜飯糰，捏成小獅子的模樣。'],
+  ['tomato-pinwheel', '番茄風車蛋捲', 80, 57, '蛋捲和番茄排成了小風車。'],
+  ['corn-cloud', '玉米雲朵蒸糕', 75, 46, '玉米蒸糕軟綿綿，像一朵小雲。'],
+  ['berry-book', '草莓書本三明治', 90, 56, '兩片麵包夾著草莓，像合起來的小書。'],
+  ['turtle-bread', '抹茶小龜麵包', 85, 47, '小烏龜的麵包殼，帶著淡淡的茶香。'],
+  ['sunflower-jelly', '柚香向日葵果凍', 70, 66, '花朵形的果凍，輕輕一動就搖呀搖。'],
+  ['fish-pastry', '小魚紅豆燒', 80, 51, '掰開小魚形的餅皮，裡面是甜紅豆。'],
+  ['pepper-pasta', '彩椒螺旋麵盅', 100, 62, '捲捲的麵條裡，拌著一塊塊彩椒。']
 ];
 const furnishings = [
   ['pencil-stool', '鉛筆小木凳', 84, 76, 46],
@@ -25,28 +25,28 @@ const furnishings = [
 const mealSheets = [
   ['classMeals', dishes],
   ['classSnacksA', [
-    ['pineapple-square','鳳梨小方酥',85,'方方的酥皮裡，包著酸甜的鳳梨。'],
-    ['pearl-pudding','黑糖珍珠奶酪',90,'滑滑的奶酪配黑糖，一匙還能舀到小珍珠。'],
-    ['sesame-bun','芝麻螺旋花捲',85,'香香的芝麻藏在一圈圈的麵皮裡。'],
-    ['orange-agar','橘瓣寒天',70,'透亮的寒天裡，看得到一瓣瓣橘子。'],
-    ['bear-paw-cookie','可可熊掌餅',80,'可可餅乾像小熊的腳印，咬一口脆脆的。'],
-    ['taro-bites','香芋小丸子',90,'小丸子圓滾滾，每一口都有芋頭香。'],
-    ['lemon-honey-cake','蜂蜜檸檬蛋糕',95,'軟軟的蛋糕，有蜂蜜的甜和檸檬的酸。'],
-    ['apple-rose-tart','蘋果玫瑰塔',100,'薄薄的蘋果片，在餅皮裡開成一朵花。'],
-    ['red-bean-dorayaki','紅豆銅鑼燒',90,'兩片圓圓的餅，中間夾著軟甜的紅豆。'],
-    ['nori-rice-bars','海苔米香棒',75,'一粒粒米香碰上海苔，咬起來喀啦喀啦。']
+    ['pineapple-square','鳳梨小方酥',85,55,'方方的酥皮裡，包著酸甜的鳳梨。'],
+    ['pearl-pudding','黑糖珍珠奶酪',90,72,'滑滑的奶酪配黑糖，一匙還能舀到小珍珠。'],
+    ['sesame-bun','芝麻螺旋花捲',85,45,'香香的芝麻藏在一圈圈的麵皮裡。'],
+    ['orange-agar','橘瓣寒天',70,64,'透亮的寒天裡，看得到一瓣瓣橘子。'],
+    ['bear-paw-cookie','可可熊掌餅',80,48,'可可餅乾像小熊的腳印，咬一口脆脆的。'],
+    ['taro-bites','香芋小丸子',90,60,'小丸子圓滾滾，每一口都有芋頭香。'],
+    ['lemon-honey-cake','蜂蜜檸檬蛋糕',95,74,'軟軟的蛋糕，有蜂蜜的甜和檸檬的酸。'],
+    ['apple-rose-tart','蘋果玫瑰塔',100,80,'薄薄的蘋果片，在餅皮裡開成一朵花。'],
+    ['red-bean-dorayaki','紅豆銅鑼燒',90,58,'兩片圓圓的餅，中間夾著軟甜的紅豆。'],
+    ['nori-rice-bars','海苔米香棒',75,44,'一粒粒米香碰上海苔，咬起來喀啦喀啦。']
   ]],
   ['classSnacksB', [
-    ['osmanthus-dumplings','桂花小湯圓',95,'小湯圓泡在甜湯裡，飄出淡淡桂花香。'],
-    ['banana-choc-pop','香蕉可可冰棒',80,'冰冰涼涼的一口，有香蕉和可可的香味。'],
-    ['strawberry-puff','草莓鮮奶泡芙',90,'輕輕的泡芙殼，包著草莓和奶餡。'],
-    ['scallion-palmier','香蔥蝴蝶酥',80,'酥皮像蝴蝶的翅膀，帶著鹹鹹的蔥香。'],
-    ['carrot-bunny-bun','胡蘿蔔兔耳饅頭',85,'用紅蘿蔔做的饅頭，冒出兩隻小兔耳朵。'],
-    ['sesame-yam-chips','芝麻地瓜脆片',75,'薄薄的地瓜片上，點著一粒粒芝麻。'],
-    ['mango-sago','芒果椰奶西米露',100,'一匙椰奶裡，有甜芒果和圓圓的西米。'],
-    ['peanut-sandwich','花生夾心餅',85,'兩片脆餅合起來，中間是香濃的花生餡。'],
-    ['candied-grapes','葡萄糖葫蘆',75,'一串葡萄裹著亮亮的糖衣，外脆內甜。'],
-    ['cactus-gummies','仙人掌雙色軟糖',70,'兩種顏色的仙人掌軟糖，嚼起來有彈性。']
+    ['osmanthus-dumplings','桂花小湯圓',95,76,'小湯圓泡在甜湯裡，飄出淡淡桂花香。'],
+    ['banana-choc-pop','香蕉可可冰棒',80,61,'冰冰涼涼的一口，有香蕉和可可的香味。'],
+    ['strawberry-puff','草莓鮮奶泡芙',90,67,'輕輕的泡芙殼，包著草莓和奶餡。'],
+    ['scallion-palmier','香蔥蝴蝶酥',80,48,'酥皮像蝴蝶的翅膀，帶著鹹鹹的蔥香。'],
+    ['carrot-bunny-bun','胡蘿蔔兔耳饅頭',85,49,'用紅蘿蔔做的饅頭，冒出兩隻小兔耳朵。'],
+    ['sesame-yam-chips','芝麻地瓜脆片',75,45,'薄薄的地瓜片上，點著一粒粒芝麻。'],
+    ['mango-sago','芒果椰奶西米露',100,82,'一匙椰奶裡，有甜芒果和圓圓的西米。'],
+    ['peanut-sandwich','花生夾心餅',85,52,'兩片脆餅合起來，中間是香濃的花生餡。'],
+    ['candied-grapes','葡萄糖葫蘆',75,60,'一串葡萄裹著亮亮的糖衣，外脆內甜。'],
+    ['cactus-gummies','仙人掌雙色軟糖',70,63,'兩種顏色的仙人掌軟糖，嚼起來有彈性。']
   ]]
 ];
 const furnitureSheets = [
@@ -77,8 +77,8 @@ const furnitureSheets = [
   ]]
 ];
 const exclusive = {rewardOnly:true, giftOnly:true, price:0};
-export const CLASS_MEALS = mealSheets.flatMap(([atlas,rows])=>rows.map(([key,name,energy,description],art)=>({
-  ...exclusive, id:'classmeal-'+key, name, kind:'meal', energy, description, atlas, art, ingredients:{}
+export const CLASS_MEALS = mealSheets.flatMap(([atlas,rows])=>rows.map(([key,name,energy,hp,description],art)=>({
+  ...exclusive, id:'classmeal-'+key, name, kind:'meal', energy, hp, description, atlas, art, ingredients:{}
 })));
 export const CLASS_FURNITURE = furnitureSheets.flatMap(([atlas,rows])=>rows.map(([key,name,height,fw,fh,options],index)=>({
   ...exclusive, id:'classdecor-'+key, name, kind:'furniture', style:'classroom', atlas, index, height, fw, fh, ...options

@@ -411,7 +411,7 @@ export function createExpedition(api){
     if(!dialog.open||!run()||resolving)return false;
     return transaction(()=>expeditionFood(state(),item.id,item.kind==='meal'))||(saveFailed?null:false);
    },
-   afterEat:()=>{message='🥄 補充好了';render();completeAction('eat',{host:dialog,anchor:'.exp-player'});}
+   afterEat:recovery=>{message='🥄 '+recovery;render();completeAction('eat',{host:dialog,anchor:'.exp-player'});}
   });
  }
  function render(){

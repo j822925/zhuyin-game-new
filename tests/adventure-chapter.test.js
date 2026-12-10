@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {RAW_FOOD,RECIPES} from '../adventure-food-model.js';
 import assert from 'node:assert/strict';
 import {ZONES} from '../data/adventure-zones.js';
 import {openForestSync} from '../adventure-sync.js';
@@ -71,7 +72,7 @@ test('the empress duel saves one portion, its own HP and the spent attack togeth
  assert.equal(eatEmpressFood(s,'soup',true,()=>{throw Error('storage unavailable');}),'save-failed');assert.deepEqual(s,before);
  const saved=()=>true;
  assert.equal(eatEmpressFood(s,'soup',true,saved),'used');
- assert.equal(s.chapter.battle.heroHP,20+Math.ceil(max/2));
+ assert.equal(s.chapter.battle.heroHP,Math.min(max,20+RECIPES.soup.hp));
  assert.equal(s.life.nutrition.meals.soup,1);assert.equal(s.life.nutrition.energy,85);
  assert.equal(s.chapter.battle.turn,'defend');assert.equal(s.chapter.battle.support,undefined);assert.equal(s.chapter.battle.question,null);
  const restored=sanitizeState(JSON.parse(JSON.stringify(s)));
@@ -81,7 +82,7 @@ test('the empress duel saves one portion, its own HP and the spent attack togeth
  s.chapter.battle.question={...question};assert.equal(answerChallenge(s,s.chapter,true),'hit');
  const hp=s.chapter.battle.heroHP;
  assert.equal(eatEmpressFood(s,'carrot',false,saved),'used');assert.equal(s.life.harvest.carrot,1);
- assert.equal(s.chapter.battle.heroHP,hp+Math.ceil(max/10));assert.equal(s.expedition.hp,32);
+ assert.equal(s.chapter.battle.heroHP,Math.min(max,hp+RAW_FOOD.carrot.hp));assert.equal(s.expedition.hp,32);
  assert.deepEqual(s.expedition.cards,before.expedition.cards);
  s.chapter.battle.turn='attack';s.chapter.battle.heroHP=max;s.life.nutrition.energy=100;
  assert.equal(eatEmpressFood(s,'soup',true,()=>assert.fail()),'full');assert.equal(s.chapter.battle.turn,'attack');assert.equal(s.life.nutrition.meals.soup,1);

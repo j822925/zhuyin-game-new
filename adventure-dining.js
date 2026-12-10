@@ -1,3 +1,4 @@
+import {foodVitals,foodIsFull,foodChangeText} from './adventure-food-details.js';
 import {furnitureFor} from './data/home-furniture.js';
 import {FURNITURE,roomWalkable,placementState,INTERIOR_AREAS,layoutKeyFor} from './adventure-model.js';
 import {RECIPES,RAW_FOOD,eatFood,hasEnergy} from './adventure-food-model.js';
@@ -23,14 +24,14 @@ export function restoreDiningTable(state){
 }
 export function availableFood(state,id,cooked){
  const catalog=cooked?RECIPES:RAW_FOOD,food=Object.hasOwn(catalog,id)&&catalog[id],items=cooked?state.life.nutrition.meals:state.life.harvest;
- return !!food&&items[id]>0&&state.life.nutrition.energy<100;
+ return !!food&&items[id]>0&&!foodIsFull(foodVitals(state));
 }
 export function beginDining(state,scene,id,cooked,now=performance.now(),tableId=null){
  if(scene.area!=='room'||scene.dining)return false;
  const spot=diningSpot(state,tableId);if(!spot)return false;
- const gained=eatFood(state,id,{cooked});if(!gained)return false;
+ const before=foodVitals(state);const gained=eatFood(state,id,{cooked});if(!gained)return false;
  const crop=CROPS[id],recipe=RECIPES[id];scene.player={...scene.player,...spot.player};
- scene.dining={...spot,id,cooked,gained,atlas:cooked?(recipe.atlas||'cooking'):crop.atlas||'life',index:cooked?recipe.art:crop.art,start:now,duration:scene.reduced.matches?1100:3200};return gained;
+ scene.dining={...spot,id,cooked,gained,recovery:foodChangeText(before,foodVitals(state)),atlas:cooked?(recipe.atlas||'cooking'):crop.atlas||'life',index:cooked?recipe.art:crop.art,start:now,duration:scene.reduced.matches?1100:3200};return gained;
 }
 export function diningFrame(effect,now,reduced=false){
  const t=Math.max(0,Math.min(1,(now-effect.start)/effect.duration)),side=effect.player.direction===1?1:-1;
@@ -51,5 +52,5 @@ export function drawDining(c,art,scene,now){
   else if(atlas){const cell=atlas.cells[e.index],h=size,w=cell.w/cell.h*h;c.drawImage(atlas.image,cell.x,cell.y,cell.w,cell.h,f.x-w/2,f.y-h*.65,w,h);}
   c.restore();
  }
- if(f.t>.84){c.save();c.fillStyle='#fff9df';c.strokeStyle='#547053';c.lineWidth=4;c.font='bold 18px sans-serif';c.textAlign='center';const x=e.player.x,y=e.player.y-128;c.strokeText('⚡ +'+e.gained,x,y);c.fillText('⚡ +'+e.gained,x,y);c.restore();}
+ if(f.t>.84){c.save();c.fillStyle='#fff9df';c.strokeStyle='#547053';c.lineWidth=4;c.font='bold 18px sans-serif';c.textAlign='center';const x=e.player.x,y=e.player.y-128;c.strokeText(e.recovery,x,y);c.fillText(e.recovery,x,y);c.restore();}
 }

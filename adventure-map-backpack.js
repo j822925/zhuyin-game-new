@@ -1,7 +1,7 @@
 import {inventoryItems,TRADE_KINDS} from './adventure-trade-inventory.js';
 import {drawItemPicture} from './adventure-item-picture.js';
-import {foodDetails} from './adventure-food-details.js';
-import {RECIPES, RAW_FOOD, eatFood, MAX_ENERGY} from './adventure-food-model.js';
+import {foodDetails,foodVitals,foodIsFull,foodChangeText} from './adventure-food-details.js';
+import {RECIPES, RAW_FOOD, eatFood, decayEnergy} from './adventure-food-model.js';
 import {commitLifeChange} from './adventure-life-transaction.js';
 import {defaultOutfit, OUTFITS} from './adventure-model.js';
 import {walkCharacter} from './data/walk-catalog.js';
@@ -43,13 +43,14 @@ export function createMapBackpack({state,art,stop,save,changed,decorate,wardrobe
  let options={},category='all',observer;
  function leaveFor(action,item){bag.close();options.beforeAction?.();action(item);}
  function refresh(note='',preserveScroll=false){
+  decayEnergy(state().life.nutrition);const vitals=foodVitals(state());
   const items=backpackItems(state(),options),top=preserveScroll?list.scrollTop:0;
   const available=['all',...new Set(items.map(i=>i.kind))];if(!available.includes(category))category='all';
   tabs.replaceChildren(...available.map(kind=>{
    const b=button(icons[kind]+' '+kinds[kind],()=>{category=kind;refresh();});
    b.dataset.kind=kind;b.setAttribute('aria-pressed',String(kind===category));return b;
   }));
-  status.textContent=note||options.note||'';status.hidden=!status.textContent;
+  status.textContent=[note||options.note,'體力 '+vitals.energy+'／100　生命 '+vitals.hp+'／'+vitals.maxHP].filter(Boolean).join('　');status.hidden=false;
   observer?.disconnect();list.replaceChildren();
   const pictures=new Map();
   observer=new IntersectionObserver(entries=>{
@@ -70,16 +71,17 @@ export function createMapBackpack({state,art,stop,save,changed,decorate,wardrobe
    if(!food)tile.append(element('strong',name),element('small','× '+item.quantity));
    if(food){
     tile.className='pack-food-row';
-    tile.append(foodDetails(food,item.quantity,state().life.nutrition.energy));
-    const reason=options.foodDisabled?options.foodDisabled():state().life.nutrition.energy>=MAX_ENERGY?'體力已滿':'';
+    tile.append(foodDetails(food,item.quantity,vitals));
+    const reason=options.foodDisabled?.()||(foodIsFull(vitals)?'體力和生命都滿了':'');
     const b=button('🥄 吃一份',()=>{
+     decayEnergy(state().life.nutrition);const before=foodVitals(state());
      const result=options.eat?options.eat(item):eatFromBackpack(state(),item,save);
-     if(result){changed?.();if(options.afterEat){bag.close();options.afterEat();return;}}
-     refresh(result?'吃了一份'+name+'，體力 +'+result+'。':result===null?'尚未儲存，食物仍在背包。':'這份食物目前無法使用。',true);
+     if(result){changed?.();if(options.afterEat){bag.close();options.afterEat(foodChangeText(before,foodVitals(state())));return;}}
+     refresh(result?'吃了一份'+name+'，'+foodChangeText(before,foodVitals(state()))+'。':result===null?'尚未儲存，食物仍在背包。':'這份食物目前無法使用。',true);
     });
     b.setAttribute('aria-label','吃一份'+name);b.disabled=!!reason;
     tile.append(b);
-    if(reason&&reason!=='體力已滿')tile.querySelector('.food-details').append(element('small',reason));
+    if(reason&&!foodIsFull(vitals))tile.querySelector('.food-details').append(element('small',reason));
    }else if(options.home&&!options.browseOnly&&['furniture','wallpaper'].includes(item.kind)&&decorate){
     tile.append(button(item.kind==='furniture'?'布置':'換風格',()=>leaveFor(decorate,item)));
    }else if(options.home&&!options.browseOnly&&wardrobe&&((item.kind==='clothes'&&item.roles?.includes(state().companions.active))||item.kind==='tool'&&state().companions.active==='rabbit')){

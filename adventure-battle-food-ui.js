@@ -2,7 +2,7 @@ import {RAW_FOOD,RECIPES} from './adventure-food-model.js';
 import {CROPS} from './adventure-life-model.js';
 import {lifeStamp} from './adventure-life-art.js';
 import {ensureHomeArt} from './adventure-home-art.js';
-import {foodDetails} from './adventure-food-details.js';
+import {foodDetails,foodIsFull} from './adventure-food-details.js';
 
 function foodPicture(art,item,cooked){
   const key=item.atlas||(cooked?'cooking':'life');
@@ -24,7 +24,7 @@ function foodPicture(art,item,cooked){
   return picture;
  }
 
-export function fillBattleFoodGrid(grid,life,art,onChoose){
+export function fillBattleFoodGrid(grid,life,art,onChoose,vitals,canAct=true){
  for(const cooked of [false,true]){
   const inventory=cooked?life.nutrition.meals:life.harvest;
   for(const [id,food] of Object.entries(cooked?RECIPES:RAW_FOOD)){
@@ -32,9 +32,9 @@ export function fillBattleFoodGrid(grid,life,art,onChoose){
    if(!count)continue;
    const card=document.createElement('button');
    card.type='button';card.className='exp-food-card';
-   card.onclick=()=>onChoose(id,cooked);
+   card.disabled=!canAct||foodIsFull(vitals);card.onclick=()=>onChoose(id,cooked);
    const spoon=document.createElement('span');spoon.className='food-spoon';spoon.textContent='🥄 吃一份';
-   card.append(foodPicture(art,cooked?food:CROPS[id],cooked),foodDetails(food,count,life.nutrition.energy),spoon);
+   card.append(foodPicture(art,cooked?food:CROPS[id],cooked),foodDetails(food,count,vitals),spoon);
    grid.append(card);
   }
  }
