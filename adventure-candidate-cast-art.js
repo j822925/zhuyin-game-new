@@ -1,3 +1,4 @@
+import {heroDetailEnabled,loadHeroDetail,detailContext} from './adventure-hero-detail.js';
 const folder = 'assets/island-battle-cast-20261202-v2/';
 const wardrobeFolder = 'assets/island-battle-cast-20261202-v3/';
 const minions = ['field-sprout','field-pebble','field-crab','field-cloud','field-snail','field-calf'];
@@ -6,7 +7,7 @@ const duration = {idle:2300, attack:1030, defend:1050, skill:1390, hurt:760, vic
 // Load only the cast used in this fight, after authenticated selection of the trial build.
 const group = name => import(new URL((['companions','residents'].includes(name)?wardrobeFolder:folder)+name+'/index.js',document.baseURI).href);
 export async function prepareCastDrawing(actor) {
-  let draw,id,options={};
+  let draw,id,options={}, detail=null, standard=null, adapted=null, lastContext=null;
   if(actor.kind==='hero'){
     const api=await group('companions');
     id=actor.id;
@@ -22,7 +23,8 @@ export async function prepareCastDrawing(actor) {
     }
     else if(Object.hasOwn(role.outfits,outfit))options.outfit=outfit;
     else return null;
-    await api.prepareCompanion(id,{...options,side:'hero'});draw=api.drawCompanion;
+    const prepared=await api.prepareCompanion(id,{...options,side:'hero'});draw=api.drawCompanion;
+    if(heroDetailEnabled(actor)){standard=prepared.image;void loadHeroDetail(id,options.outfit).then(value=>{detail=value;});}
   }else if(actor.kind==='ally'){
     const api=await group('residents');
     id='npc-street-'+actor.id;
@@ -56,7 +58,8 @@ export async function prepareCastDrawing(actor) {
     const t=action==='idle'?(clock%duration.idle)/duration.idle:Math.min(1,elapsed/duration[action]);
     const height=body*(actor.kind==='hero'?.86:.94);
     const ground=size*.88-body*(actor.kind==='hero'?.04:.01);
-    const frame=draw(ctx,id,{...options,action:action==='defend'?'guard':action,side:ally?'hero':'enemy',
+    if(detail && lastContext!==ctx){lastContext=ctx;adapted=detailContext(ctx,standard,detail);}
+    const frame=draw(adapted||ctx,id,{...options,action:action==='defend'?'guard':action,side:ally?'hero':'enemy',
       t:reduced&&action!=='idle'?(action==='defeat'||action==='defeated'?1:.52):t,clock:reduced?0:clock/1000,
       x:anchor?.x??size*.5,y:anchor?.y??ground,height:anchor?.height??height,target,reducedMotion:reduced,reduced,effects:!reduced});
     if(frame===false)throw Error('Actor could not paint its frame');

@@ -1,3 +1,4 @@
+import {heroDetailEnabled} from './adventure-hero-detail.js';
 import {prepareCastDrawing} from './adventure-candidate-cast-art.js';
 import {equippedOutfit} from './adventure-model.js';
 import {drawTide,focusDragon} from './adventure-baisha-dragon.js';
@@ -21,6 +22,7 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state, entr
  const allies=Array.from(body.querySelectorAll('.party-chapter-line [data-ally]'),node=>actor(node,{kind:'ally',id:node.dataset.ally}));
  const party=[hero,...allies],front=allies.find(p=>p.spec.id===active)||hero;
  const reserves=party.filter(p=>p!==front),actors=[foe,front,...reserves],paintOrder=[foe,...reserves,front];
+ const dense=heroDetailEnabled(hero.spec);
  const dragon=foe.spec.kind==='shore'&&foe.spec.id==='deep';
  let arrivalTime=null,shot=null;
  let dead=false,raf=0,last=-Infinity,ratio=1;
@@ -28,9 +30,9 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state, entr
   if(dead)return;
   const stage=canvas.getBoundingClientRect();
   if(!stage.width||!stage.height)return;
-  ratio=Math.min(devicePixelRatio||1,1.75,1680/Math.max(stage.width,stage.height));
+  ratio=Math.min(devicePixelRatio||1,dense?2:1.75,(dense?2304:1680)/Math.max(stage.width,stage.height));
   const w=Math.round(stage.width*ratio),h=Math.round(stage.height*ratio);
-  if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;}
+  if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;if(dense)ctx.imageSmoothingQuality="high";}
   for(const p of actors){
    const rect=p.node.getBoundingClientRect();
    const height=Math.min(rect.height*(p===front?(p===hero?.77:.87):.94),rect.width*1.35,stage.height*.75);

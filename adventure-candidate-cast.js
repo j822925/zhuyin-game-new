@@ -1,5 +1,6 @@
 import { prepareCastDrawing } from './adventure-candidate-cast-art.js';
 
+import {heroDetailEnabled,heroCanvasPixels} from './adventure-hero-detail.js';
 const active = new Set();
 let nextFrame = 0;
 function tick(now) {
@@ -30,6 +31,7 @@ export function mountCastActor(anchor, actor) {
   parent.append(layer);
   const ctx = canvas.getContext('2d');
   let disposed = false, painter, last = -Infinity, action = 'idle', since = performance.now(), shown = false;
+  const dense=heroDetailEnabled(actor);
   const oldOpacity = anchor.style.opacity;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -41,6 +43,7 @@ export function mountCastActor(anchor, actor) {
     const width = a.width * sx, height = a.height * sy;
     // Square framing leaves space beside the actor for a staff, shield or effect.
     const side = Math.max(width*1.35, height*1.6);
+    if(dense){const pixels=heroCanvasPixels(Math.max(side/sx,side/sy),globalThis.devicePixelRatio);if(pixels!==canvas.width){canvas.width=pixels;canvas.height=pixels;last=-Infinity;}ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";}
     const left = (a.left-p.left)*sx - parent.clientLeft + parent.scrollLeft;
     const top = (a.top-p.top)*sy - parent.clientTop + parent.scrollTop;
     Object.assign(layer.style,{

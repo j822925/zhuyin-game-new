@@ -42,7 +42,7 @@ export async function openForestSync({send,storage,key,fresh,onStatus=()=>{},onB
   })();return running;
  }
  if(journal?.dirty)schedule();
- return {trialGrant,state:copy(current),cards:remote.cards||['rabbit'],key,flush,
+ return {trialGrant,heroCombatHD:remote.heroCombatHD===true,state:copy(current),cards:remote.cards||['rabbit'],key,flush,
   get revision(){return revision;},
   publish(){if(revision===0&&!journal&&!pending){journal=true;persist();}return flush();},
   adopt(result){if(pending||running||journal)throw Error('pending_save');current={...copy(result.state),stars:result.stars};revision=result.revision;baseStars=result.stars;storage.setItem(key,JSON.stringify({revision,baseStars,state:current,dirty:false}));this.state=copy(current);onBalance(current.stars);return copy(current);},
