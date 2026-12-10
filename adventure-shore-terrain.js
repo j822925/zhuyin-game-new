@@ -43,7 +43,7 @@ export function makeTerrain(chapter){
  const complete=chapter.quests.deep==='done';
  const available=chapter.phase==='clear'?['s0','s1','s2','s3',...openRoads(chapter)]:['s0','s1','s2','s3'].slice(0,Math.min(4,chapter.stars+1));
  // The first clearing includes the first star; each star reveals the next one.
- const areas=available.map(k=>patches[k]);
+ const areas=available.map(k=>{const [x,y,rx,ry]=patches[k];const lift=chapter.quests[k]==='done'?1.16:1;return [x,y,rx*lift,ry*lift];});
  function visibility(x,y){
   if(complete)return 1;
   let d=Infinity;

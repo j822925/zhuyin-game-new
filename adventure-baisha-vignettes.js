@@ -1,3 +1,7 @@
+import {loadIslandSheet,drawIslandSheet} from './adventure-island-walk-sheet.js';
+import {outfitAsset,residentRole} from './data/island-wardrobe.js';
+import {neighborhoods} from './data/island-neighborhoods.js';
+
 // A close-up at each change in the story. Deliveries are shown only after
 // the child has actually finished the action, never when a fight is lost.
 export const storyBeats={
@@ -34,7 +38,7 @@ function stone(c,x,y,s,angle=0){c.save();c.translate(x,y);c.rotate(angle);c.scal
  path(c,'M-26 -11 L-4 -25 L20 -17 L6 -11 L-14 0Z','#a8b4a0');c.restore();}
 function compass(c,x,y,angle){c.save();c.translate(x,y);ellipse(c,0,13,55,10,'#33494955');ellipse(c,0,0,48,26,'#695238');ellipse(c,0,-4,46,24,'#c49b57');ellipse(c,0,-5,39,19,'#587b79');
  c.save();c.scale(1,.51);c.rotate(angle);path(c,'M0 -37 L7 -6 L32 0 L7 6 L0 35 L-7 6 L-34 0 L-7 -6Z','#ffebad','#806142',1.5);path(c,'M0 -37 L7 -6 L0 1Z','#bd6b45');c.restore();pearl(c,0,-4,4);c.restore();}
-function paintBeat(c,id,t){
+function paintBeat(c,id,t,walkers){
  const k=smooth(t),phase=t*TAU;
  if(id==='bud'){
   for(let i=0;i<3;i++){const x=300+i*96,d=smooth((t-i*.09)/.74),y=lerp(91+i%2*15,213,d),a=(1-d)*Math.sin(phase*1.3+i)*.18;
@@ -70,6 +74,9 @@ function paintBeat(c,id,t){
    rings(c,x,y+11,(t-i*.09)*1.8,56,'#d7eeee');}
  }else if(id==='port'){
   const s=smooth((t-.23)/.7);boat(c,lerp(266,439,s),lerp(170,199,s)+Math.sin(phase)*3,lerp(.57,.81,s),Math.sin(phase*1.4)*.03);
+  path(c,'M505 202 L810 275 L810 302 L476 217Z','#997250','#5c4938',2);
+  for(let j=0;j<10;j++){const x=511+j*32;line(c,x,204+j*7.6,x-22,218+j*8.3,'#644f3b',1.6);}
+  line(c,500,215,500,239,'#614f3c',6);line(c,551,225,551,250,'#614f3c',7);
   line(c,520,212,520,104,'#705740',7);line(c,478,208,564,208,'#68513a',8);
   path(c,'M504 111 L508 78 L532 78 L536 111Z','#d99f4c','#705337',3);path(c,'M501 79 L520 63 L539 79Z','#536d68','#493d35');
   glow(c,520,94,lerp(5,74,smooth(t/.40)),.92);line(c,508,110,535,110,'#6b5136',4);
@@ -78,15 +85,19 @@ function paintBeat(c,id,t){
   const final=id==='homeward',s=smooth((t-.06)/.77);
   for(let j=0;j<3;j++){c.save();c.globalAlpha=j===1?1:final?0:1-s;
    for(let i=0;i<6;i++){const x=265+i*48,y=225-i*11+(j-1)*31*(1-i*.06);stone(c,x,y,.43,0);}c.restore();}
-  if(final){const x=lerp(274,496,s),y=lerp(209,155,s);for(let i=0;i<3;i++){const xx=x-i*22,yy=y+i*6-Math.abs(Math.sin(phase*2+i))*2;
-    ellipse(c,xx,yy+9,8,2.5,'#32474755');path(c,'M'+(xx-7)+' '+(yy+6)+' q2 -21 7 -20 q6 0 8 21Z',['#8f5781','#406d73','#946f49'][i]);ellipse(c,xx,yy-15,5,5,'#e8bd8c');}}
+  if(final){const x=lerp(274,496,s),y=lerp(209,155,s);for(let i=0;i<3;i++){const xx=x-i*23,yy=y+i*6;
+    if(walkers[i])drawIslandSheet(c,walkers[i],{x:xx,y:yy+8,height:38+i*2,direction:1,frame:t>=.97?1:(Math.floor(t*24)+i*2)%8});
+    else{ellipse(c,xx,yy+9,8,2.5,'#32474755');line(c,xx-2,yy-1,xx-4,yy+7,'#524b42',3);line(c,xx+2,yy-1,xx+6,yy+6,'#524b42',3);path(c,'M'+(xx-7)+' '+(yy+1)+' q2 -19 7 -18 q6 0 8 19Z',['#8f5781','#406d73','#946f49'][i]);ellipse(c,xx,yy-18,5,5,'#e8bd8c');}}}
   else{compass(c,444,166,lerp(-.8,0,s));glow(c,444,163,53,s*.7);}
  }
 }
 export function vignetteKey(id,moment){const key=id==='deep'&&moment==='deliver'?'homeward':id;return storyBeats[key]?.at===moment?key:null;}
 export function playVignette(host,key,done){
  const wrap=document.createElement('div'),screen=document.createElement('canvas'),skip=document.createElement('button'),caption=document.createElement('span'),world=host.querySelector('.bs-world');
- const region=key==='homeward'?'deep':key,desc=storyBeats[key].text,art=new Image();
+ const region=key==='homeward'?'deep':key,desc=storyBeats[key].text,art=new Image(),walkers=[];
+ // Anchor the hull or whale to the water band in its own landscape. A centered
+ // crop of the square walking map would put these actors on the paved quay.
+ const water={sand:[.48,.438,212],port:[.64,.466,208],whale:[.62,.448,198]}[key];
  wrap.className='bs-arrival bs-vignette';wrap.dataset.beat=key;wrap.dataset.phase='arriving';
  caption.className='bs-arrival-caption';caption.setAttribute('role','status');caption.textContent=desc;
  skip.type='button';skip.textContent='略過動畫';screen.setAttribute('aria-hidden','true');wrap.append(screen,caption,skip);host.append(wrap);world.inert=true;skip.focus({preventScroll:true});
@@ -97,14 +108,24 @@ export function playVignette(host,key,done){
   if(screen.width!==Math.round(w*d)||screen.height!==Math.round(h*d)){screen.width=Math.round(w*d);screen.height=Math.round(h*d);}
   ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);ctx.save();
   const fade=reduced?1:smooth(t/.12);ctx.globalAlpha=fade;
-  if(art.naturalWidth){const z=Math.max(w/art.naturalWidth,h/art.naturalHeight)*(reduced?1:1+.031*smooth(t));ctx.drawImage(art,(w-art.naturalWidth*z)/2,(h-art.naturalHeight*z)*.49,art.naturalWidth*z,art.naturalHeight*z);}
+  let ax=w/2,ay=h*.51;
+  if(art.naturalWidth){const z=Math.max(w/art.naturalWidth,h/art.naturalHeight)*(reduced?1:1+.031*smooth(t)),iw=art.naturalWidth*z,ih=art.naturalHeight*z;
+   const bx=water?Math.min(0,Math.max(w-iw,w*.48-iw*water[0])):(w-iw)/2;
+   const by=water?Math.min(0,Math.max(h-ih,h*.53-ih*water[1])):(h-ih)*.49;
+   ctx.drawImage(art,bx,by,iw,ih);if(water){ax=bx+iw*water[0];ay=by+ih*water[1];}
+  }
   const shade=ctx.createLinearGradient(0,0,0,h);shade.addColorStop(0,'rgba(19,44,49,.29)');shade.addColorStop(.42,'rgba(18,42,48,.07)');shade.addColorStop(1,'rgba(18,42,48,.4)');ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
-  const factor=Math.min(w/485,h/340,2.05);ctx.translate(w/2,h*.51);ctx.scale(factor,factor);ctx.translate(-400,-155);
-  ctx.lineJoin='round';ctx.lineCap='round';paintBeat(ctx,key,reduced?1:smooth(t));ctx.restore();
+  const factor=Math.min(w/485,h/340,water?1.42:2.05);ctx.translate(ax,ay);ctx.scale(factor,factor);ctx.translate(-400,water? -water[2]:-155);
+  ctx.lineJoin='round';ctx.lineCap='round';paintBeat(ctx,key,reduced?1:smooth(t),walkers);ctx.restore();
  }
  function finish(){if(dead||finished)return;finished=true;cancelAnimationFrame(raf);fraction=1;paint(1);wrap.dataset.phase='revealed';skip.hidden=true;caption.hidden=true;done();}
  function tick(now){if(dead||finished)return;t0??=now;fraction=clip((now-t0)/(reduced?650:span));if(now-last>=32){last=now;paint(fraction);}if(fraction>=1){finish();return;}raf=requestAnimationFrame(tick);}
- art.onload=()=>{if(!dead)paint(fraction);};art.src='assets/baisha-missions/'+region+'.webp';skip.onclick=finish;raf=requestAnimationFrame(tick);
+ art.onload=()=>{if(!dead)paint(fraction);};art.src='assets/'+(water?'baisha-battles-v1/':'baisha-missions/')+region+'.webp';
+ if(key==='homeward')for(const [i,id] of ['bud','sand','port'].entries()){
+  const url=outfitAsset(residentRole(neighborhoods[id].sprite).id,'resident');
+  loadIslandSheet(url).then(image=>{walkers[i]=image;if(!dead)paint(fraction);}).catch(()=>{});
+ }
+ skip.onclick=finish;raf=requestAnimationFrame(tick);
  const observer=new ResizeObserver(()=>{if(!dead)paint(fraction);});observer.observe(wrap);
  return {finish,dispose(){if(dead)return;dead=true;observer.disconnect();cancelAnimationFrame(raf);world.inert=false;wrap.remove();}};
 }

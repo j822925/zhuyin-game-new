@@ -2,6 +2,7 @@ import {advanceWalkPhase} from './adventure-animation.js';
 import {drawPartyMember,partyWalkFrame} from './adventure-party-art.js';
 import {createFootTrail} from './adventure-travel-party.js';
 import {mountShopkeeper} from './adventure-baisha-shopkeeper.js';
+import {insideShape} from './adventure-baisha-drinks.js';
 
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 const xyDistance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -26,6 +27,7 @@ export function mountWalk(host,scene,api){
  const toast=document.createElement('output');toast.className='bs-field-note';toast.setAttribute('aria-live','polite');
  host.append(world);world.append(canvas,bar,toast);
  const ctx=canvas.getContext('2d'),land=new Image();land.src=scene.image;
+ world.style.setProperty('--baisha-map-art','url("'+scene.image+'")');
  land.onerror=()=>say('地圖暫時讀不到，請再進入一次。');
  const fog=scene.visibility?fogLayer(scene.w,scene.h,scene.visibility):null;
  // Shore and mission coordinates are art pixels on both axes.
@@ -97,6 +99,7 @@ export function mountWalk(host,scene,api){
   left=camera(foot[0],scene.w,boxW);top=camera(foot[1],scene.h,boxH);
   placeKeeper?.(left,top,scale,boxW,boxH);
   if(api.onView)api.onView((foot[0]-left)*scale,(foot[1]-top)*scale,scene.actor*scale);
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.setTransform(dpi*scale,0,0,dpi*scale,-left*dpi*scale,-top*dpi*scale);
   if(land.complete&&land.naturalWidth)ctx.drawImage(land,0,0,scene.w,scene.h);
   else{ctx.fillStyle='#adc8bd';ctx.fillRect(0,0,scene.w,scene.h);}
@@ -110,10 +113,10 @@ export function mountWalk(host,scene,api){
   for(const pin of pins){
    const [x,y]=pin.xy,dist=xyDistance(foot,pin.xy),px=(x-left)*scale,py=(y-top)*scale;
    const charted=pin.enter&&!pin.star&&scene.id==='shore'&&(!scene.visibility||scene.visibility(x,y)>.46);
-   const visible=(charted||dist<=scene.discover)&&px>=10&&py>=18&&px<=boxW-10&&py<=boxH-5;
+   const visible=(charted||pin.hit||dist<=scene.discover)&&px>=10&&py>=18&&px<=boxW-10&&py<=boxH-5;
    pin.button.hidden=!visible;
    if(visible){
-    const near=dist<=scene.reach,side=near&&!pin.picture&&!pin.enter?Math.min(72,scene.actor*scale*.8):0;
+    const near=dist<=scene.reach,side=near&&!pin.picture&&(!pin.enter||pin.id==='exit')?Math.min(72,scene.actor*scale*.8):0;
     pin.button.style.left=clamp(px+side,25,boxW-25)+'px';
     pin.button.style.top=Math.max(36,py-(pin.picture?scene.actor*1.62*scale:4))+'px';
     pin.button.classList.toggle('near',dist<=scene.reach);
@@ -149,7 +152,9 @@ export function mountWalk(host,scene,api){
  canvas.onpointerup=e=>{if(!touches.has(e.pointerId))return;const end=pointer(e);touches.delete(e.pointerId);
   if(tap&&performance.now()>=suppressUntil&&xyDistance(tap,end)<15){const box=canvas.getBoundingClientRect(),sx=end[0]-box.left,sy=end[1]-box.top;
    let entry=null,best=Infinity;
-   for(const p of pins){if(!p.enter||p.button.hidden)continue;
+   for(const p of pins){if(!p.enter)continue;
+    if(p.hit&&insideShape(left+sx/scale,top+sy/scale,p.hit)){entry=p;break;}
+    if(p.button.hidden)continue;
     const dx=sx-(p.xy[0]-left)*scale,dy=sy-(p.xy[1]-top)*scale;
     const score=(dx/Math.min(54,Math.max(32,scene.actor*scale*.65)))**2+(dy/(dy<0?65:31))**2;
     if(score<=1&&score<best){entry=p;best=score;}

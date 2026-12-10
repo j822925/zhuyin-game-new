@@ -4,19 +4,21 @@ import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 import {islandMapPoint} from './data/island-map-space.js';
 import {ZONES,zoneById} from './data/adventure-zones.js';
 import {enemyStats,playerStats,restoreBattleFood,MAX_HERO_LEVEL} from './adventure-expedition-model.js';
+import {drinks,drinkCount,setDrinkCount,drinkRecovery} from './adventure-baisha-drinks.js';
+import {fogErrands} from './data/baisha-fog-errands.js';
 
 export const BRIDGE_END=islandMapPoint(1490,PAINTED_ISLAND?28:54), BRIDGE_RETURN=islandMapPoint(1403,75);
 export const QUESTS=[
- ['bud','榕樹下的名牌','通梁榕根路','通梁榕樹下還有一籃小苗。你願意幫牠們把名牌掛回去嗎？','reading',[],'榕根下的小苗長出新葉了。'],
- ['sand','蟹腳印和小船','通梁潮灘','小蟹搬來的浮子好像多了一顆。能幫小船把繩子拉直嗎？','math',[],'小船浮正了！小蟹在沙上畫了一個圈。'],
- ['stone','會回音的路石','石岔口','送苗的小怪在岔路迷路了。跟著回音，把路石翻正吧！','echo',['bud'],'三聲回音替送苗的小怪指了路。'],
- ['sail','借風回港','風旗坡','海風起來了，你願意幫我把風旗轉向港口嗎？','spelling',['sand'],'帆索拉緊，第一艘船進了後寮。'],
- ['shell','找回珍珠歌','後寮貝棚','霧吞掉了歌的尾音。可以替我敲響貝鈴嗎？','tone',['sail'],'最後一顆貝鈴響了，小怪也跟著唱。'],
- ['whale','讓夢走回家','夢灣凹地','一隻小鯨在霧裡睡不著。幫我找回牠熟悉的歌。','tone',['stone'],'小鯨睡著了，尾巴朝著瞭望岸。'],
- ['watch','守住安全線','瞭望岸','岸邊有暗礁。請替走得慢的居民插好安全旗。','flags',['whale'],'兩面安全旗立好了，居民排隊走過岸邊。'],
- ['port','為末班船留燈','後寮候船棚','夜霧快來了。陪我替最後一班船點燈吧。','single',['sail'],'岸燈亮了，末班船回了一聲鈴。'],
- ['deep','幻潮裡的回信','白沙會合步道','旗、鈴和燈都準備好了！這次讓你帶最後一隊居民走過來。','guide',['shell','watch','port'],'這條路，你可以帶我走了。海面遠處露出中屯的輪廓。']
-].map(([id,name,place,request,mode,requires,ending])=>({id,name,place,request,mode,requires,ending}));
+ ['bud','榕樹下的名牌','通梁榕根路','reading',[]],
+ ['sand','蟹腳印和小船','通梁潮灘','math',[]],
+ ['stone','會回音的路石','石岔口','echo',['bud']],
+ ['sail','借風回港','風旗坡','spelling',['sand']],
+ ['shell','找回珍珠歌','後寮貝棚','tone',['sail']],
+ ['whale','讓夢走回家','夢灣凹地','tone',['stone']],
+ ['watch','守住安全線','瞭望岸','flags',['whale']],
+ ['port','為末班船留燈','後寮候船棚','single',['sail']],
+ ['deep','幻潮裡的回信','白沙會合步道','guide',['shell','watch','port']]
+].map(([id,name,place,mode,requires])=>({id,name,place,request:fogErrands[id].ask(shoreEnemies[id].name),mode,requires,ending:fogErrands[id].end}));
 export const STARS=[[25,78],[38,65],[48,54],[55,46]];
 export const POS={bud:[34,36],sand:[70,65],stone:[24,24],sail:[79,51],shell:[88,37],whale:[34,16],watch:[47,15],port:[69,26],deep:[56,11]};
 export const freshChapter=()=>({version:1,phase:'friends',island:'xiyu',stars:0,quests:{},seals:{},mail:{stage:'new',letters:0,partner:false},battle:null});
@@ -39,7 +41,12 @@ export function currentChapter(root,journey){
  return journey&&root?.openingRun?root.openingRun:root;
 }
 export function withChapterProgress(root,progress,journey){
- if(!journey||!root?.openingRun)return progress;
+ if(!journey||!root?.openingRun){
+  const next={...progress};
+  if(root?.baishaDrinks)next.baishaDrinks=root.baishaDrinks;
+  if(root?.openingRun){next.openingRun={...root.openingRun,mail:progress.mail};next.seals={...root.seals,...progress.seals};}
+  return next;
+ }
  // The postman's friendship and the gallery belong to the same child in both journeys.
  return {...root,openingRun:progress,mail:progress.mail,seals:{...root.seals,...progress.seals}};
 }
@@ -63,6 +70,13 @@ export function chapterEvent(c,type,id){
  if(type==='quest'&&c.island==='xiyu'&&questOffer(c,id)&&Object.values(c.quests).filter(s=>s!=='done').length<2){c.quests[id]='active';return true;}
  if(type==='deliver'&&c.island==='baisha'&&c.quests[id]==='item'){c.quests[id]='done';return true;}
  return false;
+}
+export function nextFogHint(c){
+ const underway=QUESTS.filter(q=>['active','item'].includes(c.quests[q.id]));
+ if(underway.length)return '你接了委託，現在去白沙的'+underway.map(q=>q.place).join('或')+'就可以繼續。';
+ const next=QUESTS.filter(q=>questOffer(c,q.id)).slice(0,2);
+ if(next.length)return '下一步回西嶼，到'+next.map(q=>zoneById(q.id).name+'找'+zoneById(q.id).boss).join('，或到')+'。點守護者就能接任務。';
+ return '白沙的霧都散了，大家已經平安回家。';
 }
 export function mailbox(c,action){
  const m=c.mail;
@@ -99,12 +113,16 @@ export function eatChapterFood(state,id,cooked,save,journey=false){
  if(!battle||battle.turn!=='attack')return 'defend';
  const previousLife=state.life,life=structuredClone(previousLife);
  const maxHP=playerStats(state.expedition.level).hp;
- const hp=restoreBattleFood(life,id,cooked,battle.heroHP,maxHP);
+ const isDrink=cooked&&Object.hasOwn(drinks,id);
+ if(isDrink&&!drinkCount(root,id))return 'empty';
+ const hp=isDrink?drinkRecovery(life,id,battle.heroHP,maxHP):restoreBattleFood(life,id,cooked,battle.heroHP,maxHP);
  if(hp===null)return battle.heroHP>=maxHP&&life.nutrition.energy>=100?'full':'empty';
  const next={...battle,heroHP:hp,turn:'defend',question:null};
  delete next.support;
  // Save the portion, healing and spent turn together. A rejected save can be retried.
- state.chapter=withChapterProgress(root,{...chapter,battle:next},journey);state.life=life;
+ state.chapter=withChapterProgress(root,{...chapter,battle:next},journey);
+ if(isDrink)state.chapter=setDrinkCount(state.chapter,id,drinkCount(root,id)-1);
+ state.life=life;
  try{if(save())return 'used';}catch{}
  state.chapter=root;state.life=previousLife;return 'save-failed';
 }

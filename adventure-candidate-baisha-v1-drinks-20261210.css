@@ -1,0 +1,16 @@
+dialog.bs-drink-shop{box-sizing:border-box;width:min(660px,calc(100vw - 20px));max-width:100%;max-height:calc(100dvh - 20px);padding:0 0 12px;border:2px solid #a38a56;border-radius:18px;background:#fffaec;color:#203c39;font:600 clamp(16px,2.4vw,19px)/1.45 system-ui,sans-serif;box-shadow:0 10px 40px #132d3c66;overflow:auto;overscroll-behavior:contain}
+.bs-drink-shop::backdrop{background:#1736399e}
+.bs-drink-shop header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;background:#214b50;color:#fff3ce}
+.bs-drink-shop h2,.bs-drink-shop h3{margin:0;line-height:1.2}.bs-drink-shop h2{font-size:1.38em}.bs-drink-shop h3{font-size:1.14em}
+.bs-drink-shop button{min-height:44px;padding:6px 12px;border:1px solid #788b6e;border-radius:10px;background:#fff6df;color:#20413a;font:inherit;cursor:pointer;touch-action:manipulation}
+.bs-drink-shop button:focus-visible{outline:3px solid #d28926;outline-offset:2px}.bs-drink-shop button:disabled{opacity:.55;cursor:default}
+.bs-drink-shop .drink-balance,.bs-drink-shop .drink-status,.bs-drink-shop .drink-help{margin:9px 16px}.bs-drink-shop .drink-balance{color:#6b4e16}.bs-drink-shop .drink-help{font-size:.86em}
+.bs-drink-shop .drink-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 14px}.bs-drink-shop .drink-card,.bs-drink-shop .drink-confirm{display:flex;align-items:center;flex-direction:column;gap:5px;text-align:center;padding:10px;border:1px solid #b9b28f;border-radius:14px;background:#fffdf5}
+.bs-drink-shop .drink-card p,.bs-drink-shop .drink-confirm p{margin:0;font-size:.88em;line-height:1.42}.bs-drink-shop .drink-card p{flex:1}.bs-drink-shop .drink-gain{font-size:.91em;color:#275b4e}
+.bs-drink-shop .drink-card button,.bs-drink-shop .drink-confirm button{width:100%;max-width:220px}.bs-drink-shop .drink-card button:first-of-type,.bs-drink-shop .drink-confirm button:last-of-type{background:#315d4e;color:#fffaf0;border-color:#274b40}
+.bs-drink-shop .drink-confirm{margin:10px 16px}.drink-thumb{display:block;object-fit:contain;border-radius:8px}.bs-drink-shop .drink-thumb{height:80px;width:58px}.chapter-food .drink-thumb{height:64px;width:68px;align-self:center}
+@media(max-width:480px),(max-height:530px){.bs-drink-shop header{padding:7px 10px}.bs-drink-shop .drink-thumb{height:54px;width:42px}.bs-drink-shop .drink-card{padding:7px}.bs-drink-shop .drink-list{padding:0 8px;gap:6px}}
+@media(max-width:310px){.bs-drink-shop .drink-list{grid-template-columns:1fr}}
+.baisha-chapter .bs-walk::before{content:'';position:absolute;inset:-24px;pointer-events:none;background:linear-gradient(#69818666,#708a7b80),var(--baisha-map-art) center/cover no-repeat;filter:blur(20px) saturate(.65)}
+.baisha-chapter .bs-walk>canvas:first-of-type{z-index:0}
+#expedition[data-view=field] [data-quest-host]>small{font-size:clamp(12px,1.6vmin,18px);border:1px solid #866e48;background:#fff3d6;color:#284134;white-space:nowrap}

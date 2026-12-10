@@ -4,6 +4,7 @@ import {mountWalk} from './adventure-shore-walk.js';
 import {missions,startingFoot,missionGround} from './data/baisha-places.js';
 import {shoreEnemies} from './data/baisha-enemies.js';
 import {floorRoute} from './adventure-floor-route.js';
+import {drinkShopName,stallArt,stallFoot,stallHit,clearOfCounter} from './adventure-baisha-drinks.js';
 
 const icons={fog:'✦',bud:'🌱',sand:'⚓',stone:'◆',sail:'⚑',shell:'🐚',whale:'☾',watch:'⚑',port:'☼',deep:'✧'};
 const site=(id,name,xy,icon)=>({id,name,xy,icon});
@@ -24,6 +25,8 @@ export function mountMission(host,id,api){
  const name=shop?'建屋材料行':m.place,pins=[site('exit','回白沙大地圖',startingFoot,'↩')];
  pins[0].enter=true;
  const active=!shop&&(id==='fog'?c.stars===3:step==='active');
+ const drinksOpen=id==='fog'&&sealed;
+ if(drinksOpen)pins.push({...site('cooler',drinkShopName,stallFoot,'🥤'),enter:true,hit:stallHit});
  if(shop)pins.push(site('counter','木工櫃檯',[355,178],'⌂'));
  else{
   if(!sealed){
@@ -32,11 +35,11 @@ export function mountMission(host,id,api){
   }
   if(sealed)pins.push(site('goal',m.object,m.goal,'✧'));
  }
- const ok=(x,y)=>missionGround(id,x,y,!shop&&!sealed);
+ const ok=(x,y)=>missionGround(id,x,y,!shop&&!sealed)&&(!drinksOpen||clearOfCounter(x,y));
  const path=(x,y,tx,ty)=>floorRoute({x,y},{x:tx,y:ty},512,512,8,ok).map(p=>[p.x,p.y]);
  const hint=api.opponent?(sealed?'走到'+m.object+'旁邊看看。':active?'走近'+api.opponent.name+'，找回被霧藏住的路。':'回西嶼問問守護者，看看誰認得'+api.opponent.name+'。'):
   shop?'點材料行師傅，或走到木工櫃檯和他說話。':sealed?'走過剛才霧獸守住的地方，找找任務物件。':active?'走近攔路的霧獸，和夥伴一起封印牠。':'這裡有霧獸。西嶼的守護者可能知道原因。';
  const blockedHint=!sealed&&!shop?(api.opponent?api.opponent.name+'守著前面的路。':'這一帶的霧還很濃。霧獸守在前方。'):'這裡走不過去，試試旁邊的空地。';
- return mountWalk(host,{id,name,w:512,h:512,zoom:1.6,spawn:startingFoot,image:'assets/baisha-missions/'+id+'.webp',ok,path,pins,keeper:shop,
+ return mountWalk(host,{id,name,w:512,h:512,zoom:1.6,spawn:startingFoot,image:drinksOpen?stallArt:'assets/baisha-missions/'+id+'.webp',ok,path,pins,keeper:shop,
   ...(!shop&&!sealed?{visibility:(_x,y)=>Math.max(.42,Math.min(1,.70+(y-m.foe[1]+16)/120))}:{}),discover:160,reach:27,actor:51,speed:78,hint,blockedHint},api);
 }

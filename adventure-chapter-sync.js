@@ -26,6 +26,12 @@ function mergeProgress(base,local,remote){
 export function rebaseChapter(base,local,remote){
  const merged=mergeProgress(base,local,remote);
  if(!merged)return null;
+ // Two devices spending from the same shelf cannot be safely added together.
+ if(!eq(local.baishaDrinks??{},base?.baishaDrinks??{})){
+  if(!eq(remote?.baishaDrinks??{},base?.baishaDrinks??{}))return null;
+  if(local.baishaDrinks)merged.baishaDrinks=structuredClone(local.baishaDrinks);
+  else delete merged.baishaDrinks;
+ }
  if(local.openingRun){
   const run=mergeProgress(base?.openingRun,local.openingRun,remote?.openingRun);
   if(!run)return null;

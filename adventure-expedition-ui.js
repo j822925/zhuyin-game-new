@@ -104,7 +104,8 @@ export function createExpedition(api){
   position={x,y};view=village?'community':'field';render();dialog.focus({preventScroll:true});
  }
  function canRoam(p){if(isVillage()&&currentHome)return onHomeFloor(homeFloor(),p);return isVillage()?laneContains(fieldLayout(z.id),p,true):fieldWalkable(z.id,p);}
- const state=()=>api.state(),exp=()=>state().expedition,run=()=>exp().runs[z?.id];
+ let visitingBeforeBattle=false;
+ const state=()=>api.state(),exp=()=>state().expedition,run=()=>{const r=exp().runs[z?.id];return visitingBeforeBattle&&r?.battle?{...r,battle:null}:r;};
  const presentation=api.presentation;
  const followerTrail=createFootTrail();
  let walkPhase=0;
@@ -237,7 +238,7 @@ export function createExpedition(api){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseControls();});
  function drawPlayer(now){
   if(!dialog.open)return;const dt=Math.min(.05,(now-last)/1000||0);last=now;
-  if(document.hidden||cards.busy||exitDock?.open){last=now;raf=requestAnimationFrame(drawPlayer);return;}
+  if(document.hidden||cards.busy||exitDock?.open||api.chapter?.busy){last=now;raf=requestAnimationFrame(drawPlayer);return;}
   if(local&&api.scene().castAt&&now-api.scene().castAt>1050)api.scene().castAt=0;
   const cv=dialog.querySelector('.exp-player'),world=dialog.querySelector('.exp-world');
   let worldHeight=0;
@@ -476,11 +477,17 @@ export function createExpedition(api){
    panel.innerHTML=`<strong>${r.complete?'🤝 切磋成功！守護者還在這裡':`小怪 ${done}/${r.monsters.length}　${done===r.monsters.length?'👑 BOSS 出現了':'🔒 BOSS'}`}</strong><p>${message}</p>`;supplyHint(panel);
    if(r.complete){panel.append(button('🃏 看收藏卡',openCards),button('🗺️ 回地圖',()=>depart()));}
   }
+  if(visitingBeforeBattle)dialog.querySelector('.exp-header nav').append(button('繼續上次的挑戰',()=>{visitingBeforeBattle=false;enter({resume:true});}));
   const area=dialog.querySelector('.exp-monsters');
-  for(let i=0;i<r.monsters.length;i++){const m=r.monsters[i];if(m.done)continue;const mob=button('',()=>void begin(i),'exp-mob');mob.dataset.mob=String(i);mob.setAttribute('aria-label','挑戰'+MINIONS[m.art].name);mob.style.left=actors[i].x+'%';mob.style.top=actors[i].y+'%';mob.append(fieldFigure(FIELD_CREATURES[m.art],portrait(`assets/expedition/minions-${m.art}.webp`,MINIONS[m.art].name)));mob.insertAdjacentHTML('beforeend',`<small>${['single','spelling','tone'].indexOf(m.mode)===0?'👂':m.mode==='tone'?'♫':'🧩'} ${MINIONS[m.art].name}</small>`);area.append(mob);}
-  if(done===r.monsters.length){
-   const boss=button('',()=>{view='intro';renderIntro();},'exp-mob exp-boss');
-   const [bx,by]=fieldLayout(z.id).boss;
+  for(let i=0;i<r.monsters.length;i++){const m=r.monsters[i];if(m.done||visitingBeforeBattle)continue;const mob=button('',()=>void begin(i),'exp-mob');mob.dataset.mob=String(i);mob.setAttribute('aria-label','挑戰'+MINIONS[m.art].name);mob.style.left=actors[i].x+'%';mob.style.top=actors[i].y+'%';mob.append(fieldFigure(FIELD_CREATURES[m.art],portrait(`assets/expedition/minions-${m.art}.webp`,MINIONS[m.art].name)));mob.insertAdjacentHTML('beforeend',`<small>${['single','spelling','tone'].indexOf(m.mode)===0?'👂':m.mode==='tone'?'♫':'🧩'} ${MINIONS[m.art].name}</small>`);area.append(mob);}
+  const fieldOffer=!local&&view==='field'&&api.chapter?.fieldAudience?.(z.id);
+  if(fieldOffer||done===r.monsters.length){
+   const spar=()=>{view='intro';renderIntro();};
+   const boss=button('',()=>{if(!fieldOffer){spar();return;}stopWalk();
+    api.chapter.visit(z.id,{after:()=>{if(dialog.open&&view==='field'){render();dialog.focus({preventScroll:true});}},spar:!visitingBeforeBattle&&done===r.monsters.length?spar:null});
+   },'exp-mob exp-boss');
+   const layout=fieldLayout(z.id),trail=layout.trails?.[0];
+   const [bx,by]=fieldOffer&&z.id==='bud'&&PAINTED_ISLAND?[34.8,72.5]:fieldOffer&&trail?.[2]?trail[1].map((n,i)=>n*.4+trail[2][i]*.6):layout.boss;
    const anchor=fieldPoint(z.id,{x:bx,y:PAINTED_ISLAND?by:Math.max(69,by)});
    // High platforms need extra space above the figure for the field controls.
    if(PAINTED_ISLAND){
@@ -490,8 +497,9 @@ export function createExpedition(api){
    boss.style.left=anchor.x+'%';boss.style.top=anchor.y+'%';boss.style.zIndex=Math.round(anchor.y);
    const friend=bossIsFriend(state(),z.id);
    boss.ariaLabel=(friend?'找好友切磋：':'與守護者切磋：')+z.boss;
+   if(fieldOffer){boss.dataset.questHost=z.id;boss.ariaLabel='和'+z.boss+'說話';boss.style.setProperty('--guardian-size','22vh');}
    boss.append(fieldFigure(z.id,portrait(z.human,z.boss),true));
-   boss.insertAdjacentHTML('beforeend',`<small>${friend?'🤝':'👑'} ${z.boss}</small>`);
+   boss.insertAdjacentHTML('beforeend',`<small>${fieldOffer?'💬':friend?'🤝':'👑'} ${z.boss}${fieldOffer?'・說話':''}</small>`);
    area.append(boss);
   }
  }
@@ -551,6 +559,11 @@ export function createExpedition(api){
  }
  async function open(id,{approved=false,place=null}={}){
   if(opening||dialog.open||api.blocked())return;loading=false;local=false;localWon=null;dialog.classList.remove('exp-local');z=zoneById(id);if(!z)return;generation++;message='';questionFailed=false;api.stop();
+  visitingBeforeBattle=false;
+  if(api.chapter?.fieldAudience?.(id)&&(!place||place.id==='field:'+id)){
+   visitingBeforeBattle=!!exp().runs[id]?.battle;enter({resume:true});
+   return;
+  }
   if(place?.zone===id&&!run()?.battle){
    enter({resume:!run()?.complete});
    if(dialog.open)await goWithin(place);
@@ -576,6 +589,7 @@ export function createExpedition(api){
  }
  function enter(options){if(!transaction(()=>enterExpedition(state(),z.id,Math.random,options))){api.toast(saveFailed?message:'🥄 先吃點東西');close();return;}if(!dialog.open)dialog.showModal();view=run().battle?'battle':'field';const [px,py]=fieldLayout(z.id).spawn;position=fieldPoint(z.id,{x:px,y:py});playerFacing=2;exitArrivalHeld=true;shopArrivalHeld=false;actors=makeFieldActors(z.id,run().monsters.length);target=null;if(run().battle)void startStage(render);else render();}
  async function openEncounter(area,id,onWon){if(opening||dialog.open||api.blocked())return;opening=true;const entry=generation;
+  visitingBeforeBattle=false;
   try{if(!(await(globalThis.ForestAccess?.check()??true))||entry!==generation||dialog.open||api.blocked())return;loading=false;message='';questionFailed=false;local=true;localWon=onWon;
    if(!transaction(()=>enterLocalEncounter(state(),area,id))){local=false;api.toast(saveFailed?message:'🥄 先補充體力；未完成的挑戰可點原來的小怪繼續。');return;}
    z=expeditionZone(exp());generation++;api.stop();view='battle';await startStage(()=>{dialog.showModal();render();});
