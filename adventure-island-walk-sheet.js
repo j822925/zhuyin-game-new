@@ -2,24 +2,67 @@ import {walkFrame} from './adventure-animation.js';
 
 // All published sheets use the same four rows and eight columns. Measurements
 // are relative to a 400 × 500 art cell and apply at any export resolution.
-const loaded = new Map();
-export function loadIslandSheet(url) {
-  if (loaded.has(url)) return loaded.get(url);
-  const image = new Image();
-  image.src = url;
-  const job = image.decode().then(() => {
-    if (!image.naturalWidth || image.naturalWidth / 8 !== image.naturalHeight / 4 * .8)
-      throw Error('角色動圖尺寸錯誤');
-    return image;
-  }).catch(error => { if (loaded.get(url)===job) loaded.delete(url); throw error; });
-  loaded.set(url,job);
-  if (loaded.size>8) loaded.delete(loaded.keys().next().value);
-  return job;
+export function walkSheetRequestUrl(url){
+  const m=/^([^?#]*\/island-wardrobe-v81\/[\w-]+\/(?:base|a|b)\.webp)(?:\?([^#]*))?(#.*)?$/.exec(url);
+  if(!m)return url;
+  const query=new URLSearchParams(m[2]);query.set('v','20261210-fullwalk1');
+  return m[1]+'?'+query+(m[3]||'');
 }
+async function decode(url){
+  const image=new Image();image.decoding='async';image.src=url;await image.decode();
+  return image;
+}
+// A visit supports four people. Even four native 3200 × 2000 sheets fit
+// together in 100 MiB, so drawing the fourth guest cannot evict the first.
+export function createWalkSheetCache(read=decode,maxBytes=100*1024*1024){
+  const ready=new Map(),pending=new Map(),queue=[];
+  let bytes=0,active=0,last=null;
+  function peek(url){
+    if(last?.url===url)return last.image;
+    const image=ready.get(url);
+    if(image){ready.delete(url);ready.set(url,image);last={url,image};}
+    return image;
+  }
+  function pump(){
+    while(active<2&&queue.length){
+      active++;const job=queue.shift();
+      (async()=>{
+        const {url}=job,source=walkSheetRequestUrl(url);
+        try{
+          let im;
+          try{im=await read(source);}catch(error){
+            // A device going offline during an update may still have the
+            // previous unversioned sheet in its media cache.
+            if(source===url)throw error;
+            im=await read(url);
+          }
+          const {naturalWidth:w,naturalHeight:h}=im;
+          if(!w||!h||w%8||h%4||5*w!==8*h)throw Error('角色動圖尺寸錯誤');
+          bytes+=w*h*4;ready.set(url,im);last={url,image:im};
+          while(ready.size>1&&(bytes>maxBytes||ready.size>8)){
+            const oldest=ready.keys().next().value,old=ready.get(oldest);bytes-=old.naturalWidth*old.naturalHeight*4;ready.delete(oldest);
+          }
+          job.resolve(im);
+        }catch(error){job.reject(error);}
+        finally{pending.delete(url);active--;pump();}
+      })();
+    }
+  }
+  return {peek,load(url){
+    const current=peek(url);if(current)return Promise.resolve(current);
+    if(pending.has(url))return pending.get(url);
+    const work=new Promise((resolve,reject)=>queue.push({url,resolve,reject}));
+    pending.set(url,work);pump();return work;
+  }};
+}
+const sheets=createWalkSheetCache();
+export const loadIslandSheet=sheets.load;
+export const findIslandSheet=sheets.peek;
 export function sheetColumn(walking,phase) {
   return walking ? walkFrame(true,phase,8)-1 : 1;
 }
-export function drawIslandSheet(ctx,image,{x,y,height=116,direction=0,walking=false,phase=0,shadow=true,frame}) {
+export function drawIslandSheet(ctx,image,pose) {
+  const {x,y,height=116,direction=0,walking=false,phase=0,shadow=true,frame}=pose;
   const col=frame??sheetColumn(walking,phase),sw=image.naturalWidth/8,sh=image.naturalHeight/4;
   const h=height/.91,w=h*sw/sh;
   ctx.save();

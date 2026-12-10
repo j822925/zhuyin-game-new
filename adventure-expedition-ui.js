@@ -11,6 +11,7 @@ import {createJoystick} from './adventure-joystick.js';
 import {walkingGround,stairPace,ladderVelocityX} from './adventure-roaming-depth.js';
 import {mixedBattleWidget} from './adventure-mixed-widget.js';
 import {communityZoom} from './adventure-community-camera.js';
+import {roomPlayerContext} from './adventure-indoor-hero-art.js';
 import {battleSnapshot} from './adventure-battle-presentation.js';
 import {laneContains,laneRoute,followLaneEdge} from './adventure-district-paths.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
@@ -239,6 +240,7 @@ export function createExpedition(api){
   if(document.hidden||cards.busy||exitDock?.open){last=now;raf=requestAnimationFrame(drawPlayer);return;}
   if(local&&api.scene().castAt&&now-api.scene().castAt>1050)api.scene().castAt=0;
   const cv=dialog.querySelector('.exp-player'),world=dialog.querySelector('.exp-world');
+  let worldHeight=0;
   if(world){
    const field=world.parentElement;
    const fw=field.clientWidth,fh=field.clientHeight;
@@ -262,7 +264,8 @@ export function createExpedition(api){
     if(lower!==dialog.hasAttribute('data-low-controls'))dialog.toggleAttribute('data-low-controls',lower);
    }
    const village=isVillage()&&communityView?communityView(position):null;
-   world.style.width=(village?.width??width)+'px';world.style.height=(village?.height??height)+'px';
+   worldHeight=village?.height??height;
+   world.style.width=(village?.width??width)+'px';world.style.height=worldHeight+'px';
    world.style.left=(village?.left??camera(fw,width,position.x,.5))+'px';world.style.top=(village?.top??camera(fh,height,position.y,.62))+'px';
    if(view==='intro'&&world.dataset.introWidth!==fw+','+fh){world.dataset.introWidth=fw+','+fh;fitIntro();}
   }
@@ -337,7 +340,9 @@ export function createExpedition(api){
     cv.style.transform='translate(-50%,-96%)';
    }
    cv.style.zIndex=isVillage()&&!currentHome?streetActorLayer(z.id,position.x,position.y):Math.round(view==='battle'?54:ground?.y??position.y);
-   const c=cv.getContext('2d');c.clearRect(0,0,180,200);
+   const indoor=!!(currentHome&&ground&&worldHeight);
+   const c=indoor?roomPlayerContext(cv,ground.height*worldHeight/100*200/166,globalThis.devicePixelRatio):cv.getContext('2d');
+   if(!indoor)c.clearRect(0,0,180,200);
    api.scene().drawPlayer(c,api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:view==='intro'?3:playerFacing,walking:moving&&!api.scene().reduced.matches,phase:ground?.stride===undefined?walkPhase:ground.stride*Math.PI});
    dialog.dataset.playerFacing=String(playerFacing);dialog.dataset.playerX=position.x.toFixed(1);dialog.dataset.playerY=position.y.toFixed(1);
   }else if(cv&&local&&!presentation){const at=api.scene().toScreen(api.scene().player.x,api.scene().player.y);cv.style.left=at.x+'px';cv.style.top=at.y+'px';}

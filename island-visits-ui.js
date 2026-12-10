@@ -141,7 +141,7 @@ export function createIslandVisits(api){
  function button(text,action){const b=el('button',text);b.type='button';b.onclick=()=>run(action);return b;}
  async function run(fn){if(working)return;working=true;dialog.setAttribute('aria-busy','true');try{await fn();}catch(e){message(errors[e.message]||'連線還沒完成，請再試一次。');if(store()?.getPendingGift?.())retryTransfer();}finally{working=false;dialog.setAttribute('aria-busy','false');}}
  function message(s){note.textContent=s;}
- function clearConnection(){connection?.close();connection=null;peers.clear();request.hidden=true;social.reset();}
+ function clearConnection(){connection?.close();connection=null;peers.clear();walkers.clear();request.hidden=true;social.reset();}
  function retryTransfer(){drawer.hidden=false;drawer.replaceChildren(el('h3','🎁 確認送禮進度'),el('p','剛才的交易可能已完成。請確認結果後再繼續，不會重複扣除。'),button('重新確認',async()=>{const next=await store().visitTransfer({});api.apply(next);drawer.hidden=true;message('✓ 禮物交易已確認');}));}
  function leave(){if(store()?.getPendingGift?.()){message('請先重新確認剛才的禮物交易。');retryTransfer();return;}generation++;giftObserver.disconnect();clearConnection();keys.clear();joystick.reset();cancelAnimationFrame(frameId);dialog.close();api.stop();api.travel?.arrived('island');}
  function inOwnHouse(){return !!owner&&owner===store()?.seat&&isInterior(scene?.area);}
@@ -185,8 +185,13 @@ export function createIslandVisits(api){
  }
  async function prepareAppearance(p){
   if(!companionReady(companionById(p.character)))return;
-  const key=p.character+':'+p.outfit;if(loading.has(key))return;loading.add(key);
-  try{await Promise.all([ensureClothingArt(p.outfit),ensureSocialArt(p.character,p.outfit)]);if(p.character!=='rabbit'&&!walkers.has(p.character))walkers.set(p.character,await loadWalker(p.character));}catch{}finally{loading.delete(key);}
+  const visit=generation,key=visit+':'+p.character+':'+p.outfit;if(loading.has(key))return;loading.add(key);
+  try{
+   await Promise.all([ensureClothingArt(p.outfit),ensureSocialArt(p.character,p.outfit)]);
+   if(visit===generation&&p.character!=='rabbit'&&!walkers.has(p.character)){
+    const walker=await loadWalker(p.character);if(visit===generation)walkers.set(p.character,walker);
+   }
+  }catch{}finally{loading.delete(key);}
  }
  async function socialAction(action){
   route=[];keys.clear();joystick.reset();scene.player.moving=false;
