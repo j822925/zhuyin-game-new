@@ -1,5 +1,5 @@
-import {CLASS_ART} from './data/guided-prize-art.js?v=20261210-coastmenu1';
-import {CLASS_FURNITURE,CLASS_MEALS} from './data/guided-rewards.js?v=20261210-coastmenu1';
+import {CLASS_ART} from './data/guided-prize-art.js?v=20261210-classpicnic1';
+import {CLASS_FURNITURE,CLASS_MEALS} from './data/guided-rewards.js?v=20261210-classpicnic1';
 
 const current=new Map([...CLASS_MEALS,...CLASS_FURNITURE].map(item=>[item.id,item]));
 // Older saved receipts may have only a name and energy. Use the current recipe if present.

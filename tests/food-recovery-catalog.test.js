@@ -9,10 +9,10 @@ const cooked = Object.values(RECIPES).filter(food => !food.buyOnly && !food.rewa
 const raw = Object.values(RAW_FOOD);
 const shop = Object.values(SHOP_FOODS);
 
-test('all 86 portions have their own explicit positive energy and HP values in the food catalog', () => {
-  assert.deepEqual([raw.length, cooked.length, shop.length, CLASS_MEALS.length], [13,16,21,36]);
+test('all 110 portions have their own explicit positive energy and HP values in the food catalog', () => {
+  assert.deepEqual([raw.length, cooked.length, shop.length, CLASS_MEALS.length], [13,16,27,54]);
   const groups = [...raw, ...cooked, ...shop, ...CLASS_MEALS];
-  assert.equal(new Set(groups).size, 86);
+  assert.equal(new Set(groups).size, 110);
   assert.deepEqual(new Set(groups), new Set([...raw, ...Object.values(RECIPES)]));
   for (const food of groups) {
     for (const stat of ['energy','hp']) {

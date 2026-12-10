@@ -55,11 +55,21 @@ const coastMenu = [
   "細細的米粉配上小管圈，盛在暖呼呼的湯裡。"
  ]
 ];
+const picnicRows = [
+ ["purple-rice","紫米花生飯糰","sand",8,57,16,"剖開紫色飯糰，看看裡面藏了幾顆香花生。"],
+ ["seaweed-egg","海菜厚蛋燒","sand",10,66,31,"一層蛋捲一層海菜，切開來像有綠色的小漩渦。"],
+ ["pumpkin-noodles","金瓜炊米粉","sand",12,81,34,"細米粉拌進金黃的南瓜絲，一筷子就能捲起一小團。"],
+ ["sugar-cake","黑糖雙層糕","shell",10,51,46,"深淺兩層的黑糖糕切成小方塊，聞起來甜甜的。"],
+ ["swallow-roll","海燕起司捲","shell",14,86,48,"兩角摺成海燕的翅膀，中間包著熱呼呼的起司。"],
+ ["cuttlefish-soup","花枝丸清湯","shell",16,76,72,"花枝丸在清湯裡排排坐，旁邊漂著一點翠綠蔥花。"]
+];
+export const islandMarketFor = zone => picnicRows.filter(row=>row[2]===zone).map(([key])=>({kind:"meal",id:"picnic-"+key}));
+const picnicPortions=Object.fromEntries(picnicRows.map(([key,name,,price,energy,hp,description],art)=>["picnic-"+key,{name,price,energy,hp,description,atlas:"islandMarketPicnic",art,ingredients:{},buyOnly:true}]));
 export const coastMenuFor = zone => coastMenu.filter(row=>row[2]===zone).map(([key])=>({kind:'meal',id:'coast-'+key}));
 const newPortions=Object.fromEntries(coastMenu.map(([key,name,,price,energy,hp,description],art)=>
  ['coast-'+key,{name,price,energy,hp,description,atlas:'coastMarket',art,ingredients:{},buyOnly:true}]));
 // Shop portions reuse cooking artwork but cannot be crafted for free.
-export const SHOP_FOODS={...COLLECTION_SHOP_FOODS,...newPortions,
+export const SHOP_FOODS={...COLLECTION_SHOP_FOODS,...newPortions,...picnicPortions,
  sandSoup:{name:'暖沙大碗蔬菜湯',price:10,energy:65,hp:42,art:2,ingredients:{},buyOnly:true,description:'滿滿一大碗暖湯，湯匙一舀就有蔬菜。'},
  sandFish:{name:'海風烤魚套餐',price:14,energy:85,hp:49,art:3,ingredients:{},buyOnly:true,description:'海邊小店的烤魚，魚皮香，魚肉嫩。'},
  shellCorn:{name:'銀貝香甜玉米餐',price:12,energy:75,hp:30,art:4,ingredients:{},buyOnly:true,description:'在銀貝小店盛上一大份金黃的甜玉米。'},

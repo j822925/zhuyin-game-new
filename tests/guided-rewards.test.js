@@ -8,9 +8,9 @@ import {freshState,sanitizeState,placeFurniture,buyFurniture} from '../adventure
 import {RECIPES,eatFood,canCook} from '../adventure-food-model.js';
 import {cartItem} from '../adventure-cart-model.js';
 
-test('all thirty-six exclusive, illustrated foods restore the specified portion and never waste food at full energy',()=>{
+test('all fifty-four exclusive, illustrated foods restore the specified portion and never waste food at full energy',()=>{
  const state=freshState(),n=state.life.nutrition;
- assert.equal(CLASS_MEALS.length,36);
+ assert.equal(CLASS_MEALS.length,54);
  for(const meal of CLASS_MEALS){
   assert.equal(Object.values(RECIPES).filter(r=>r.name===meal.name).length,1);
   assert.ok(meal.energy>=70 && meal.energy<=100);
@@ -36,11 +36,11 @@ test('all thirty exclusive furniture pieces can be stored, placed and reloaded, 
   assert.ok(saved.layout.some(v=>v.id===copy));
  }
  for(const [id,atlas] of Object.entries(CLASS_ART)){
-  assert.equal(atlas.cells.length,['classHarborTreats','coastMarket'].includes(id)?6:10);
+  assert.equal(atlas.cells.length,['classHarborTreats','coastMarket','classGardenPicnic','classSkyPicnic','classHarborPicnic','islandMarketPicnic'].includes(id)?6:10);
   assert.ok(existsSync(new URL('../'+atlas.src,import.meta.url)));
  }
  const all=[...CLASS_MEALS,...CLASS_FURNITURE];
- assert.equal(new Set(all.map(i=>i.id)).size,66);
- assert.equal(new Set(all.map(i=>i.atlas+'/'+(i.art??i.index))).size,66);
+ assert.equal(new Set(all.map(i=>i.id)).size,84);
+ assert.equal(new Set(all.map(i=>i.atlas+'/'+(i.art??i.index))).size,84);
  for(const i of all)assert.ok(CLASS_ART[i.atlas].cells[i.art??i.index]?.w>0,i.id);
 });
