@@ -74,6 +74,7 @@ export function createChapter(api){
  function close(){endConversation();mixed.reset();stop();dialog.close();api.stop();const again=fieldReturn;fieldReturn=null;again?.();}
  function page(title,kind='talk'){
    endConversation();stop();api.stop();dialog.replaceChildren();dialog.dataset.page=kind;
+   if(kind!=='battle')dialog.style.removeProperty('--chapter-scene');
    if(!dialog.open)dialog.showModal();
    const head=document.createElement('header'),h=document.createElement('h2');h.textContent=title;head.append(h);dialog.append(head);
    const body=document.createElement('section');body.className='bs-body';dialog.append(body);
@@ -298,7 +299,7 @@ export function createChapter(api){
    body.dataset.opponent=b.id;
    const shoreFight=b.id!=='empress';
    body.toggleAttribute('data-shore-battle',shoreFight);
-   body.style.setProperty('--chapter-scene','url("'+battleArt(b.id)+'")');
+   dialog.style.setProperty('--chapter-scene','url("'+battleArt(b.id)+'")');
    const portrait=picture(body,art,name);
    const turn=b.turn==='attack'?(active?'🤝 '+neighborhoods[active].resident+'接力':'⚔ 輪到你出招'):'🛡 守住這一回合';
    body.append(box);line(box,shoreFight?turn:turn+'　♥ '+b.heroHP+'　對手 ♥ '+b.hp);
@@ -451,11 +452,12 @@ export function createChapter(api){
      }else receiveStar(zoneById('bridge'));
    }
  }
- return {audience,fieldAudience,visit,visitMail,mail:()=>get().mail,get busy(){return dialog.open||!!conversation?.open||!!get().report;},restore,
-   step(before,after){
-     if(!bridgeEntered(before,after))return;
-     const c=get();if(['star','clear'].includes(c.phase)){
-       crossBridge();
-     }else api.toast(!allFriends(api.state())?'橋那頭起霧了。先和島上的十位守護者交朋友吧！':c.phase==='promise'?'星翼女帝有話要跟你說。':'回星門長橋找星翼女帝切磋吧！');
-   }};
+ function enterBridge(){
+   const c=get();
+   if(c.island!=='xiyu'||c.battle||c.report||dialog.open||conversation?.open)return;
+   if(['star','clear'].includes(c.phase))crossBridge();
+   else api.toast(!allFriends(api.state())?'橋那頭起霧了。先和島上的十位守護者交朋友吧！':c.phase==='promise'?'星翼女帝有話要跟你說。':'回星門長橋找星翼女帝切磋吧！');
+ }
+ return {audience,fieldAudience,visit,visitMail,mail:()=>get().mail,get busy(){return dialog.open||!!conversation?.open||!!get().report;},restore,enterBridge,
+   step(before,after){if(bridgeEntered(before,after))enterBridge();}};
 }

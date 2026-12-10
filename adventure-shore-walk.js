@@ -3,6 +3,7 @@ import {drawPartyMember,partyWalkFrame} from './adventure-party-art.js';
 import {createFootTrail} from './adventure-travel-party.js';
 import {mountShopkeeper} from './adventure-baisha-shopkeeper.js';
 import {insideShape} from './adventure-baisha-drinks.js';
+import {initialMapZoom,paintedView,missionFraming} from './adventure-baisha-viewport.js';
 
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 const xyDistance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -27,7 +28,6 @@ export function mountWalk(host,scene,api){
  const toast=document.createElement('output');toast.className='bs-field-note';toast.setAttribute('aria-live','polite');
  host.append(world);world.append(canvas,bar,toast);
  const ctx=canvas.getContext('2d'),land=new Image();land.src=scene.image;
- world.style.setProperty('--baisha-map-art','url("'+scene.image+'")');
  land.onerror=()=>say('地圖暫時讀不到，請再進入一次。');
  const fog=scene.visibility?fogLayer(scene.w,scene.h,scene.visibility):null;
  // Shore and mission coordinates are art pixels on both axes.
@@ -36,11 +36,11 @@ export function mountWalk(host,scene,api){
  const previous=api.memory[scene.id]||{},saved=previous.foot;
  const foot=saved&&scene.ok(...saved)?saved.slice():scene.spawn.slice();
  let zoom=clamp(previous.zoom||scene.zoom,1,4),facing=0,phase=0,path=[],target=null,frame=0,dead=false,last=0;
- let boxW=1,boxH=1,scale=1,left=0,top=0,tap=null,pinch=null,quietUntil=0,hot=null,fitShore=scene.id==='shore'&&!previous.zoom;
+ let boxW=1,boxH=1,scale=1,left=0,top=0,tap=null,pinch=null,quietUntil=0,hot=null,fitDefault=!previous.zoom;
  const pins=scene.pins.map(p=>{
   let press=null,handled=-Infinity;
   const b=button(p.icon,'bs-site',e=>{if(!e.detail||performance.now()-handled>450)choose(p);});
-  b.setAttribute('aria-label',p.name);b.title=p.name;b.toggleAttribute('data-enter',!!p.enter);
+  b.setAttribute('aria-label',p.name);b.title=p.name;b.toggleAttribute('data-enter',!!p.enter);b.toggleAttribute('data-waypoint',!!p.waypoint);
   b.onpointerdown=e=>{if(e.button!==0||!e.isPrimary)return;press=[e.pointerId,e.clientX,e.clientY];b.setPointerCapture(e.pointerId);};
   b.onpointercancel=()=>{press=null;};
   b.onpointerup=e=>{if(!press||press[0]!==e.pointerId)return;const [,x,y]=press;press=null;
@@ -51,11 +51,28 @@ export function mountWalk(host,scene,api){
   let picture;if(p.sprite){picture=new Image();picture.src=p.sprite;}return {...p,button:b,picture};
  });
  const counter=scene.keeper&&pins.find(p=>p.id==='counter');
+ const waypoints=pins.filter(p=>p.waypoint);
+ const foe=pins.find(p=>p.picture);
+ if(scene.id==='shore'){
+  const nav=document.createElement('nav'),list=document.createElement('div');
+  nav.className='bs-road-list';nav.setAttribute('aria-label','已開放的白沙路口');list.hidden=true;
+  const toggle=button('路口 ▾','',()=>{list.hidden=!list.hidden;toggle.setAttribute('aria-expanded',String(!list.hidden));});
+  toggle.setAttribute('aria-expanded','false');nav.append(toggle,list);world.append(nav);
+  for(const p of pins.filter(p=>p.enter&&!p.star&&(!scene.visibility||scene.visibility(...p.xy)>.46))){
+   const link=button(p.name,'',()=>{list.hidden=true;toggle.setAttribute('aria-expanded','false');choose(p);});
+   link.setAttribute('aria-label','路口：'+p.name);list.append(link);
+  }
+  nav.addEventListener('keydown',e=>{if(e.key==='Escape'&&!list.hidden){e.preventDefault();e.stopPropagation();list.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();}});
+ }
  const placeKeeper=counter?mountShopkeeper(world,()=>go(counter.xy,counter)):null;
  function say(message){toast.textContent=message;quietUntil=performance.now()+2400;}
  function setZoom(n){zoom=clamp(n,1,4);meters.value=Math.round(zoom*100)+'%';out.disabled=zoom<=1;closer.disabled=zoom>=4;}
  const out=button('−','',()=>setZoom(zoom/1.35)),closer=button('＋','',()=>setZoom(zoom*1.35));
- out.setAttribute('aria-label','縮小地圖');closer.setAttribute('aria-label','放大地圖');bar.append(out,meters,closer);setZoom(zoom);
+ out.setAttribute('aria-label','縮小地圖');closer.setAttribute('aria-label','放大地圖');bar.append(out,meters,closer);
+ if(fitDefault&&world.clientWidth>1&&world.clientHeight>1){
+  zoom=initialMapZoom(world.clientWidth,world.clientHeight,scene.w,scene.h,scene.zoom);fitDefault=false;
+ }
+ setZoom(zoom);
  function clear(){path=[];target=null;}
  function choose(p){if(dead)return;if(p.enter){clear();api.onArrive(p.id);}else go(p.xy,p);}
  function go(dest,pin){
@@ -92,38 +109,47 @@ export function mountWalk(host,scene,api){
   phase=moving?advanceWalkPhase(phase,walked,stride):0;
   boxW=world.clientWidth||1;boxH=world.clientHeight||1;const dpi=Math.min(2,devicePixelRatio||1);
   const w=Math.round(boxW*dpi),h=Math.round(boxH*dpi);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-  const contain=Math.min(boxW/scene.w,boxH/scene.h),base=scene.id==='shore'?Math.max(boxW/scene.w,boxH/scene.h):contain;
-  if(fitShore&&boxW>1&&boxH>1){fitShore=false;setZoom(scene.zoom*contain/base);}
-  scale=base*zoom;
-  const camera=(f,sz,view)=>sz*scale<=view?(sz-view/scale)/2:clamp(f-view/scale/2,0,sz-view/scale);
-  left=camera(foot[0],scene.w,boxW);top=camera(foot[1],scene.h,boxH);
+  if(fitDefault&&boxW>1&&boxH>1){fitDefault=false;setZoom(initialMapZoom(boxW,boxH,scene.w,scene.h,scene.zoom));}
+  const {actor,anchor}=scene.id==='shore'?{actor:scene.actor,anchor:.5}:missionFraming(boxW,boxH,scene.w,scene.h,zoom,scene.actor,foot[1],foe?.xy[1]);
+  ({scale,left,top}=paintedView(boxW,boxH,scene.w,scene.h,zoom,...foot,anchor));
   placeKeeper?.(left,top,scale,boxW,boxH);
-  if(api.onView)api.onView((foot[0]-left)*scale,(foot[1]-top)*scale,scene.actor*scale);
+  if(api.onView)api.onView((foot[0]-left)*scale,(foot[1]-top)*scale,actor*scale);
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.setTransform(dpi*scale,0,0,dpi*scale,-left*dpi*scale,-top*dpi*scale);
   if(land.complete&&land.naturalWidth)ctx.drawImage(land,0,0,scene.w,scene.h);
   else{ctx.fillStyle='#adc8bd';ctx.fillRect(0,0,scene.w,scene.h);}
   hot=null;
-  const walkers=[{y:foot[1],draw:()=>api.paintHero(ctx,{x:foot[0],y:foot[1],height:scene.actor,direction:facing,phase,walking:moving})}];
+  const walkers=[{y:foot[1],draw:()=>api.paintHero(ctx,{x:foot[0],y:foot[1],height:actor,direction:facing,phase,walking:moving})}];
   const party=api.party?.members||[];
-  if(party.length){const allyHeight=scene.actor*.93;for(const p of trail.follow(scene.id,{x:foot[0],y:foot[1]},facing,scene.actor*.57,party,q=>scene.ok(q.x,q.y))){
+  if(party.length){const allyHeight=actor*.93;for(const p of trail.follow(scene.id,{x:foot[0],y:foot[1]},facing,actor*.57,party,q=>scene.ok(q.x,q.y))){
    const frame=partyWalkFrame(p,reduced);
    walkers.push({y:p.y,draw:()=>drawPartyMember(ctx,p.id,p.x,p.y,allyHeight,frame)});
   }}
   for(const pin of pins){
    const [x,y]=pin.xy,dist=xyDistance(foot,pin.xy),px=(x-left)*scale,py=(y-top)*scale;
    const charted=pin.enter&&!pin.star&&scene.id==='shore'&&(!scene.visibility||scene.visibility(x,y)>.46);
-   const visible=(charted||pin.hit||dist<=scene.discover)&&px>=10&&py>=18&&px<=boxW-10&&py<=boxH-5;
+   const onMap=px>=10&&py>=18&&px<=boxW-10&&py<=boxH-5;
+   const pinTop=py-(pin.picture?actor*1.62*scale:4);
+   const headroom=px>boxW-190?156:px<185?100:57;
+   const guide=pin.waypoint&&(!onMap||pinTop<headroom||px<58||px>boxW-64||py>boxH-38);
+   const visible=(charted||pin.hit||dist<=scene.discover||pin.waypoint)&&onMap||guide;
    pin.button.hidden=!visible;
    if(visible){
     const near=dist<=scene.reach,side=near&&!pin.picture&&(!pin.enter||pin.id==='exit')?Math.min(72,scene.actor*scale*.8):0;
-    pin.button.style.left=clamp(px+side,25,boxW-25)+'px';
-    pin.button.style.top=Math.max(36,py-(pin.picture?scene.actor*1.62*scale:4))+'px';
+    if(guide){
+     const dx=px-boxW/2,dy=py-boxH/2;
+     pin.button.dataset.arrow=Math.abs(dx/boxW)>Math.abs(dy/boxH)?(dx<0?'←':'→'):(dy<0?'↑':'↓');
+     pin.button.style.left=clamp(waypoints.length>1?boxW*(.32+.36*waypoints.indexOf(pin)):px,70,boxW-70)+'px';
+     pin.button.style.top=(dy>0?boxH-46:Math.min(boxH*.5,148))+'px';
+    }else{
+     delete pin.button.dataset.arrow;
+     pin.button.style.left=clamp(px+side,36,boxW-36)+'px';pin.button.style.top=Math.max(46,pinTop)+'px';
+    }
     pin.button.classList.toggle('near',dist<=scene.reach);
     if(dist<=scene.reach&&(!hot||dist<xyDistance(foot,hot.xy)))hot=pin;
    }
-   if(visible&&pin.picture?.complete&&pin.picture.naturalWidth)walkers.push({y,draw:()=>{
-    const size=scene.actor*1.62,ratio=pin.picture.naturalWidth/pin.picture.naturalHeight;
+   if((visible||dist<=scene.discover)&&pin.picture?.complete&&pin.picture.naturalWidth)walkers.push({y,draw:()=>{
+    const size=actor*1.62,ratio=pin.picture.naturalWidth/pin.picture.naturalHeight;
     const bob=reduced?0:Math.sin(t*.002)*1.5;ctx.drawImage(pin.picture,x-size*ratio*.5,y-size+bob,size*ratio,size);
    }});
   }

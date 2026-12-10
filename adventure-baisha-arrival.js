@@ -1,4 +1,5 @@
 import {places} from './adventure-shore-terrain.js';
+import {paintedView} from './adventure-baisha-viewport.js';
 
 const clamp=t=>Math.max(0,Math.min(1,t)),ease=t=>{t=clamp(t);return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -38,8 +39,9 @@ export function empressArrival(host,art,view,onSpeak){
   }
   if(chart>0){
    ctx.save();ctx.globalAlpha=chart;
-   const scale=Math.min(w/890,h/510)*mix(1.09,1,clear),cx=mix(775,837,clear),cy=595;
-   const pt=([x,y])=>[(x-cx)*scale+w/2,(y-cy)*scale+h/2];
+   const cover=Math.max(w/1536,h/1024),desired=Math.min(w/890,h/510)*mix(1.09,1,clear);
+   const view=paintedView(w,h,1536,1024,desired/cover,mix(775,837,clear),595);
+   const {scale}=view,pt=([x,y])=>[(x-view.left)*scale,(y-view.top)*scale];
    const [mx,my]=pt([0,0]);ctx.fillStyle='#95b6b9';ctx.fillRect(0,0,w,h);
    if(map.naturalWidth)ctx.drawImage(map,mx,my,1536*scale,1024*scale);
    const s=.5,fw=Math.ceil(w*s),fh=Math.ceil(h*s);
@@ -59,7 +61,7 @@ export function empressArrival(host,art,view,onSpeak){
     const [x,y]=pt(places[id]);ctx.save();ctx.globalAlpha=a*chart;ctx.fillStyle='#ffdf81';ctx.strokeStyle='#705131';ctx.lineWidth=1.7;ctx.beginPath();ctx.arc(x,y,5.5,0,7);ctx.fill();ctx.stroke();
     const font=Math.max(15,Math.min(23,w*.030));ctx.font='bold '+font+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
     const bw=ctx.measureText(label).width+20,bh=font+12,xx=Math.max(bw/2+3,Math.min(w-bw/2-3,x));
-    ctx.fillStyle='rgba(26,59,63,.93)';ctx.beginPath();const lx=xx-bw/2,ly=y-bh-8,r=bh/2;
+    ctx.fillStyle='rgba(26,59,63,.93)';ctx.beginPath();const lx=xx-bw/2,ly=Math.max(4,Math.min(h-bh-4,y-bh-8)),r=bh/2;
     ctx.moveTo(lx+r,ly);ctx.arcTo(lx+bw,ly,lx+bw,ly+bh,r);ctx.arcTo(lx+bw,ly+bh,lx,ly+bh,r);ctx.arcTo(lx,ly+bh,lx,ly,r);ctx.arcTo(lx,ly,lx+bw,ly,r);ctx.fill();
     ctx.fillStyle='#fff8da';ctx.fillText(label,xx,ly+bh/2);ctx.restore();
    }

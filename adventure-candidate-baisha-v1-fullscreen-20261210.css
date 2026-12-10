@@ -1,0 +1,49 @@
+/* Leave the bridge landing free even with the island profile and sound controls. */
+body.island-profile-ready.on-painted-island .topbar{justify-content:flex-start;pointer-events:none}
+body.island-profile-ready.on-painted-island .topbar #forest-home{margin-right:0!important}
+body.on-painted-island #map-stage .baisha-bridge-sign,
+body.on-painted-island #map-stage .baisha-bridge-sign:not(:disabled):active {
+ position:absolute;z-index:6;display:block;width:max-content;min-width:112px;min-height:46px;margin:0;
+ transform:translate(-50%,-50%);transition:none;cursor:pointer;touch-action:manipulation;
+ border:2px solid #ffdf8a;border-radius:19px;padding:5px 12px;background:#244d48f5;color:#fff8da;
+ box-shadow:0 2px 5px #153e3999;font:700 17px/1.2 system-ui;white-space:nowrap;
+}
+body.on-painted-island #map-stage .baisha-bridge-sign[hidden]{display:none}
+body.on-painted-island #map-stage .baisha-bridge-sign:focus-visible{outline:3px solid white;outline-offset:2px}
+
+/* The painting lives under map controls and conversation. Opening a dock or
+   turning the device must not shrink the camera into a second rectangle. */
+#baisha-adventure.baisha-chapter[open]:is([data-page=map],[data-page=battle]) {
+ position:fixed;inset:0;box-sizing:border-box;margin:0;padding:0;width:100%;max-width:none;
+ height:100vh;height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none;overflow:hidden;
+}
+#baisha-adventure[open][data-page=map]>.bs-body{position:absolute;inset:0;display:block}
+#baisha-adventure[open][data-page=map] .bs-world{position:absolute;inset:0;width:100%;height:100%;min-height:0}
+#baisha-adventure[open][data-page=map] .bs-walk::before{display:none}
+#baisha-adventure[open][data-page=map]>header {
+ position:absolute;z-index:4;inset:0 0 auto;pointer-events:none;background:none;box-shadow:none;
+ align-items:flex-start;gap:8px;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));
+}
+#baisha-adventure[open][data-page=map]>header h2{
+ padding:5px 12px;border-radius:14px;background:#203e41ed;color:#fff5d7;
+ font-size:clamp(18px,2.2vw,27px);line-height:1.3;text-shadow:0 1px 1px #17322c;
+}
+#baisha-adventure[open][data-page=map]>header button{pointer-events:auto;margin:0;min-height:44px;padding:4px 12px;font-size:clamp(16px,2vw,20px)}
+#baisha-adventure[open][data-page=map]:has(.bs-arrival)>header{visibility:hidden}
+#baisha-adventure .bs-map-controls{top:calc(max(6px,env(safe-area-inset-top)) + 50px);right:max(8px,env(safe-area-inset-right))}
+#baisha-adventure .bs-map-controls button{min-width:44px;min-height:44px}
+#baisha-adventure .bs-world button.bs-site[data-arrow]{display:flex;align-items:center;justify-content:center;gap:3px;min-height:44px;padding:4px 8px;font-size:16px}
+#baisha-adventure .bs-site[data-arrow]::before{content:attr(data-arrow);font-size:20px}
+#baisha-adventure .bs-site[data-arrow] small{display:block;white-space:normal}
+#baisha-adventure .bs-site[data-waypoint] small{display:block}
+.bs-road-list{position:absolute;z-index:3;left:max(8px,env(safe-area-inset-left));top:calc(max(6px,env(safe-area-inset-top)) + 50px)}
+#baisha-adventure .bs-road-list button{min-height:44px;margin:0;padding:4px 10px;font-size:16px;touch-action:manipulation}
+.bs-road-list>div:not([hidden]){display:grid;gap:3px;padding:4px;width:max-content;max-height:calc(100dvh - 170px);overflow:auto;background:#244840ed;border-radius:12px;overscroll-behavior:contain}
+#baisha-adventure[open][data-page=battle]{background:#afc9d5 var(--chapter-scene) center / cover no-repeat}
+#baisha-adventure[open][data-page=battle]>.bs-body[data-opponent]{background:transparent}
+#baisha-adventure[open][data-page=battle]>header{background:linear-gradient(#1f444ff2,#234955db)}
+/* In portrait the fighters need their own patch of ground above the answer.
+   Keep the same painting behind the full answer area as well. */
+#baisha-adventure[open][data-page=battle]>.bs-body[data-top-stage]::before{
+ mask-image:linear-gradient(to bottom,#000 0%,#000 91%,transparent);
+}

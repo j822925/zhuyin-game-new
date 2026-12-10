@@ -30,6 +30,7 @@ import {installReadingAid} from './adventure-reading-aid.js';
 import {createHomeRest} from './adventure-rest-ui.js';
 import {createPost} from './adventure-chapter-post.js';
 import {createChapter} from './adventure-chapter-ui.js';
+import {mountBridgeEntry} from './adventure-baisha-bridge-entry.js';
 import {BRIDGE_RETURN} from './adventure-chapter-model.js';
 import {createExpedition} from './adventure-expedition-ui.js?v=20261102-a1';
 import {GROVE_WORLD,GROVE_ENTRY,GROVE_EXIT,ISLAND_ENTRY,ISLAND_WORLD,DESTINATIONS,islandWalkable,newEncounter,advanceEncounters,enemySpec,dismissEncounter,settleEncounter,modeIcon} from './adventure-exploration-model.js';
@@ -200,6 +201,7 @@ const chapter=typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__?createChap
   }
 }):null;
 const chapterPost=chapter?createPost(chapter,walkTo):null;
+const bridgeEntry=chapter&&PAINTED_ISLAND?mountBridgeEntry($('map-stage'),()=>scene,()=>!exitsBlocked()&&!chapter.busy,chapter.enterBridge):null;
 function move(dt){
   if(!scene)return;
   if(visitedMap?.busy||backpack?.busy||playerProfile.open||chapter?.busy||studyBattle.busy||mapZoom.active){scene.player.moving=false;return;}
@@ -261,6 +263,7 @@ function positionHotspots(){
   if(sideRoom)wallDoorTarget('room-exit',returnDoor);else{$('room-exit').style.width='';$('room-exit').style.height='';}
   for(const b of $('kitchen-stations').children){const item=state.kitchenLayout.find(p=>p.id===b.dataset.station);if(!item)continue;const f=furnitureFor(item.id),at=scene.toScreen(item.x,item.y);b.style.left=at.x+'px';b.style.top=at.y+'px';b.style.width=Math.max(62,f.fw*s)+'px';b.style.height=Math.max(64,f.height*s)+'px';b.hidden=scene.area!=='kitchen'||scene.editing||(kitchen.busy||rest?.busy)||switching;}
   exploration?.position();
+  bridgeEntry?.position();
   canvas.dataset.x=scene.player.x.toFixed(1);canvas.dataset.y=scene.player.y.toFixed(1);canvas.dataset.direction=String(scene.player.direction);canvas.dataset.moving=String(scene.player.moving);canvas.dataset.area=scene.area;canvas.dataset.monsterX=scene.monster.x.toFixed(1);canvas.dataset.monsterY=scene.monster.y.toFixed(1);canvas.dataset.monsterMoving=String(scene.monster.moving);
   canvas.dataset.walkFrame=String(walkFrame(scene.player.moving&&!scene.reduced.matches,scene.player.phase,walkOutfit(equippedOutfit(state))?.columns??walkerFrameCount(activeWalker,scene.player.direction)));
 }
@@ -297,6 +300,7 @@ $('load-retry').addEventListener('click',init);
 function tapIsland(at){
   if(PAINTED_ISLAND){
    if(exitsBlocked()||chapter?.busy||at.x<0||at.y<0||at.x>ISLAND_WORLD.width||at.y>ISLAND_WORLD.height)return;
+   if(bridgeEntry?.tap(at))return;
    const door=DESTINATIONS.find(d=>{const p=d.threshold||d;return Math.abs(at.x-p.x)<45&&Math.abs(at.y-p.y)<48;});
    if(door){exploration.selectDestination(door.id);return;}
    stopMoving();

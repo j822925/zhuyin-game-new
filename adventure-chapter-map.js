@@ -35,6 +35,7 @@ export function mountMission(host,id,api){
   }
   if(sealed)pins.push(site('goal',m.object,m.goal,'✧'));
  }
+ for(const p of pins)p.waypoint=p.id==='counter'||p.id==='cooler'||p.id==='goal'||p.id==='foe'&&active;
  const ok=(x,y)=>missionGround(id,x,y,!shop&&!sealed)&&(!drinksOpen||clearOfCounter(x,y));
  const path=(x,y,tx,ty)=>floorRoute({x,y},{x:tx,y:ty},512,512,8,ok).map(p=>[p.x,p.y]);
  const hint=api.opponent?(sealed?'走到'+m.object+'旁邊看看。':active?'走近'+api.opponent.name+'，找回被霧藏住的路。':'回西嶼問問守護者，看看誰認得'+api.opponent.name+'。'):
