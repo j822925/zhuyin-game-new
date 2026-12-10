@@ -43,6 +43,12 @@ export function createChapter(api){
   endConversation();stopArrival();
   arrival=playVignette(dialog.querySelector('.bs-body'),key,then);
  }
+ function showFirstRoads(){
+  endConversation();stopArrival();
+  const empress=zoneById('bridge');
+  const speak=()=>textPage(empress.boss,[story('fog')?.aftermath??'看！榕樹和沙灘都露出來了。再遠的地方還有霧，我們從這兩條路開始找吧！'],[['繼續探索',()=>openMap('fog')]],empress.human);
+  arrival=empressArrival(dialog.querySelector('.bs-body'),empress.human,()=>fieldView,speak);
+ }
  function endConversation(){conversation?.close();conversation=null;}
  const mixed=mixedBattleWidget(api.questionSource);
  let disposeMap=null,stageObserver=null,request=null,audio=null,chapterCast=null,revision=0,busy=false;
@@ -143,7 +149,16 @@ export function createChapter(api){
    }
    if(target==='goal'&&id!=='fog'&&c.quests[id]==='item'){
     textPage(m.object,[m.task+'，就能完成守護者的請託。'],[[m.task,()=>{if(write(s=>chapterEvent(s,'deliver',id)))storyMoment(id,'deliver',()=>textPage(m.place,[opponent?.ending??q.ending],[['回白沙',shore],['在這裡走走',back]]));}],['等一下',back]]);
-   }else if(target==='goal')textPage(m.object,[opponent?.ending??m.done],[['回白沙',shore],['再逛逛',back]]);
+   }else if(target==='goal'){
+    const options=[['回白沙',shore],['再逛逛',back]];
+    if(id==='fog'&&c.phase==='clear')options.unshift(['重看女帝降臨',showFirstRoads]);
+    else if(c.quests[id]==='done'){
+     for(const [when,label,line] of [['deliver','重看完成任務',opponent?.ending??m.done],['seal','重看霧散時刻',opponent?.aftermath??m.done]]){
+      if(vignetteKey(id,when))options.unshift([label,()=>storyMoment(id,when,()=>textPage(m.place,[line],[['繼續探索',back]]))]);
+     }
+    }
+    textPage(m.object,[opponent?.ending??m.done],options);
+   }
  }
  function audience(id){
    const c=get();
@@ -362,10 +377,8 @@ export function createChapter(api){
     if(journey&&!api.state().chapter?.openingRun&&allFriends(api.state())){void restore();return;}
     if(duel){if(won)visit('bridge');else textPage(name,['歇一歇，準備好再來。'],[['好的',close]]);return;}
     openMap(id);
-    if(won&&id==='fog'){
-     const empress=zoneById('bridge'),speak=()=>textPage(empress.boss,[opponent?.aftermath??'看！榕樹和沙灘都露出來了。再遠的地方還有霧，我們從這兩條路開始找吧！'],[['繼續探索',()=>openMap(id)]],empress.human);
-     arrival=empressArrival(dialog.querySelector('.bs-body'),empress.human,()=>fieldView,speak);
-    }else if(won)storyMoment(id,'seal',()=>textPage(missions[id].place,[opponent?.aftermath??'霧獸安靜地睡進封印了。前面就是'+missions[id].object+'。'],[['繼續探索',()=>openMap(id)]]));
+    if(won&&id==='fog')showFirstRoads();
+    else if(won)storyMoment(id,'seal',()=>textPage(missions[id].place,[opponent?.aftermath??'霧獸安靜地睡進封印了。前面就是'+missions[id].object+'。'],[['繼續探索',()=>openMap(id)]]));
    };
    if(api.presentation){
     api.presentation.show({before:snapshot,after,result:{won,lost:!won,...earnedBetween(snapshot,after)},enemy:name,place,keepsake,outcomeTitle:title,earnedOnly:true,explicitContinue:true,drawHero:canvas=>api.paintHero(canvas.getContext('2d'),{x:78,y:151,height:137,direction:0,phase:0,walking:false}),returnHint:'這場結束時的生命 '+receipt.remainingHP+' / '+after.stats.hp,onReturn:next});
