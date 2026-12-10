@@ -12,3 +12,37 @@ dialog.unified-backpack li>button:disabled{opacity:.65}
 #life-dialog.fishing-panel #life-actions button{min-width:44px;min-height:44px;font-size:1rem}
 .gallery-room header{flex-wrap:wrap}
 @media(max-height:520px){dialog.unified-backpack>nav{flex-wrap:nowrap;overflow-x:auto}dialog.unified-backpack>nav>button{flex:none}}
+
+.chapter-food .exp-food-grid{grid-template-columns:minmax(0,1fr)}
+dialog.unified-backpack .pack-food-row,dialog.chapter-food .exp-food-card{
+ display:grid;grid-template-columns:clamp(52px,12vw,80px) minmax(0,1fr) auto;
+ grid-column:1/-1;align-items:center;justify-items:stretch;gap:10px;
+ padding:9px 12px;text-align:start;
+}
+.pack-food-row>canvas,.pack-food-row>img,.chapter-food .exp-food-picture{
+ align-self:center;justify-self:center;
+}
+dialog.unified-backpack .pack-food-row>canvas,dialog.unified-backpack .pack-food-row>img,.chapter-food .exp-food-picture{
+ width:100%;height:auto;aspect-ratio:1.18;object-fit:contain;
+}
+.food-details,dialog.unified-backpack .pack-food-row>.food-details{
+ display:grid;align-content:center;gap:4px;min-width:0;width:auto;height:auto;
+ color:#294a3a;font-size:1rem;line-height:1.35;white-space:normal;
+}
+.food-heading,.food-effects{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 9px}
+.food-name{font-size:1.05rem}
+.food-description{font-size:.94rem}
+.food-stock,.food-limit{color:#536455;font-size:.87rem}
+.food-energy{padding:2px 7px;border-radius:6px;background:#e1edd7;color:#275036;font-size:1rem;font-variant-numeric:tabular-nums}
+dialog.unified-backpack .pack-food-row>button,.chapter-food .food-spoon{
+ justify-self:end;margin:0;padding:7px 10px;border-radius:10px;border:1px solid #a7b198;
+ background:#fffdf3;color:#294a3a;font-size:.95rem;font-weight:700;white-space:nowrap;
+}
+@media(max-width:460px){
+ dialog.unified-backpack .pack-food-row,dialog.chapter-food .exp-food-card{gap:6px;padding:8px 6px;grid-template-columns:46px minmax(0,1fr) auto}
+ dialog.unified-backpack .pack-food-row>button,.chapter-food .food-spoon{padding-inline:6px}
+}
+@media(max-width:400px){
+ dialog.unified-backpack .pack-food-row,dialog.chapter-food .exp-food-card{grid-template-columns:48px minmax(0,1fr)}
+ dialog.unified-backpack .pack-food-row>button,.chapter-food .food-spoon{grid-column:2}
+}

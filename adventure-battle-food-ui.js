@@ -2,6 +2,7 @@ import {RAW_FOOD,RECIPES} from './adventure-food-model.js';
 import {CROPS} from './adventure-life-model.js';
 import {lifeStamp} from './adventure-life-art.js';
 import {ensureHomeArt} from './adventure-home-art.js';
+import {foodDetails} from './adventure-food-details.js';
 
 function foodPicture(art,item,cooked){
   const key=item.atlas||(cooked?'cooking':'life');
@@ -32,11 +33,8 @@ export function fillBattleFoodGrid(grid,life,art,onChoose){
    const card=document.createElement('button');
    card.type='button';card.className='exp-food-card';
    card.onclick=()=>onChoose(id,cooked);
-   const name=document.createElement('span'),quantity=document.createElement('small');
-   name.textContent=food.name;quantity.textContent='×'+count;
-   card.setAttribute('aria-label','吃一份'+food.name+'，剩下 '+count+' 份');
-   const spoon=document.createElement('span');spoon.className='food-spoon';spoon.textContent='🥄 吃';
-   card.append(foodPicture(art,cooked?food:CROPS[id],cooked),name,quantity,spoon);
+   const spoon=document.createElement('span');spoon.className='food-spoon';spoon.textContent='🥄 吃一份';
+   card.append(foodPicture(art,cooked?food:CROPS[id],cooked),foodDetails(food,count,life.nutrition.energy),spoon);
    grid.append(card);
   }
  }

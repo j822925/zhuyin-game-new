@@ -1,5 +1,6 @@
 import {inventoryItems,TRADE_KINDS} from './adventure-trade-inventory.js';
 import {drawItemPicture} from './adventure-item-picture.js';
+import {foodDetails} from './adventure-food-details.js';
 import {RECIPES, RAW_FOOD, eatFood, MAX_ENERGY} from './adventure-food-model.js';
 import {commitLifeChange} from './adventure-life-transaction.js';
 import {defaultOutfit, OUTFITS} from './adventure-model.js';
@@ -65,17 +66,20 @@ export function createMapBackpack({state,art,stop,save,changed,decorate,wardrobe
    if(src){const img=element('img');img.alt='';img.loading='lazy';img.src=mediaUrl(src);tile.append(img);}
    else if(['bait','tool'].includes(item.kind))tile.append(element('span',item.icon||icons[item.kind]));
    else{const cv=element('canvas');cv.width=200;cv.height=170;cv.setAttribute('aria-hidden','true');tile.append(cv);pictures.set(cv,item);observer.observe(cv);}
-   tile.append(element('strong',name),element('small','× '+item.quantity));
    const food=foodFor(item);
+   if(!food)tile.append(element('strong',name),element('small','× '+item.quantity));
    if(food){
+    tile.className='pack-food-row';
+    tile.append(foodDetails(food,item.quantity,state().life.nutrition.energy));
     const reason=options.foodDisabled?options.foodDisabled():state().life.nutrition.energy>=MAX_ENERGY?'體力已滿':'';
-    const b=button('🥄 吃',()=>{
+    const b=button('🥄 吃一份',()=>{
      const result=options.eat?options.eat(item):eatFromBackpack(state(),item,save);
      if(result){changed?.();if(options.afterEat){bag.close();options.afterEat();return;}}
-     refresh(result?'已吃一份'+name+'。':result===null?'尚未儲存，食物仍在背包。':'這份食物目前無法使用。',true);
+     refresh(result?'吃了一份'+name+'，體力 +'+result+'。':result===null?'尚未儲存，食物仍在背包。':'這份食物目前無法使用。',true);
     });
     b.setAttribute('aria-label','吃一份'+name);b.disabled=!!reason;
-    tile.append(b);if(reason)tile.append(element('small',reason));
+    tile.append(b);
+    if(reason&&reason!=='體力已滿')tile.querySelector('.food-details').append(element('small',reason));
    }else if(options.home&&!options.browseOnly&&['furniture','wallpaper'].includes(item.kind)&&decorate){
     tile.append(button(item.kind==='furniture'?'布置':'換風格',()=>leaveFor(decorate,item)));
    }else if(options.home&&!options.browseOnly&&wardrobe&&((item.kind==='clothes'&&item.roles?.includes(state().companions.active))||item.kind==='tool'&&state().companions.active==='rabbit')){

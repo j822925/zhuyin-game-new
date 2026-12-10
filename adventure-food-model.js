@@ -5,7 +5,15 @@ import {SHOP_FOODS} from './data/zone-shop-foods.js';
 export const MAX_ENERGY=100;
 export const ENERGY_COST={fish:0,battle:8};
 export const ENERGY_DECAY_MS=60*60*1000;
-export const RAW_FOOD={...COLLECTION_RAW_FOOD,...LESSON_RAW_FOOD,strawberry:{name:'草莓',energy:9},cucumber:{name:'小黃瓜',energy:8},blueberry:{name:'藍莓',energy:10},lettuce:{name:'萵苣',energy:6},carrot:{name:'紅蘿蔔',energy:8},tomato:{name:'小番茄',energy:6},corn:{name:'甜玉米',energy:8}};
+export const RAW_FOOD={...COLLECTION_RAW_FOOD,...LESSON_RAW_FOOD,
+ strawberry:{name:'草莓',energy:9,description:'紅紅的草莓戴著綠葉帽，吃起來酸酸甜甜。'},
+ cucumber:{name:'小黃瓜',energy:8,description:'細長的小黃瓜，咬起來清脆爽口。'},
+ blueberry:{name:'藍莓',energy:10,description:'藍紫色的小果子，一顆一口剛剛好。'},
+ lettuce:{name:'萵苣',energy:6,description:'嫩綠的菜葉一層層，每一片都脆脆的。'},
+ carrot:{name:'紅蘿蔔',energy:8,description:'尖尖的橘色菜根，咬一口又甜又脆。'},
+ tomato:{name:'小番茄',energy:6,description:'小小的紅果實，咬開來滿是酸甜的汁。'},
+ corn:{name:'甜玉米',energy:8,description:'金黃的玉米粒，一排排擠在一起。'}
+};
 export const INGREDIENT_NAMES={...Object.fromEntries(Object.entries({...COLLECTION_CROPS,...LESSON_CROPS}).map(([id,crop])=>[id,crop.name])),carrot:'紅蘿蔔',tomato:'小番茄',corn:'甜玉米',pumpkin:'南瓜',fish:'魚'};
 import {CLASS_MEALS} from './data/guided-rewards.js';
 export const RECIPES={...Object.fromEntries(CLASS_MEALS.map(item=>[item.id,item])),...SHOP_FOODS,...COLLECTION_RECIPES,...LESSON_RECIPES,

@@ -11,7 +11,7 @@ const crops=[
 export const LESSON_CROPS=Object.fromEntries(crops.map(([id,name,icon,lesson],art)=>[id,{name,icon,lesson,art,atlas:'lessonCrops'}]));
 export const LESSON_SEEDS=Object.fromEntries(crops.map(([id,name,icon,lesson,price])=>[id,{name,icon,price}]));
 // The remaining new harvests are prepared through their recipes before eating.
-export const LESSON_RAW_FOOD={pineapple:{name:'鳳梨',energy:10}};
+export const LESSON_RAW_FOOD={pineapple:{name:'鳳梨',energy:10,description:'刺刺的外皮裡，藏著金黃酸甜的果肉。'}};
 const recipes=[
  ['cabbage-rice','高麗菜燉飯',{cabbage:1,rice:1},40,'把脆甜高麗菜和米飯慢慢燉成暖暖的一碗。'],
  ['spinach-soup','菠菜玉米湯',{spinach:1,corn:1},35,'鮮綠菠菜配上金黃玉米，煮成暖心蔬菜湯。'],

@@ -15,7 +15,13 @@ const fishRows=[
  ['花斑鱸魚','#8f9b6b'],['圓鰭吳郭魚','#bd9d98'],['金線鯝魚','#dbb361'],['湖光鯿魚','#b3a6d1'],
 ];
 export const COLLECTION_FISH=Object.fromEntries(fishRows.map(([name,color],art)=>['collection-fish-'+art,{name,color,art,atlas:'collectionFish',weight:art<6?5:art<10?4:2,rarity:art<6?'常見':art<10?'少見':'稀有',salePrice:art<10?1:2}]));
-export const COLLECTION_RAW_FOOD={pepper:{name:'甜椒',energy:7},peas:{name:'甜豌豆',energy:6},watermelon:{name:'西瓜',energy:10},melon:{name:'香瓜',energy:10},radish:{name:'白蘿蔔',energy:6}};
+export const COLLECTION_RAW_FOOD={
+ pepper:{name:'甜椒',energy:7,description:'亮亮的椒皮，咬起來清脆帶甜。'},
+ peas:{name:'甜豌豆',energy:6,description:'打開豆莢，裡面排著圓圓的綠豆子。'},
+ watermelon:{name:'西瓜',energy:10,description:'切開瓜皮，裡面是甜甜又多汁的果肉。'},
+ melon:{name:'香瓜',energy:10,description:'還沒切開，就聞得到甜甜的瓜香。'},
+ radish:{name:'白蘿蔔',energy:6,description:'白白胖胖的蘿蔔，咬一口清脆多汁。'}
+};
 const homemade=[
  ['sweetSoup','地瓜暖湯',{'sweet-potato':1,carrot:1},35,'把香甜地瓜和紅蘿蔔煮成暖湯。'],
  ['cornMash','玉米薯泥',{potato:1,corn:1},40,'綿密馬鈴薯，配上甜甜玉米。'],
@@ -26,8 +32,17 @@ const homemade=[
 ];
 export const COLLECTION_RECIPES=Object.fromEntries(homemade.map(([key,name,ingredients,energy,description],art)=>['collection-'+key,{name,ingredients,energy,description,art,atlas:'collectionHomeMeals'}]));
 const shopRows=[
- ['暖沙飯糰',8,50],['香烤地瓜餐',8,55],['田園濃湯餐',10,65],['蔬菜燉飯餐',12,75],
- ['南瓜濃湯餐',10,65],['香草烤魚餐',14,85],['甜椒焗飯餐',12,75],['鮮魚米粥餐',12,80],
- ['番茄蔬菜麵',12,75],['玉米薯泥盅',10,65],['雙色蔬菜飯',10,65],['暖沙野餐盒',16,95],
+ ['暖沙飯糰',8,50,'把米飯捏成一團，握在手裡慢慢吃。'],
+ ['香烤地瓜餐',8,55,'烤地瓜剝開皮，裡面又軟又甜。'],
+ ['田園濃湯餐',10,65,'把田裡的蔬菜煮成一碗濃濃的湯。'],
+ ['蔬菜燉飯餐',12,75,'菜和米飯一起燉，每一口都吃得到菜香。'],
+ ['南瓜濃湯餐',10,65,'南瓜煮成金黃的濃湯，喝起來甜甜的。'],
+ ['香草烤魚餐',14,85,'魚肉烤得香噴噴，還聞得到香草味。'],
+ ['甜椒焗飯餐',12,75,'甜椒和米飯一起烤，熱呼呼地端上桌。'],
+ ['鮮魚米粥餐',12,80,'細細的魚肉，配上一匙軟軟的米粥。'],
+ ['番茄蔬菜麵',12,75,'店裡煮的一大份麵，拌著酸甜的番茄。'],
+ ['玉米薯泥盅',10,65,'小碗裡的薯泥軟綿綿，還有甜玉米粒。'],
+ ['雙色蔬菜飯',10,65,'兩種顏色的蔬菜，把米飯點得花花的。'],
+ ['暖沙野餐盒',16,95,'打開野餐盒，一格一格裝著不同的小菜。'],
 ];
-export const COLLECTION_SHOP_FOODS=Object.fromEntries(shopRows.map(([name,price,energy],art)=>['collection-sand-'+(art+1),{name,price,energy,art,atlas:'collectionMeals',ingredients:{},buyOnly:true,description:'暖沙小吃店的大份外帶餐，已放進背包。'}]));
+export const COLLECTION_SHOP_FOODS=Object.fromEntries(shopRows.map(([name,price,energy,description],art)=>['collection-sand-'+(art+1),{name,price,energy,art,atlas:'collectionMeals',ingredients:{},buyOnly:true,description}]));
