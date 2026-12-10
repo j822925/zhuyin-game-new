@@ -35,7 +35,7 @@ test('home, farm, Safari and shortcut entry chains refresh the collection readin
   ['reading.js','reading-farm.bundle.js','20261122-farm6'],['app.js','farm-learning.bundle.js','20261122-farm6'],
   ['tone.js','farm-learning.bundle.js','20261122-farm6'],
   ['hanzi.html','hanzi.js','20261205-name1'],['hanzi-copy.html','hanzi-copy.js','20261129-galleryname1'],['arithmetic.html','arithmetic.js','20261127-defeat1'],
-  ['adventure-preview.html','adventure-entry.bundle.js','20261210-foodrecovery1'],['adventure-entry.js','adventure-play.bundle.js','20261210-foodrecovery1'],
+  ['adventure-preview.html','adventure-entry.bundle.js','20261210-counter1'],['adventure-entry.js','adventure-play.bundle.js','20261210-foodrecovery1'],
  ];
  for(const [file,name,expected]of refs){
   assert(source(file).includes(name+'?v='+expected),file+' -> '+name);
