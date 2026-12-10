@@ -14,13 +14,15 @@ export function mountShore(host,api){
  else{const id='s'+(c.stars+1);pins.push(site(id,'引路星',places[id],'✦'));}
  for(const id of openRoads(c))pins.push(site(id,missions[id].place,places[id],icons[id]));
  const spawn=cleared?places.s0:places['s'+c.stars];
+ for(const pin of pins){pin.enter=!/^s[12]$/.test(pin.id);pin.star=pin.name==='引路星';}
  return mountWalk(host,{id:'shore',name:'白沙',w:WIDTH,h:HEIGHT,zoom:3.35,spawn,
   image:'assets/exploration/baisha-shore-v1.webp',...terrain,pins,discover:165,reach:26,actor:144/WORLD_SCALE,speed:420/WORLD_SCALE,
-  hint:cleared?'點地走走，靠近地點會看見入口。':'在白霧邊找找發光的引路星。',blockedHint:'白霧和海水擋住了去路。試著走走亮處。'},api);
+  hint:cleared?'點路口名稱就能進入，點空地可以走動。':'在白霧邊找找發光的引路星。',blockedHint:'白霧和海水擋住了去路。試著走走亮處。'},api);
 }
 export function mountMission(host,id,api){
  const shop=id==='shop',m=missions[id],c=api.chapter(),step=c.quests[id],sealed=id==='fog'?c.phase==='clear':step==='item'||step==='done';
  const name=shop?'建屋材料行':m.place,pins=[site('exit','回白沙大地圖',startingFoot,'↩')];
+ pins[0].enter=true;
  const active=!shop&&(id==='fog'?c.stars===3:step==='active');
  if(shop)pins.push(site('counter','木工櫃檯',[355,178],'⌂'));
  else{

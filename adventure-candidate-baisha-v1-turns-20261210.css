@@ -1,3 +1,19 @@
+#baisha-adventure[open]:is([data-page=map],[data-page=report],[data-page=battle]:has([data-shore-battle])) {
+ position:fixed;inset:0 0 auto;box-sizing:border-box;width:100%;max-width:none;
+ height:100vh;max-height:100vh;height:calc(100dvh - var(--island-speech-space,0px));max-height:100dvh;
+ margin:0;padding:0;border:0;border-radius:0;box-shadow:none;overflow:hidden;
+}
+body:has(>#baisha-adventure[open]) {overflow:hidden}
+#baisha-adventure[open] > header {flex:none;padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+#baisha-adventure[open][data-page=map] .bs-body {gap:0;margin:0;padding:0}
+.bs-arrival {position:absolute;inset:0;z-index:6;isolation:isolate;overflow:hidden}
+.bs-arrival canvas {position:absolute;inset:0;width:100%;height:100%}
+.baisha-chapter .bs-arrival button {position:absolute;right:12px;top:10px;font-size:16px;padding:4px 12px;min-height:42px}
+.bs-arrival-caption {position:absolute;bottom:5%;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;padding:6px 14px;background:#1d3c41e8;color:#fff7dc;font:600 clamp(15px,2vw,23px) system-ui;text-align:center;border-radius:12px}
+.bs-body:has(.bs-arrival) .bs-map-controls,.bs-body:has(.bs-arrival) .bs-field-note,.bs-body:has(.bs-arrival) .bs-site {visibility:hidden}
+.baisha-chapter .bs-site[data-enter] {min-width:48px;min-height:44px;touch-action:manipulation;line-height:1.1}
+.baisha-chapter .bs-site[data-enter] small {display:block;font-size:clamp(11px,1.5vw,14px);line-height:1.12}
+.baisha-chapter .bs-world button.bs-site:is(:active,:focus,:hover) {transform:translate(-50%,-100%)}
 /* Give the answer its natural height. On a wide screen the cast can stand
    beside a tall card, so the card does not need a percentage height cap. */
 .baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] > article,
@@ -40,5 +56,5 @@
  .bs-body[data-shore-battle] .study-controls:has(.study-keys[data-kind=reading]) > output {grid-area:value;font-size:17px}
  .bs-body[data-shore-battle] .study-controls .study-keys[data-kind=reading] {grid-area:keys;gap:1px}
  .bs-body[data-shore-battle] .study-controls .study-keys[data-kind=reading] + .study-actions {grid-area:actions;margin:0}
- .baisha-chapter[open][data-page=battle] .bs-body[data-shore-battle] .study-controls .study-keys[data-kind=reading] button {min-height:30px;padding:1px;font-size:18px}
+ #baisha-adventure[open][data-page=battle] .bs-body[data-shore-battle] .study-controls .study-keys[data-kind=reading] button {min-height:30px;padding:1px;font-size:18px;line-height:1.03}
 }

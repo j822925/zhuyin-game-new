@@ -34,9 +34,17 @@ export function mountWalk(host,scene,api){
  const previous=api.memory[scene.id]||{},saved=previous.foot;
  const foot=saved&&scene.ok(...saved)?saved.slice():scene.spawn.slice();
  let zoom=clamp(previous.zoom||scene.zoom,1,4),facing=0,phase=0,path=[],target=null,frame=0,dead=false,last=0;
- let boxW=1,boxH=1,scale=1,left=0,top=0,tap=null,pinch=null,quietUntil=0,hot=null;
+ let boxW=1,boxH=1,scale=1,left=0,top=0,tap=null,pinch=null,quietUntil=0,hot=null,fitShore=scene.id==='shore'&&!previous.zoom;
  const pins=scene.pins.map(p=>{
-  const b=button(p.icon,'bs-site',()=>go(p.xy,p));b.setAttribute('aria-label',p.name);
+  let press=null,handled=-Infinity;
+  const b=button(p.icon,'bs-site',e=>{if(!e.detail||performance.now()-handled>450)choose(p);});
+  b.setAttribute('aria-label',p.name);b.title=p.name;b.toggleAttribute('data-enter',!!p.enter);
+  b.onpointerdown=e=>{if(e.button!==0||!e.isPrimary)return;press=[e.pointerId,e.clientX,e.clientY];b.setPointerCapture(e.pointerId);};
+  b.onpointercancel=()=>{press=null;};
+  b.onpointerup=e=>{if(!press||press[0]!==e.pointerId)return;const [,x,y]=press;press=null;
+   if(performance.now()<suppressUntil||Math.hypot(x-e.clientX,y-e.clientY)>14)return;
+   e.preventDefault();handled=performance.now();choose(p);
+  };
   const label=document.createElement('small');label.textContent=p.name;b.append(label);world.append(b);
   let picture;if(p.sprite){picture=new Image();picture.src=p.sprite;}return {...p,button:b,picture};
  });
@@ -47,6 +55,7 @@ export function mountWalk(host,scene,api){
  const out=button('−','',()=>setZoom(zoom/1.35)),closer=button('＋','',()=>setZoom(zoom*1.35));
  out.setAttribute('aria-label','縮小地圖');closer.setAttribute('aria-label','放大地圖');bar.append(out,meters,closer);setZoom(zoom);
  function clear(){path=[];target=null;}
+ function choose(p){if(dead)return;if(p.enter){clear();api.onArrive(p.id);}else go(p.xy,p);}
  function go(dest,pin){
   if(dead)return;
   world.focus({preventScroll:true});
@@ -81,10 +90,13 @@ export function mountWalk(host,scene,api){
   phase=moving?advanceWalkPhase(phase,walked,stride):0;
   boxW=world.clientWidth||1;boxH=world.clientHeight||1;const dpi=Math.min(2,devicePixelRatio||1);
   const w=Math.round(boxW*dpi),h=Math.round(boxH*dpi);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-  scale=Math.min(boxW/scene.w,boxH/scene.h)*zoom;
+  const contain=Math.min(boxW/scene.w,boxH/scene.h),base=scene.id==='shore'?Math.max(boxW/scene.w,boxH/scene.h):contain;
+  if(fitShore&&boxW>1&&boxH>1){fitShore=false;setZoom(scene.zoom*contain/base);}
+  scale=base*zoom;
   const camera=(f,sz,view)=>sz*scale<=view?(sz-view/scale)/2:clamp(f-view/scale/2,0,sz-view/scale);
   left=camera(foot[0],scene.w,boxW);top=camera(foot[1],scene.h,boxH);
   placeKeeper?.(left,top,scale,boxW,boxH);
+  if(api.onView)api.onView((foot[0]-left)*scale,(foot[1]-top)*scale,scene.actor*scale);
   ctx.setTransform(dpi*scale,0,0,dpi*scale,-left*dpi*scale,-top*dpi*scale);
   if(land.complete&&land.naturalWidth)ctx.drawImage(land,0,0,scene.w,scene.h);
   else{ctx.fillStyle='#adc8bd';ctx.fillRect(0,0,scene.w,scene.h);}
@@ -97,10 +109,11 @@ export function mountWalk(host,scene,api){
   }}
   for(const pin of pins){
    const [x,y]=pin.xy,dist=xyDistance(foot,pin.xy),px=(x-left)*scale,py=(y-top)*scale;
-   const visible=dist<=scene.discover&&px>=10&&py>=18&&px<=boxW-10&&py<=boxH-5;
+   const charted=pin.enter&&!pin.star&&scene.id==='shore'&&(!scene.visibility||scene.visibility(x,y)>.46);
+   const visible=(charted||dist<=scene.discover)&&px>=10&&py>=18&&px<=boxW-10&&py<=boxH-5;
    pin.button.hidden=!visible;
    if(visible){
-    const near=dist<=scene.reach,side=near&&!pin.picture?Math.min(72,scene.actor*scale*.8):0;
+    const near=dist<=scene.reach,side=near&&!pin.picture&&!pin.enter?Math.min(72,scene.actor*scale*.8):0;
     pin.button.style.left=clamp(px+side,25,boxW-25)+'px';
     pin.button.style.top=Math.max(36,py-(pin.picture?scene.actor*1.62*scale:4))+'px';
     pin.button.classList.toggle('near',dist<=scene.reach);
@@ -124,12 +137,25 @@ export function mountWalk(host,scene,api){
   else if((e.key===' '||e.key==='Enter')&&hot&&e.target===world&&!e.repeat){e.preventDefault();api.onArrive(hot.id);}
  }
  const pointer=e=>[e.clientX,e.clientY],spread=()=>{const [a,b]=[...touches.values()];return xyDistance(a,b);};
+ const contact=new Map();let suppressUntil=0;
+ world.addEventListener('pointerdown',e=>{contact.set(e.pointerId,pointer(e));if(contact.size>1){for(const f of contact.values())f.blocked=true;tap=null;suppressUntil=performance.now()+420;}},true);
+ world.addEventListener('pointermove',e=>{const from=contact.get(e.pointerId);if(from&&(contact.size>1||xyDistance(from,pointer(e))>14)){from.blocked=true;tap=null;suppressUntil=performance.now()+420;}},true);
+ for(const key of ['pointerup','pointercancel'])world.addEventListener(key,e=>{if(contact.size>1||contact.get(e.pointerId)?.blocked)suppressUntil=performance.now()+420;contact.delete(e.pointerId);},true);
+ world.addEventListener('click',e=>{if(e.detail&&performance.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
  canvas.onpointerdown=e=>{e.preventDefault();world.focus({preventScroll:true});touches.set(e.pointerId,pointer(e));canvas.setPointerCapture(e.pointerId);
   if(touches.size===1)tap=pointer(e);else if(touches.size===2){pinch={base:Math.max(1,spread()),zoom};tap=null;clear();}
  };
  canvas.onpointermove=e=>{if(!touches.has(e.pointerId))return;touches.set(e.pointerId,pointer(e));if(pinch&&touches.size===2)setZoom(pinch.zoom*spread()/pinch.base);};
  canvas.onpointerup=e=>{if(!touches.has(e.pointerId))return;const end=pointer(e);touches.delete(e.pointerId);
-  if(tap&&xyDistance(tap,end)<15){const box=canvas.getBoundingClientRect();go([left+(end[0]-box.left)/scale,top+(end[1]-box.top)/scale]);}
+  if(tap&&performance.now()>=suppressUntil&&xyDistance(tap,end)<15){const box=canvas.getBoundingClientRect(),sx=end[0]-box.left,sy=end[1]-box.top;
+   let entry=null,best=Infinity;
+   for(const p of pins){if(!p.enter||p.button.hidden)continue;
+    const dx=sx-(p.xy[0]-left)*scale,dy=sy-(p.xy[1]-top)*scale;
+    const score=(dx/Math.min(54,Math.max(32,scene.actor*scale*.65)))**2+(dy/(dy<0?65:31))**2;
+    if(score<=1&&score<best){entry=p;best=score;}
+   }
+   if(entry)choose(entry);else go([left+sx/scale,top+sy/scale]);
+  }
   if(touches.size<2)pinch=null;tap=null;
  };
  canvas.onpointercancel=e=>{touches.delete(e.pointerId);pinch=null;tap=null;};

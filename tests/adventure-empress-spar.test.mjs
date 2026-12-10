@@ -51,7 +51,7 @@ test('the ten-card duel keeps the bridge visible and a cancelled food choice pre
  await bag.getByRole('button',{name:'回到切磋'}).click();
  assert.equal(await fight.locator('output').textContent(),'2');
  await openBag.click();
- await bag.getByRole('button',{name:'蔬菜暖湯，剩下 1 份'}).click();
+ await bag.getByRole('button',{name:/蔬菜暖湯.*吃一份/}).click();
  await fight.getByText(/守住這一回合/).waitFor();
  await openBag.click();
  await bag.getByText('背包裡還沒有食物。').waitFor();

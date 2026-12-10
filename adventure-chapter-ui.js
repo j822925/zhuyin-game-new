@@ -24,9 +24,11 @@ import {dragonBox} from './adventure-baisha-dragon.js';
 import {shopkeeper} from './adventure-baisha-shopkeeper.js';
 import {foeLines} from './data/baisha-challenge-lines.js';
 import {stagBox,placeParty} from './adventure-baisha-stage.js';
+import {empressArrival} from './adventure-baisha-arrival.js';
+import {playVignette,vignetteKey} from './adventure-baisha-vignettes.js';
 
 export function createChapter(api){
- const dialog=document.createElement('dialog');dialog.className='baisha-chapter';dialog.setAttribute('aria-label','跨越星門長橋');document.body.append(dialog);
+ const dialog=document.createElement('dialog');dialog.id='baisha-adventure';dialog.className='baisha-chapter';dialog.setAttribute('aria-label','跨越星門長橋');document.body.append(dialog);
  const journey=api.trialGrant==='baisha-v1:journey';
  const get=()=>currentChapter(api.state().chapter,journey)||freshChapter();
  const story=id=>journey&&api.state().chapter?.openingRun?plazaStory[id]:undefined;
@@ -34,6 +36,13 @@ export function createChapter(api){
  let shortcutVisit=false,conversation=null,shoreState=null,foodBag=null,area='shore';
  let lastDragonRound=null;
  const mapMemory={};
+ let arrival=null,fieldView=null;
+ function stopArrival(){arrival?.dispose();arrival=null;}
+ function storyMoment(id,when,then){
+  const key=vignetteKey(id,when);if(!key){then();return;}
+  endConversation();stopArrival();
+  arrival=playVignette(dialog.querySelector('.bs-body'),key,then);
+ }
  function endConversation(){conversation?.close();conversation=null;}
  const mixed=mixedBattleWidget(api.questionSource);
  let disposeMap=null,stageObserver=null,request=null,audio=null,chapterCast=null,revision=0,busy=false;
@@ -53,7 +62,7 @@ export function createChapter(api){
    if(!foodBag)return;
    foodBag.close();foodBag.remove();foodBag=null;
  }
- function stop(){closeFood();mixed.hide();revision++;disposeMap?.();disposeMap=null;stageObserver?.disconnect();stageObserver=null;chapterCast?.dispose();chapterCast=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
+ function stop(){stopArrival();closeFood();mixed.hide();revision++;disposeMap?.();disposeMap=null;stageObserver?.disconnect();stageObserver=null;chapterCast?.dispose();chapterCast=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
  function close(){endConversation();mixed.reset();stop();dialog.close();api.stop();}
  function page(title,kind='talk'){
    endConversation();stop();api.stop();dialog.replaceChildren();dialog.dataset.page=kind;
@@ -103,6 +112,7 @@ export function createChapter(api){
    }else textPage(z.boss,['這顆引路星送給你。走到長橋的最尾端，起霧時就跟著它！'],[['收好引路星',stay]],z.human);
  }
  function openMap(id){
+   stopArrival();
    const c=get(),key=JSON.stringify([id,c.phase,c.stars,c.quests]);
    if(conversation?.open&&dialog.open&&dialog.dataset.page==='map'&&shoreState===key){
     endConversation();dialog.querySelector('.bs-world')?.focus({preventScroll:true});return;
@@ -111,6 +121,7 @@ export function createChapter(api){
    const main=id==='shore',shop=id==='shop',title=main?(c.phase==='clear'?'白沙・通梁':'白沙・橋頭霧地'):shop?'建屋材料行':missions[id].place;
    const body=page(title,'map'),header=dialog.querySelector('header');button(header,main?'↩ 回長橋':'↩ 回白沙',main?returnHome:shore);
    const options={chapter:get,opponent:story(id),party:api.party,paintHero:api.paintHero,memory:mapMemory,onArrive:main?enter:target=>interact(id,target)};
+   if(id==='fog'){fieldView=null;options.onView=(x,y,height)=>{fieldView={x,y,height};};}
    disposeMap=main?mountShore(body,options):mountMission(body,id,options);
  }
  function enter(id){
@@ -131,7 +142,7 @@ export function createChapter(api){
     textPage(name,foeLines(id,opponent,api.party?.members.length),[['開始封印',()=>void launch(id)],['再準備一下',back]],opponent?.image??'assets/baisha-minions/'+id+'.webp');return;
    }
    if(target==='goal'&&id!=='fog'&&c.quests[id]==='item'){
-    textPage(m.object,[m.task+'，就能完成守護者的請託。'],[[m.task,()=>{if(write(s=>chapterEvent(s,'deliver',id)))textPage(m.place,[opponent?.ending??q.ending],[['回白沙',shore],['在這裡走走',back]]);}],['等一下',back]]);
+    textPage(m.object,[m.task+'，就能完成守護者的請託。'],[[m.task,()=>{if(write(s=>chapterEvent(s,'deliver',id)))storyMoment(id,'deliver',()=>textPage(m.place,[opponent?.ending??q.ending],[['回白沙',shore],['在這裡走走',back]]));}],['等一下',back]]);
    }else if(target==='goal')textPage(m.object,[opponent?.ending??m.done],[['回白沙',shore],['再逛逛',back]]);
  }
  function audience(id){
@@ -351,7 +362,10 @@ export function createChapter(api){
     if(journey&&!api.state().chapter?.openingRun&&allFriends(api.state())){void restore();return;}
     if(duel){if(won)visit('bridge');else textPage(name,['歇一歇，準備好再來。'],[['好的',close]]);return;}
     openMap(id);
-    if(won)textPage(id==='fog'?'星翼女帝':missions[id].place,[opponent?.aftermath??(id==='fog'?'星燈亮了。白霧退開了一些，我已經看得見榕樹和沙灘了！':'霧獸安靜地睡進封印了。前面就是'+missions[id].object+'。')],[['繼續探索',()=>openMap(id)]],id==='fog'?zoneById('bridge').human:undefined);
+    if(won&&id==='fog'){
+     const empress=zoneById('bridge'),speak=()=>textPage(empress.boss,[opponent?.aftermath??'看！榕樹和沙灘都露出來了。再遠的地方還有霧，我們從這兩條路開始找吧！'],[['繼續探索',()=>openMap(id)]],empress.human);
+     arrival=empressArrival(dialog.querySelector('.bs-body'),empress.human,()=>fieldView,speak);
+    }else if(won)storyMoment(id,'seal',()=>textPage(missions[id].place,[opponent?.aftermath??'霧獸安靜地睡進封印了。前面就是'+missions[id].object+'。'],[['繼續探索',()=>openMap(id)]]));
    };
    if(api.presentation){
     api.presentation.show({before:snapshot,after,result:{won,lost:!won,...earnedBetween(snapshot,after)},enemy:name,place,keepsake,outcomeTitle:title,earnedOnly:true,explicitContinue:true,drawHero:canvas=>api.paintHero(canvas.getContext('2d'),{x:78,y:151,height:137,direction:0,phase:0,walking:false}),returnHint:'這場結束時的生命 '+receipt.remainingHP+' / '+after.stats.hp,onReturn:next});
@@ -359,7 +373,7 @@ export function createChapter(api){
     const body=page(title,'report'),box=document.createElement('article');body.append(box);line(box,keepsake);line(box,'等級 '+snapshot.level+'　星幣 '+snapshot.stars+'　攻擊 '+snapshot.stats.attack+'　防禦 '+snapshot.stats.defense);button(box,'繼續',next);
    }
  }
- dialog.addEventListener('cancel',e=>{e.preventDefault();if(get().report)return;if(get().island==='baisha'){if(dialog.dataset.page==='map'&&area==='shore')returnHome();else shore();}else close();});
+ dialog.addEventListener('cancel',e=>{e.preventDefault();if(arrival){arrival.finish();return;}if(get().report)return;if(get().island==='baisha'){if(dialog.dataset.page==='map'&&area==='shore')returnHome();else shore();}else close();});
  dialog.addEventListener('keydown',e=>e.stopPropagation());
  function visitMail(which){
    const m=get().mail,done=(action,msg)=>{if(write(c=>mailbox(c,action)))textPage('郵差阿橘',[msg],[['收好',close]]);};
