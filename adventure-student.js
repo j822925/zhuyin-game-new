@@ -2,6 +2,7 @@ import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {createStudentSession} from './student-session.js';
 import {createApiClient} from './api-client.js';
 import {freshState} from './adventure-model.js';
+import {keepPendingLocally} from './home-conflict-recovery.js';
 import {openForestSync,forestSaveKey} from './adventure-sync.js';
 export async function connectForestStudent({classId='main',blocked}={}){
  const suffix=classId==='main'?'':':class:'+classId,key='zhuyin.student-session.v1:'+new URL('.',location.href).pathname+':live'+suffix;
@@ -26,7 +27,29 @@ export async function connectForestStudent({classId='main',blocked}={}){
   dialog.replaceChildren();const h=document.createElement('h2');h.textContent=kind==='saving'?'☁ 正在保存…':'📶 進度尚未確認保存';dialog.append(h);
   if(kind==='error'){
    const retry=document.createElement('button');retry.textContent='重新儲存';retry.onclick=()=>void store.flush();dialog.append(retry);
-   if(['forest_conflict','insufficient_stars','authentication_required'].includes(error)){retry.hidden=true;const p=document.createElement('p');p.textContent=error==='authentication_required'?'請回首頁重新登入，再回來保存。':'另一個分頁的進度或星星已更新。重新載入雲端版本前，這次尚未保存的操作會取消。';const back=document.createElement('button');back.textContent='回首頁';back.onclick=()=>{if(error!=='authentication_required'&&!confirm('取消這次尚未保存的森林操作，重新載入雲端進度？'))return;if(error!=='authentication_required')localStorage.removeItem(saveKey);location.href=new URL('index.html?class='+classId,location.href).href;};dialog.append(p,back);}
+   if(!store&&['forest_conflict','insufficient_stars'].includes(error)){
+    retry.hidden=true;
+    h.textContent='☁ 有兩份不同的進度';
+    const p=document.createElement('p'),resume=document.createElement('button'),home=document.createElement('button');
+    const pending=localStorage.getItem(saveKey);
+    p.textContent='雲端已有更新。可以把這台裝置尚未送出的進度留在本機，從雲端繼續遊戲。兩份進度不會合併。';
+    resume.textContent='保留本機進度，從雲端繼續';
+    home.textContent='先回學習廣場';
+    home.onclick=()=>{location.href=new URL('index.html?class='+classId,location.href).href;};
+    resume.onclick=()=>{
+     if(auth.read()?.seat!==session.seat){status('error','authentication_required');return;}
+     resume.disabled=true;
+     try{
+      if(!keepPendingLocally(localStorage,saveKey,pending,crypto.randomUUID())){
+       p.textContent='進度已改變，請先回學習廣場再進來。';return;
+      }
+      location.reload();
+     }catch{
+      p.textContent='這台裝置暫時無法保留進度，原本的紀錄還在。請先回學習廣場。';
+     }
+    };
+    dialog.append(p,resume,home);
+   }else if(['forest_conflict','insufficient_stars','authentication_required'].includes(error)){retry.hidden=true;const p=document.createElement('p');p.textContent=error==='authentication_required'?'請回首頁重新登入，再回來保存。':'另一個分頁的進度或星星已更新。重新載入雲端版本前，這次尚未保存的操作會取消。';const back=document.createElement('button');back.textContent='回首頁';back.onclick=()=>{if(error!=='authentication_required'&&!confirm('取消這次尚未保存的森林操作，重新載入雲端進度？'))return;if(error!=='authentication_required')localStorage.removeItem(saveKey);location.href=new URL('index.html?class='+classId,location.href).href;};dialog.append(p,back);}
   }
   if(!dialog.open)dialog.showModal();
  }

@@ -46,3 +46,17 @@ test('only the confirmed room changes, original possessions remain. No stale or 
  const next=planOwnedRoom(s,p);assert(next.layout.some(i=>i.id==='collection-bud-6__2'));
  assert(saveAlbumRoom(s,p,next,()=>true));assert.deepEqual({...s,layout:before.layout,furnitureOwned:s.furnitureOwned.slice(0,-1)},before);
 });
+
+test('Bedroom shopping distinguishes a second copy from missing items without moving living-room pieces',()=>{
+ const s=freshState(),living=referenceRoom('moon','room'),bed=referenceRoom('moon','bedroom');
+ s.layout=living.layout;s.furnitureOwned.push(...living.items);
+ const shared=bed.items.filter(id=>living.items.includes(id)),price=id=>FURNITURE.find(f=>f.id===id).price;
+ const count=()=>planOwnedRoom(s,bed).needs;
+ assert.deepEqual([...shared].sort(),['collection-moon-bookcase','moon-complete-picture','moon-rug']);
+ const missing=bed.items.filter(id=>!shared.includes(id)).reduce((n,id)=>n+price(id),0);
+ assert.deepEqual(count(),{missing,extra:shared.reduce((n,id)=>n+price(id),0),move:0});
+ s.furnitureOwned.push(...shared.map(id=>id+'__2'));
+ assert.deepEqual(count(),{missing,extra:0,move:0});
+ const old=freshState();
+ assert(planOwnedRoom(old,referenceRoom('daisy','bedroom')).needs.move>0);
+});

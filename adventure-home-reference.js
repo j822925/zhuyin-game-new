@@ -52,7 +52,7 @@ export function openHomeReference(state,area,options={}){
      }
      const plan=referenceRoom(style,room),owned=planOwnedRoom(state,plan,player);
      const canUse=save&&room===area&&albumStyle(state.wallpaper)===style;
-     let total=0;
+     const {missing,extra,move}=owned.needs;
      for(const id of plan.items){
        const selectedId=id==='honey-complete-lamp'&&owned.layout.some(p=>p.id==='lamp')?'lamp':id;
        const f=furnitureFor(selectedId),status=owned.status.get(id),row=node('li'),thumb=node('canvas'),text=node('span');
@@ -61,9 +61,8 @@ export function openHomeReference(state,area,options={}){
        const where=f.starter?'初始家具':(shop?.name||'家具店')+'　✦ '+f.price;
        const section=Object.keys(plan.sections).find(k=>plan.sections[k].includes(id));
        const extra=names[section]&&plan.sections[section][0]===id?names[section]+' · ':'';
-       const note=({elsewhere:'在別處擺放中 · '+where,surface:'先準備檯面',blocked:'暫時無法放置'})[status];
+       const note=({elsewhere:f.starter?'已擺在別處，請先收回':('已擺在別處，可收回或再買一件 · '+where),surface:'先準備檯面',blocked:'暫時無法放置'})[status];
        const name=node('strong',f.name+(status==='ready'?' ✓':''));
-       if(status==='missing')total+=f.price;
        text.append(name,node('small',extra+(note||where)));row.append(thumb,text);list.append(row);
        void drawItemPicture(thumb,art,{kind:'furniture',id:selectedId}).catch(()=>thumb.remove());
      }
@@ -81,7 +80,8 @@ export function openHomeReference(state,area,options={}){
            undo.delete(state);dialog.close();done?.();
          });
          if(owned.ok)action('預覽我的布置',()=>show(true),true);
-         message.textContent=!hasEnergy(state)?'先吃點東西再布置。':!owned.ok?'請先準備這間房的家具。':total?'未買的家具共 ✦ '+total+'。可先擺已有的家具。':'圖鑑是設計原畫。預覽會顯示實際家具，每件都能獨立移動。';
+         const cost=[missing?'缺少的家具 ✦ '+missing:'',extra?'另買同款 ✦ '+extra+'（也可以先收回）':'',move?'初始家具需先收回 '+move+' 件':''].filter(Boolean).join('，');
+         message.textContent=!hasEnergy(state)?'先吃點東西再布置。':cost?cost+'。'+(owned.ok?'可先擺已有的家具。':''):!owned.ok?'請先準備這間房的家具。':'圖鑑是設計原畫。預覽會顯示實際家具，每件都能獨立移動。';
        }else if(room!=='corner'&&save)message.textContent=room!==area?'到'+REFERENCE_ROOMS[room]+'就能照圖擺放。':'先在物品裡換上'+label+'風格。';
      }
      if(room==='corner'){

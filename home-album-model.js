@@ -1,5 +1,6 @@
 import {layoutFor,layoutKeyFor,placeFurniture,canReachInterior,ROOM_ENTRY} from './adventure-model.js';
 import {furnitureProductId} from './furniture-instance.js';
+import {furnitureFor} from './data/home-furniture.js';
 import {hasEnergy} from './adventure-food-model.js';
 
 const rooms=['room','bedroom','kitchen','bathroom'];
@@ -28,8 +29,16 @@ export function planOwnedRoom(state,plan,player=ROOM_ENTRY){
    if(!placeFurniture(draft,id,position,player,area)){status.set(p.id,'blocked');continue;}
    ids.splice(ids.indexOf(id),1);used.set(p.id,id);status.set(p.id,'ready');
  }
+ // Only quote purchases. Reusing a piece elsewhere is an optional alternative
+ // to buying a copy. A free starter can be moved, but never bought again.
+ const needs={missing:0,extra:0,move:0};
+ for(const [id,reason] of status){
+  const cost=furnitureFor(id).price;
+  if(reason==='missing')needs.missing+=cost;
+  if(reason==='elsewhere'){if(cost>0)needs.extra+=cost;else needs.move++;}
+ }
  const layout=draft[key],stored=here.filter(p=>!layout.some(q=>q.id===p.id));
- return {key,layout,status,stored,signature:roomSignature(state,area),
+ return {key,layout,status,stored,needs,signature:roomSignature(state,area),
     ok:!!layout.length&&hasEnergy(state)&&!Array.from(status.values()).includes('blocked')&&canReachInterior(draft,player,area)};
 }
 
