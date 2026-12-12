@@ -56,13 +56,38 @@ export function mountWalk(host,scene,api){
  if(scene.id==='shore'){
   const nav=document.createElement('nav'),list=document.createElement('div');
   nav.className='bs-road-list';nav.setAttribute('aria-label','已開放的白沙路口');list.hidden=true;
-  const toggle=button('路口 ▾','',()=>{list.hidden=!list.hidden;toggle.setAttribute('aria-expanded',String(!list.hidden));});
-  toggle.setAttribute('aria-expanded','false');nav.append(toggle,list);world.append(nav);
-  for(const p of pins.filter(p=>p.enter&&!p.star&&(!scene.visibility||scene.visibility(...p.xy)>.46))){
-   const link=button(p.name,'',()=>{list.hidden=true;toggle.setAttribute('aria-expanded','false');choose(p);});
+  const roads=pins.filter(p=>p.enter&&!p.star&&(!scene.visibility||scene.visibility(...p.xy)>.46));
+  const expand=open=>{list.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
+  const toggle=button('路口 ▾','',()=>expand(list.hidden));
+  toggle.setAttribute('aria-expanded','false');nav.append(toggle);world.append(nav);
+  if(api.resume||api.guide){
+   const next=button(api.resume?'繼續挑戰':'下一步','bs-next',()=>{
+    expand(false);clear();
+    if(api.resume)api.resume.start();else api.guide(roads.map(p=>p.id));
+   });
+   if(api.resume)next.setAttribute('aria-label','繼續挑戰'+api.resume.name);
+   nav.append(next);
+  }
+  nav.append(list);
+  for(const p of roads){
+   const link=button(p.name,'',()=>{expand(false);choose(p);});
+   if(p.status){
+    const badge=document.createElement('small');badge.textContent=p.status;
+    badge.classList.toggle('pending',['接著打','找霧獸','找物品'].includes(p.status));link.append(badge);
+   }
    link.setAttribute('aria-label','路口：'+p.name);list.append(link);
   }
-  nav.addEventListener('keydown',e=>{if(e.key==='Escape'&&!list.hidden){e.preventDefault();e.stopPropagation();list.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();}});
+  nav.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&!list.hidden){e.preventDefault();e.stopPropagation();expand(false);toggle.focus();return;}
+   if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key)||(!list.contains(e.target)&&e.target!==toggle))return;
+   e.preventDefault();e.stopPropagation();expand(true);
+   const items=Array.from(list.children),at=items.indexOf(e.target);
+   const index=e.key==='Home'?0:e.key==='End'?items.length-1:e.key==='ArrowDown'?at+1:at<0?items.length-1:at-1;
+   items[clamp(index,0,items.length-1)]?.focus();
+  });
+  // Scroll the list independently, including while the pointer is over a route button.
+  nav.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});
+  world.addEventListener('pointerdown',e=>{if(!nav.contains(e.target))expand(false);},true);
  }
  const placeKeeper=counter?mountShopkeeper(world,()=>go(counter.xy,counter)):null;
  function say(message){toast.textContent=message;quietUntil=performance.now()+2400;}
@@ -135,7 +160,11 @@ export function mountWalk(host,scene,api){
    const visible=(charted||pin.hit||dist<=scene.discover||pin.waypoint)&&onMap||guide;
    pin.button.hidden=!visible;
    if(visible){
-    const near=dist<=scene.reach,side=near&&!pin.picture&&(!pin.enter||pin.id==='exit')?Math.min(72,scene.actor*scale*.8):0;
+     const near=dist<=scene.reach;
+     // Both ends of the return trip put the player exactly on an exit.
+     const exit=pin.id==='s0'||pin.id==='exit';
+     const offset=exit?clamp(53+actor*scale*.42,68,126):Math.min(72,actor*scale*.8);
+     const side=near&&!pin.picture&&(!pin.enter||exit)?(pin.id==='s0'?-offset:offset):0;
     if(guide){
      const dx=px-boxW/2,dy=py-boxH/2;
      pin.button.dataset.arrow=Math.abs(dx/boxW)>Math.abs(dy/boxH)?(dx<0?'←':'→'):(dy<0?'↑':'↓');
@@ -143,14 +172,18 @@ export function mountWalk(host,scene,api){
      pin.button.style.top=(dy>0?boxH-46:Math.min(boxH*.5,148))+'px';
     }else{
      delete pin.button.dataset.arrow;
-     pin.button.style.left=clamp(px+side,36,boxW-36)+'px';pin.button.style.top=Math.max(46,pinTop)+'px';
+     const margin=exit?58:36;
+     pin.button.style.left=clamp(px+side,margin,boxW-margin)+'px';pin.button.style.top=Math.max(46,pinTop)+'px';
     }
     pin.button.classList.toggle('near',dist<=scene.reach);
     if(dist<=scene.reach&&(!hot||dist<xyDistance(foot,hot.xy)))hot=pin;
    }
+   pin.bounds=null;
    if((visible||dist<=scene.discover)&&pin.picture?.complete&&pin.picture.naturalWidth)walkers.push({y,draw:()=>{
     const size=actor*1.62,ratio=pin.picture.naturalWidth/pin.picture.naturalHeight;
-    const bob=reduced?0:Math.sin(t*.002)*1.5;ctx.drawImage(pin.picture,x-size*ratio*.5,y-size+bob,size*ratio,size);
+    const bob=reduced?0:Math.sin(t*.002)*1.5,w=size*ratio;
+    pin.bounds={left:x-w/2,right:x+w/2,top:y-size+bob,bottom:y+bob};
+    ctx.drawImage(pin.picture,pin.bounds.left,pin.bounds.top,w,size);
    }});
   }
   for(const thing of walkers.sort((a,b)=>a.y-b.y))thing.draw();
@@ -158,7 +191,10 @@ export function mountWalk(host,scene,api){
    const dx=reduced?0:2*Math.sin(t*.00019),dy=reduced?0:1.5*Math.sin(t*.00013);
    ctx.drawImage(fog,dx-3,dy-3,scene.w+6,scene.h+6);
   }
-  if(t>quietUntil){const msg=hot?'點「'+hot.name+'」或按空白鍵':scene.hint;if(toast.textContent!==msg)toast.textContent=msg;}
+  if(t>quietUntil){
+   const msg=hot&&!['s0','exit'].includes(hot.id)?'點「'+hot.name+'」或按空白鍵':scene.hint;
+   if(toast.textContent!==msg)toast.textContent=msg;
+  }
   frame=requestAnimationFrame(tick);
  }
  function key(e){
@@ -167,7 +203,12 @@ export function mountWalk(host,scene,api){
  }
  const pointer=e=>[e.clientX,e.clientY],spread=()=>{const [a,b]=[...touches.values()];return xyDistance(a,b);};
  const contact=new Map();let suppressUntil=0;
- world.addEventListener('pointerdown',e=>{contact.set(e.pointerId,pointer(e));if(contact.size>1){for(const f of contact.values())f.blocked=true;tap=null;suppressUntil=performance.now()+420;}},true);
+ world.addEventListener('pointerdown',e=>{
+  // Ignore the synthetic click after a drag, but never discard a fresh tap.
+  if(!contact.size)suppressUntil=0;
+  contact.set(e.pointerId,pointer(e));
+  if(contact.size>1){for(const f of contact.values())f.blocked=true;tap=null;suppressUntil=performance.now()+420;}
+ },true);
  world.addEventListener('pointermove',e=>{const from=contact.get(e.pointerId);if(from&&(contact.size>1||xyDistance(from,pointer(e))>14)){from.blocked=true;tap=null;suppressUntil=performance.now()+420;}},true);
  for(const key of ['pointerup','pointercancel'])world.addEventListener(key,e=>{if(contact.size>1||contact.get(e.pointerId)?.blocked)suppressUntil=performance.now()+420;contact.delete(e.pointerId);},true);
  world.addEventListener('click',e=>{if(e.detail&&performance.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
@@ -177,15 +218,20 @@ export function mountWalk(host,scene,api){
  canvas.onpointermove=e=>{if(!touches.has(e.pointerId))return;touches.set(e.pointerId,pointer(e));if(pinch&&touches.size===2)setZoom(pinch.zoom*spread()/pinch.base);};
  canvas.onpointerup=e=>{if(!touches.has(e.pointerId))return;const end=pointer(e);touches.delete(e.pointerId);
   if(tap&&performance.now()>=suppressUntil&&xyDistance(tap,end)<15){const box=canvas.getBoundingClientRect(),sx=end[0]-box.left,sy=end[1]-box.top;
+   const x=left+sx/scale,y=top+sy/scale;
    let entry=null,best=Infinity;
-   for(const p of pins){if(!p.enter)continue;
-    if(p.hit&&insideShape(left+sx/scale,top+sy/scale,p.hit)){entry=p;break;}
+   for(const p of pins){
+    // Tapping the painted enemy must walk to its feet, not to blocked ground behind it.
+    const r=p.bounds;
+    if(r&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){entry=p;break;}
+    if(!p.enter&&!p.star)continue;
+    if(p.hit&&insideShape(x,y,p.hit)){entry=p;break;}
     if(p.button.hidden)continue;
     const dx=sx-(p.xy[0]-left)*scale,dy=sy-(p.xy[1]-top)*scale;
     const score=(dx/Math.min(54,Math.max(32,scene.actor*scale*.65)))**2+(dy/(dy<0?65:31))**2;
     if(score<=1&&score<best){entry=p;best=score;}
    }
-   if(entry)choose(entry);else go([left+sx/scale,top+sy/scale]);
+   if(entry)choose(entry);else go([x,y]);
   }
   if(touches.size<2)pinch=null;tap=null;
  };

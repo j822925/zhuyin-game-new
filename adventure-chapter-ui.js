@@ -6,7 +6,7 @@ import {reconcilePartyRound} from './adventure-travel-party.js';
 import {foodVitals,foodChangeText} from './adventure-food-details.js';
 import {decayEnergy} from './adventure-food-model.js';
 import {fillBattleFoodGrid} from './adventure-battle-food-ui.js';
-import {playerStats} from './adventure-expedition-model.js';
+import {enemyStats,playerStats} from './adventure-expedition-model.js';
 import {neighborhoods,regionalBattleArt} from './data/island-neighborhoods.js';
 import {mixedBattleWidget} from './adventure-mixed-widget.js';
 import {battleSnapshot,earnedBetween} from './adventure-battle-presentation.js';
@@ -28,6 +28,7 @@ import {empressArrival} from './adventure-baisha-arrival.js';
 import {playVignette,vignetteKey} from './adventure-baisha-vignettes.js';
 import {showDrinkShop,addDrinksToBag} from './adventure-baisha-drink-ui.js';
 import {drinks} from './adventure-baisha-drinks.js';
+import {roadGuide} from './adventure-baisha-roads.js';
 
 export function createChapter(api){
  const dialog=document.createElement('dialog');dialog.id='baisha-adventure';dialog.className='baisha-chapter';dialog.setAttribute('aria-label','跨越星門長橋');document.body.append(dialog);
@@ -106,6 +107,17 @@ export function createChapter(api){
    close();area='shore';delete mapMemory.shore;api.returnToBridge();
  }
  function shore(){openMap('shore');}
+ function enemyName(id){return story(id)?.name??shoreEnemies[id].name;}
+ function resumeFight(){
+   const c=get(),id=c.battle?.id;
+   if(c.island==='baisha'&&missions[id]&&!c.report)void launch(id);
+ }
+ function showGuide(roads){
+   const guide=roadGuide(get(),enemyName);
+   const actions=guide.routes.filter(id=>roads.includes(id)).map(id=>['去'+missions[id].place,()=>enter(id)]);
+   if(guide.west)actions.push(['回西嶼接任務',returnHome]);
+   textPage('引路星',[guide.message],[...actions,['再逛逛',shore]]);
+ }
  function crossBridge(){
    if(!write(c=>{
      if(!chapterEvent(c,'cross'))return false;
@@ -130,6 +142,10 @@ export function createChapter(api){
    const main=id==='shore',shop=id==='shop',title=main?(c.phase==='clear'?'白沙・通梁':'白沙・橋頭霧地'):shop?'建屋材料行':missions[id].place;
    const body=page(title,'map'),header=dialog.querySelector('header');button(header,main?'↩ 回長橋':'↩ 回白沙',main?returnHome:shore);
    const options={chapter:get,opponent:story(id),party:api.party,paintHero:api.paintHero,memory:mapMemory,onArrive:main?enter:target=>interact(id,target)};
+   if(main&&missions[c.battle?.id]){
+     options.resume={name:enemyName(c.battle.id),start:resumeFight};
+   }
+   if(main)options.guide=showGuide;
    if(id==='fog'){fieldView=null;options.onView=(x,y,height)=>{fieldView={x,y,height};};}
    disposeMap=main?mountShore(body,options):mountMission(body,id,options);
  }
@@ -151,7 +167,14 @@ export function createChapter(api){
     return;
    }
    if(target==='foe'){
-    if(id!=='fog'&&c.quests[id]!=='active'){textPage(m.place,['白霧把路封住了。回西嶼問問守護者，看看誰需要幫忙。'],[['知道了',back]]);return;}
+    if(c.battle?.id===id){resumeFight();return;}
+    if(missions[c.battle?.id]){
+     textPage(m.place,['你和'+enemyName(c.battle.id)+'的戰鬥還沒結束。要回去接著打嗎？'],[['繼續挑戰',resumeFight],['再逛逛',back]]);return;
+    }
+    if(id!=='fog'&&c.quests[id]!=='active'){
+     const z=zoneById(id);
+     textPage(m.place,['這條路被霧封住了。先回西嶼，到'+z.name+'找'+z.boss+'接任務，再回來挑戰'+name+'。'],[['回白沙',shore],['再逛逛',back]]);return;
+    }
     textPage(name,foeLines(id,opponent,api.party?.members.length),[['開始封印',()=>void launch(id)],['再準備一下',back]],opponent?.image??'assets/baisha-minions/'+id+'.webp');return;
    }
    if(target==='goal'&&id!=='fog'&&c.quests[id]==='item'){
@@ -223,7 +246,12 @@ export function createChapter(api){
      else api.toast('先完成原來的挑戰，再來幫忙。');
    }finally{busy=false;}
  }
- function leaveBattle(){if(get().report){showReport();return;}get().island==='baisha'?openMap(area):close();}
+ function leaveBattle(){
+   const c=get();
+   if(c.report){showReport();return;}
+   if(c.island==='baisha')openMap(missions[c.battle?.id]?c.battle.id:area);
+   else close();
+ }
  function showFood(){
    const state=api.state(),b=get().battle;
    if(foodBag||!b||dialog.querySelector('article[inert],article [inert]'))return;
@@ -264,10 +292,13 @@ export function createChapter(api){
      const rect=body.getBoundingClientRect(),card=panel.getBoundingClientRect();
      if(!rect.width||!rect.height)return;
      const bounds={top:card.top-rect.top,left:card.left-rect.left,right:card.right-rect.left};
-     const topStage=bounds.left<122&&rect.width-bounds.right<122;
+     // In portrait, use the open ground above the keyboard instead of
+     // squeezing each fighter into the narrow strip beside the answer.
+     const portrait=rect.height>rect.width&&bounds.top>=Math.min(270,rect.width*.35);
+     const topStage=portrait||(bounds.left<122&&rect.width-bounds.right<122);
      body.toggleAttribute('data-top-stage',topStage);
      if(topStage)body.style.setProperty('--baisha-stage-height',body.dataset.opponent==='deep'?'100%':Math.max(0,bounds.top)+'px');
-     const layout=battleStageLayout(rect.width,rect.height,bounds.top,0,bounds);
+     const layout=battleStageLayout(rect.width,rect.height,bounds.top,0,topStage?null:bounds);
      if(body.dataset.opponent==='deep')layout.foe=dragonBox(layout,bounds,rect.width,rect.height,topStage);
      if(body.dataset.plaza==='mist-stag')layout.foe=stagBox(layout,bounds,rect.width,rect.height,topStage);
      const r=layout.foe;Object.assign(foe.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'});
@@ -279,7 +310,7 @@ export function createChapter(api){
  function showVitals(header,b){
    const level=api.state().expedition.level,group=document.createElement('div');
    group.className='bs-vitals';
-   const maxFoe=b.balanceVersion===2?shoreEnemies[b.id].hp:0;
+   const maxFoe=b.id==='empress'?enemyStats(zoneById('bridge'),true).hp:b.balanceVersion===2?shoreEnemies[b.id].hp:0;
    for(const [label,value,max] of [['我方 Lv.'+level,b.heroHP,playerStats(level).hp],['對手',b.hp,maxFoe]]){
      const item=document.createElement('span'),text=document.createElement('span');
      text.textContent=label+' ♥ '+value+(max?'／'+max:'');item.append(text);
@@ -297,20 +328,20 @@ export function createChapter(api){
    const art=b.id==='empress'?(b.transformed?zoneById('bridge').beast:zoneById('bridge').human):
      opponent?.image??'assets/baisha-minions/'+b.id+'.webp';
    body.dataset.opponent=b.id;
-   const shoreFight=b.id!=='empress';
-   body.toggleAttribute('data-shore-battle',shoreFight);
+   // The bridge duel shares the responsive battlefield, but keeps its two portraits.
+   body.setAttribute('data-shore-battle','');
    dialog.style.setProperty('--chapter-scene','url("'+battleArt(b.id)+'")');
    const portrait=picture(body,art,name);
    const turn=b.turn==='attack'?(active?'🤝 '+neighborhoods[active].resident+'接力':'⚔ 輪到你出招'):'🛡 守住這一回合';
-   body.append(box);line(box,shoreFight?turn:turn+'　♥ '+b.heroHP+'　對手 ♥ '+b.hp);
+   body.append(box);line(box,turn);
    const hero=document.createElement('canvas');hero.className='bs-fighter';hero.width=180;hero.height=220;hero.setAttribute('aria-label','我的角色');body.append(hero);
    api.paintHero(hero.getContext('2d'),{x:90,y:205,height:170,direction:3,walking:false,phase:0});
    if(ids.length){
     const team=document.createElement('div');team.className='party-chapter-line';
-     for(const id of ids){const ally=partyFigure(id,true);ally.classList.toggle('party-ready',active===id);ally.classList.toggle('party-fighter',shoreFight);team.append(ally);}
+     for(const id of ids){const ally=partyFigure(id,true);ally.classList.toggle('party-ready',active===id);ally.classList.add('party-fighter');team.append(ally);}
     body.append(team);
    }
-   if(shoreFight){
+   if(b.id!=='empress'){
      // The question view remounts after each answer or meal. Only introduce the boss once.
      const entrance=b.id==='deep'&&lastDragonRound!==b.roundId;
      if(entrance)lastDragonRound=b.roundId;
@@ -320,10 +351,8 @@ export function createChapter(api){
    const header=dialog.querySelector('header');
    const bagButton=button(header,'🎒 食物',showFood);bagButton.setAttribute('aria-label','食物背包');
    button(header,'稍後再來',leaveBattle);
-   if(shoreFight){
-     showVitals(header,b);
-     shoreStage(body,box,portrait,hero,body.querySelector('.party-chapter-line'),active);
-   }
+   showVitals(header,b);
+   shoreStage(body,box,portrait,hero,body.querySelector('.party-chapter-line'),active);
    const answers=document.createElement('div');
    if(api.presentation){
      const skill=structuredClone(b);if(prepareSkill(api.state(),skill))button(box,skill.skillReady==='fox'?'使出送信快步':'準備蜂巢護盾',()=>{if(write(c=>prepareSkill(api.state(),c.battle)))void battle('技能準備好了。');});
@@ -404,7 +433,7 @@ export function createChapter(api){
     const body=page(title,'report'),box=document.createElement('article');body.append(box);line(box,keepsake);line(box,'等級 '+snapshot.level+'　星幣 '+snapshot.stars+'　攻擊 '+snapshot.stats.attack+'　防禦 '+snapshot.stats.defense);button(box,'繼續',next);
    }
  }
- dialog.addEventListener('cancel',e=>{e.preventDefault();if(arrival){arrival.finish();return;}if(get().report)return;if(get().island==='baisha'){if(dialog.dataset.page==='map'&&area==='shore')returnHome();else shore();}else close();});
+ dialog.addEventListener('cancel',e=>{e.preventDefault();if(arrival){arrival.finish();return;}if(get().report)return;if(dialog.dataset.page==='battle'){leaveBattle();return;}if(get().island==='baisha'){if(area==='shore')returnHome();else shore();}else close();});
  dialog.addEventListener('keydown',e=>e.stopPropagation());
  function visitMail(which){
    const m=get().mail,done=(action,msg)=>{if(write(c=>mailbox(c,action)))textPage('郵差阿橘',[msg],[['好',close]]);};
@@ -454,7 +483,8 @@ export function createChapter(api){
  }
  function enterBridge(){
    const c=get();
-   if(c.island!=='xiyu'||c.battle||c.report||dialog.open||conversation?.open)return;
+   // A paused shore fight travels with the player. Only the bridge duel belongs on Xiyu.
+   if(c.island!=='xiyu'||c.battle?.id==='empress'||c.report||dialog.open||conversation?.open)return;
    if(['star','clear'].includes(c.phase))crossBridge();
    else api.toast(!allFriends(api.state())?'橋那頭起霧了。先和島上的十位守護者交朋友吧！':c.phase==='promise'?'星翼女帝有話要跟你說。':'回星門長橋找星翼女帝切磋吧！');
  }

@@ -14,7 +14,16 @@ export async function openForestSync({send,storage,key,fresh,onStatus=()=>{},onB
   storage.setItem(key,JSON.stringify({state,operation,revision:latest.revision,baseStars:latest.stars,dirty:true,chapterOnly:true,chapterBase:latest.state.chapter||null}));
   return send({kind:'forest-save',...operation});
  }
- if(journal?.operation){remote=await send({kind:'forest-save',...journal.operation});if(remote.error==='forest_conflict'&&journal.chapterOnly)remote=await recoverChapter(journal,await send({kind:'forest-load'}))||remote;if(remote.error)throw Error(remote.error);journal=null;storage.removeItem(key);}
+ if(journal?.operation){
+  const chapterSave=!!journal.operation.state?.chapter;
+  remote=await send({kind:'forest-save',...journal.operation});
+  if(remote.error==='forest_conflict'&&journal.chapterOnly)remote=await recoverChapter(journal,await send({kind:'forest-load'}))||remote;
+  if(remote.error)throw Error(remote.error);
+  journal=null;storage.removeItem(key);
+  // A replay receipt may contain only the saved state, without the account's
+  // current trial grant. Ask the authenticated load endpoint, never the journal.
+  if(chapterSave&&remote.enabled&&!remote.state?.chapterAccess)remote=null;
+ }
  remote??=await send({kind:'forest-load'});if(remote.error)throw Error(remote.error);
  if(!remote.enabled)throw Error('forest_closed');
  let current=remote.state||fresh(),revision=remote.revision,baseStars=remote.stars,pending=null,timer=null,running=null;

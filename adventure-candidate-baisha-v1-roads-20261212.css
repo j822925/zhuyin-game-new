@@ -1,0 +1,30 @@
+/* The route list can scroll without moving the painting or the player. */
+#baisha-adventure .bs-road-list{display:grid;grid-template-columns:max-content max-content;gap:5px;align-items:start}
+#baisha-adventure .bs-road-list>.bs-next{color:#fffada;background:#24554c;border:2px solid #f7d88f}
+#baisha-adventure .bs-road-list>div:not([hidden]){
+ grid-column:1/-1;touch-action:pan-y;max-width:calc(100vw - 20px);
+ max-height:calc(100vh - 145px);max-height:calc(100dvh - 145px - env(safe-area-inset-bottom));
+}
+#baisha-adventure .bs-road-list>div button{
+ display:flex;justify-content:space-between;align-items:center;gap:12px;
+ touch-action:pan-y;text-align:left;font-weight:700;
+}
+#baisha-adventure .bs-road-list small{font:600 13px/1.4 system-ui;color:#4a625d}
+#baisha-adventure .bs-road-list .pending{border-radius:10px;padding:2px 7px;color:#fff;background:#286254}
+#baisha-adventure .bs-road-list button:focus-visible{outline:3px solid #de8d27;outline-offset:-3px}
+@media(max-width:365px){
+ #baisha-adventure .bs-road-list>button{font-size:15px;padding-inline:6px}
+}
+/* Fit all 37 symbols into four rows on short landscape displays. */
+@media(max-height:520px) and (min-width:640px){
+ #baisha-adventure .bs-body[data-shore-battle] .study-controls .study-keys[data-kind=reading]{
+  grid-template-columns:repeat(10,minmax(0,1fr));
+ }
+}
+/* Continue the foreground under the answer instead of repeating the horizon at the players' feet. */
+#baisha-adventure[open][data-page=battle] .bs-body[data-top-stage]:not([data-opponent=deep])::after{
+ content:"";position:absolute;z-index:-1;pointer-events:none;
+ inset:calc(var(--baisha-stage-height) * .88 - 8px) -10px -10px;
+ background:var(--chapter-scene) center bottom / auto 340% no-repeat;
+ filter:blur(4px) brightness(.86);
+}

@@ -1,4 +1,5 @@
 import {openRoads} from './adventure-chapter-model.js';
+import {roadStatus} from './adventure-baisha-roads.js';
 import {HEIGHT,WIDTH,WORLD_SCALE,places,makeTerrain} from './adventure-shore-terrain.js';
 import {mountWalk} from './adventure-shore-walk.js';
 import {missions,startingFoot,missionGround} from './data/baisha-places.js';
@@ -15,10 +16,13 @@ export function mountShore(host,api){
  else{const id='s'+(c.stars+1);pins.push(site(id,'引路星',places[id],'✦'));}
  for(const id of openRoads(c))pins.push(site(id,missions[id].place,places[id],icons[id]));
  const spawn=cleared?places.s0:places['s'+c.stars];
- for(const pin of pins){pin.enter=!/^s[12]$/.test(pin.id);pin.star=pin.name==='引路星';}
+ for(const pin of pins){
+   pin.enter=!/^s[12]$/.test(pin.id);pin.star=pin.name==='引路星';pin.waypoint=pin.star;
+   pin.status=roadStatus(c,pin.id);
+ }
  return mountWalk(host,{id:'shore',name:'白沙',w:WIDTH,h:HEIGHT,zoom:3.35,spawn,
   image:'assets/exploration/baisha-shore-v1.webp',...terrain,pins,discover:165,reach:26,actor:144/WORLD_SCALE,speed:420/WORLD_SCALE,
-  hint:cleared?'點路口名稱就能進入，點空地可以走動。':'在白霧邊找找發光的引路星。',blockedHint:'白霧和海水擋住了去路。試著走走亮處。'},api);
+  hint:api.resume?'點「繼續挑戰」，就能接著和'+api.resume.name+'戰鬥。':cleared?'點「路口」選地點，或點「下一步」聽任務。':c.stars===3?'點「星燈霧原」去找霧獸。':'在白霧邊找找發光的引路星。',blockedHint:'白霧和海水擋住了去路。試著走走亮處。'},api);
 }
 export function mountMission(host,id,api){
  const shop=id==='shop',m=missions[id],c=api.chapter(),step=c.quests[id],sealed=id==='fog'?c.phase==='clear':step==='item'||step==='done';
