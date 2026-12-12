@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {battleStageLayout} from '../adventure-battle-layout.js';
 import {stagBox} from '../adventure-baisha-stage.js';
-import {arrivalPhase} from '../adventure-baisha-arrival.js';
 import {storyBeats,vignetteKey} from '../adventure-baisha-vignettes.js';
 import {shopkeeper} from '../adventure-baisha-shopkeeper.js';
 import {missionGround,missions} from '../data/baisha-places.js';
@@ -21,11 +20,15 @@ test('stag hooves stay in the foreground grass, within the actor lane and outsid
   assert(Math.abs(box.y+box.height-(above?top-7:h*.87))<.01);
  }
 });
-test('star empress lands before the map clears and both roads appear before the dialogue',()=>{
- for(const speed of [1,4]){const sample=t=>arrivalPhase(t/speed,speed===4);
-  assert.equal(sample(0).landing,0);assert.equal(sample(1600).landing,1);assert.equal(sample(1600).chart,0);
-  assert(sample(2150).chart>0);assert(sample(3000).clear>0);assert.equal(sample(4200).clear,1);
-  assert.equal(sample(4200).done,false);assert.equal(sample(4820).done,true);
+test('the stag cutscene is a small silent fast-start H.264 film restricted to both Baisha trials',()=>{
+ const file='assets/baisha-films/starwing-mobile.mp4';
+ const bytes=readFileSync(new URL('../'+file,import.meta.url));
+ assert(bytes.length<6*1024*1024&&bytes.indexOf('moov')>0&&bytes.indexOf('moov')<bytes.indexOf('mdat'));
+ assert(bytes.includes('avc1'));assert(!bytes.includes('soun'));
+ const mv=bytes.indexOf('mvhd');assert(mv>0);assert.equal(bytes.readUInt32BE(mv+20)/bytes.readUInt32BE(mv+16),34.5);
+ for(const type of ['play','candidate-baisha-v1','candidate-baisha-journey']){
+  const js=readFileSync(new URL('../adventure-'+type+'.bundle.js',import.meta.url),'utf8');
+  assert.equal(js.includes(file),type!=='play');
  }
 });
 test('each later location shows its own change at the corresponding player action',()=>{

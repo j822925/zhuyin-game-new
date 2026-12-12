@@ -48,18 +48,22 @@ export function createChapter(api){
  let shortcutVisit=false,conversation=null,shoreState=null,foodBag=null,area='shore';
  let lastDragonRound=null,drinkCounter=null,fieldReturn=null;
  const mapMemory={};
- let arrival=null,fieldView=null;
+ let arrival=null;
  function stopArrival(){arrival?.dispose();arrival=null;}
  function storyMoment(id,when,then){
   const key=vignetteKey(id,when);if(!key){then();return;}
   endConversation();stopArrival();
   arrival=playVignette(dialog.querySelector('.bs-body'),key,then);
  }
- function showFirstRoads(){
+ function showFirstRoads(replay=false){
   endConversation();stopArrival();
   const empress=zoneById('bridge');
-  const speak=()=>textPage(empress.boss,[(story('fog')?.aftermath??'看！榕樹和沙灘都露出來了。')+' '+nextFogHint(get())],[['繼續探索',()=>openMap('fog')]],empress.human);
-  arrival=empressArrival(dialog.querySelector('.bs-body'),empress.human,()=>fieldView,speak);
+  const speak=()=>textPage(empress.boss,[
+   replay?'那天，你們打敗了鹿王。星燈一亮，霧就慢慢散了。還記得這兩條路嗎？':'你們打敗了鹿王，找回了星燈的光！霧散了，你們看見了嗎？',
+   '看，那棵大榕樹露出來了！樹下是榕根路，海邊那片淺水就是潮灘。再遠一點，還有霧。',
+   nextFogHint(get())
+  ],[['繼續探索',()=>openMap('fog')],['回白沙',shore]],'assets/expedition/card-starwing-13a40496ca05.webp');
+  arrival=empressArrival(dialog.querySelector('.bs-body'),speak);
  }
  function endConversation(){conversation?.close();conversation=null;}
  const mixed=mixedBattleWidget(api.questionSource);
@@ -165,7 +169,6 @@ export function createChapter(api){
      options.resume={name:enemyName(c.battle.id),start:resumeFight};
    }
    if(main)options.guide=showGuide;
-   if(id==='fog'){fieldView=null;options.onView=(x,y,height)=>{fieldView={x,y,height};};}
    disposeMap=main?mountShore(body,options):mountMission(body,id,options);
    button(header,main?'↩ 回長橋':'↩ 回白沙',main?returnHome:shore);
  }
@@ -201,7 +204,7 @@ export function createChapter(api){
     textPage(m.object,[m.task+'，就能把這裡的霧再驅散一些。'],[[m.task,()=>{if(write(s=>chapterEvent(s,'deliver',id)))storyMoment(id,'deliver',()=>textPage(m.place,[opponent?.ending??q.ending],[['回白沙',shore],['在這裡走走',back]]));}],['等一下',back]]);
    }else if(target==='goal'){
     const options=[['回白沙',shore],['再逛逛',back]];
-    if(id==='fog'&&c.phase==='clear')options.unshift(['重看女帝降臨',showFirstRoads]);
+    if(id==='fog'&&c.phase==='clear')options.unshift(['重看女帝降臨',()=>showFirstRoads(true)]);
     else if(c.quests[id]==='done'){
      for(const [when,label,line] of [['deliver','重看完成任務',opponent?.ending??m.done],['seal','重看霧散時刻',opponent?.aftermath??m.done]]){
       if(vignetteKey(id,when))options.unshift([label,()=>storyMoment(id,when,()=>textPage(m.place,[line],[['繼續探索',back]]))]);
