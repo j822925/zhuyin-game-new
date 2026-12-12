@@ -1,3 +1,4 @@
+import {blockedByFurniture} from './home-floor-space.js';
 import {nextFurnitureId} from './furniture-instance.js';
 import {freshRest,sanitizeRest} from './adventure-rest-model.js';
 import {attachedPosition,freeSurfacePosition,surfaceAnchor,furnitureSurfaces,surfaceItemWidth,planSurfacePlacement} from './furniture-surfaces.js';
@@ -261,10 +262,9 @@ export function buyAndPlaceFurniture(state,id,pos,player,area){
 const KITCHEN_DOOR_CLEARANCE={x:410,y:288,w:90,h:118};
 export function roomWalkable(x,y,state,area='room'){
  if(!Number.isFinite(x)||!Number.isFinite(y)||x<180||x>1100||y<288||y>725)return false;
- if(area==='bathroom'&&y<HOME_FLOOR.back)return false;
+ if(y<HOME_FLOOR.back)return false;
  if(area==='bedroom'&&contains(RECT_WARDROBE,x,y,14))return false;
- // Furnishings are depth-sorted scenery, so dense decorations never trap a child.
- return true;
+ return !blockedByFurniture(layoutFor(state,area),x,y);
 }
 export function canPlaceFurniture(state,id,pos,area='room',{allowDoorOverlap=false}={}){
  const f=furnitureFor(id);if(!f||!isInterior(area)||!state.furnitureOwned?.includes(id)||(f.areas&&!f.areas.includes(area))||!pos||!Number.isFinite(pos.x)||!Number.isFinite(pos.y))return false;
@@ -323,10 +323,11 @@ export function furniturePreviewLayout(state,placement,area='room'){
 }
 export function canReachInterior(state,player,area='room'){
  const checker=(x,y)=>roomWalkable(x,y,state,area);
- if(!findPath(player,ROOM_ENTRY,checker))return false;
- if(area==='room'&&(!findPath(ROOM_ENTRY,ROOM_KITCHEN_APPROACH,checker)||!findPath(ROOM_ENTRY,ROOM_BEDROOM_APPROACH,checker)))return false;
- if(area==='bedroom'&&!findPath(ROOM_ENTRY,ROOM_WARDROBE_APPROACH,checker))return false;
- if(area==='kitchen'&&!findPath(ROOM_ENTRY,ROOM_KITCHEN_APPROACH,checker))return false;
+ const reachable=p=>!!findPath(ROOM_ENTRY,p,checker,{width:1280,height:800,cell:16});
+ if(!reachable(player))return false;
+ if(area!=='bathroom'&&!reachable(ROOM_BEDROOM_APPROACH))return false;
+ if(area!=='kitchen'&&!reachable(ROOM_KITCHEN_APPROACH))return false;
+ if(area==='bedroom'&&!reachable(ROOM_WARDROBE_APPROACH))return false;
  return area!=='kitchen'||state.kitchenLayout.filter(item=>furnitureFor(item.id)?.cooking).every(item=>stoveApproach(state,item));
 }
 export function placeFurniture(state,id,pos,player=ROOM_ENTRY,area='room'){if(!hasEnergy(state))return false;

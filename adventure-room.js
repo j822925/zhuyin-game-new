@@ -1,3 +1,4 @@
+import {pieceBounds,paintPiece} from './home-piece-art.js';
 import {furnitureFor} from './data/home-furniture.js';
 import {ROOM_WARDROBE,ROOM_KITCHEN_DOOR,ROOM_BEDROOM_DOOR,WALL_DOOR,furnitureRect} from './adventure-model.js';
 import {wallSide} from './data/home-wall-furniture.js';
@@ -76,6 +77,13 @@ export function drawFurniture(c,art,item,{alpha=1,outline=null}={}){
 }
 export function drawFurnitureThumb(canvas,art,id){
   const f=furnitureFor(id),atlas=art[f.atlas||'furniture'],c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);if(!atlas)return;const s=atlas.cells[f.index];
+  const turn=f.id==='moon-sofa'||f.role==='bookcase'?1:7;
+  const piece=pieceBounds(art,f,{id,x:640,y:565,turn})||pieceBounds(art,f,{id,x:640,y:565});
+  if(piece){
+    const zoom=Math.min((canvas.width-12)/piece.w,(canvas.height-10)/piece.h);
+    c.save();c.translate(canvas.width/2,canvas.height/2);c.scale(zoom,zoom);
+    c.translate(-piece.x-piece.w/2,-piece.y-piece.h/2);paintPiece(c,piece);c.restore();return;
+  }
   if(drawSpatialThumb(c,art,f,canvas.width,canvas.height))return;
   const scale=Math.min((canvas.width-12)/s.w,(canvas.height-10)/s.h);c.drawImage(atlas.image,s.x,s.y,s.w,s.h,(canvas.width-s.w*scale)/2,canvas.height-s.h*scale-4,s.w*scale,s.h*scale);
 }

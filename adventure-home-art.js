@@ -1,3 +1,4 @@
+import {preparePieces} from './home-piece-art.js';
 import {ALBUM_ART} from './data/home-album-products.js';
 import {CLASS_ART} from './data/guided-prize-art.js';
 import {FARM_CROP_ART} from './data/farm-crop-art.js';
@@ -33,7 +34,7 @@ export async function ensureFurnitureThumbArt(art,id){
  if(!f)return;
  if(!f.atlas&&art.furniture)return;
  const keys=[f.atlas||'furniture'];
- await ensureHomeArt(art,keys,{spatial:false});
+ await Promise.all([ensureHomeArt(art,keys,{spatial:false}),preparePieces(art,[f])]);
  if(spatialRole(f)||fixtureRole(f))await ensureSpatialArt(art,[f.style]).catch(()=>{});
 }
 export const furnitureArtKeys=items=>items.map(item=>furnitureFor(item.id)?.atlas).filter(Boolean);

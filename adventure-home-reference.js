@@ -2,7 +2,9 @@ import {HOME_STYLES,furnitureFor} from './data/home-furniture.js';
 import {ZONE_SHOPS} from './data/zone-shops.js';
 import {REFERENCE_ROOMS,referenceRoom} from './data/home-reference-plans.js';
 import {planOwnedRoom,saveAlbumRoom,roomSignature} from './home-album-model.js';
-import {albumStyle,albumImage,frameFor,albumLayers} from './home-album-art.js';
+import {preparePieces} from './home-piece-art.js';
+import {prepareTurns} from './home-furniture-turns.js';
+import {albumStyle,albumImage,frameFor} from './home-album-art.js';
 import {drawItemPicture} from './adventure-item-picture.js';
 import {ensureHomeArt,furnitureArtKeys} from './adventure-home-art.js';
 import {ensureRoomShell} from './home-room-shells.js';
@@ -79,7 +81,7 @@ export function openHomeReference(state,area,options={}){
            undo.delete(state);dialog.close();done?.();
          });
          if(owned.ok)action('預覽我的布置',()=>show(true),true);
-         message.textContent=!hasEnergy(state)?'先吃點東西再布置。':!owned.ok?'請先準備這間房的家具。':total?'未買的家具共 ✦ '+total+'。可先擺已有的家具。':'整套依圖擺放會顯示圖鑑造型，移開後可自由布置。';
+         message.textContent=!hasEnergy(state)?'先吃點東西再布置。':!owned.ok?'請先準備這間房的家具。':total?'未買的家具共 ✦ '+total+'。可先擺已有的家具。':'圖鑑是設計原畫。預覽會顯示實際家具，每件都能獨立移動。';
        }else if(room!=='corner'&&save)message.textContent=room!==area?'到'+REFERENCE_ROOMS[room]+'就能照圖擺放。':'先在物品裡換上'+label+'風格。';
      }
      if(room==='corner'){
@@ -91,7 +93,7 @@ export function openHomeReference(state,area,options={}){
      const draft={...state,[owned.key]:owned.layout};
      await Promise.all([ensureRoomShell(art,style,room),ensureHomeArt(art,['furniture',...furnitureArtKeys(owned.layout)]),room==='bedroom'?ensureWardrobeArt(art,style):null]);
      if(current!==serial)return;
-     albumLayers(art,style,room,owned.layout);await Promise.resolve();
+     await Promise.all([preparePieces(art,owned.layout),prepareTurns(owned.layout)]);if(current!==serial)return;
      const renderer={area:room,editing:true,player:ROOM_ENTRY,reduced:{matches:true},art};
      ForestScene.prototype.renderRoom.call(renderer,photo.getContext('2d'),0,draft);
      caption.textContent='我的'+REFERENCE_ROOMS[room]+'　'+owned.layout.length+' 件';

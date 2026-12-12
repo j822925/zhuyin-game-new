@@ -13,6 +13,7 @@ import {ensureWardrobeArt} from './adventure-wardrobe-art.js';
 import {ensureRoomShell} from './home-room-shells.js';
 import {drawFurnitureThumb} from './adventure-room.js';
 import {WALLPAPERS,ensureWallpaperThumbs,applyWallpaper} from './adventure-wallpaper.js';
+import {preparePieces} from './home-piece-art.js';
 import {turnPaintings} from './data/home-turn-art.js';
 const previewTurns=typeof __HOME_TURN_PREVIEW__==='undefined'||__HOME_TURN_PREVIEW__;
 export function createHomeDecor(api){
@@ -50,7 +51,7 @@ export function createHomeDecor(api){
   $('decor-wallet').textContent=`✦ ${state().stars}`;
   $('furniture-palette').innerHTML=items.map(f=>{const owned=state().furnitureOwned.includes(f.id),here=layoutFor(state(),currentArea).some(p=>p.id===f.id),elsewhere=['room','kitchen','bedroom','bathroom'].some(a=>a!==currentArea&&layoutFor(state(),a).some(p=>p.id===f.id));return `<button type="button" data-furniture="${f.id}" aria-pressed="${scene().placement?.id===f.id}" aria-label="${f.name}，${owned?'已擁有':f.price+' 星幣'}"><canvas width="180" height="150" aria-hidden="true"></canvas><span>${f.wall?"🖼️ ":""}${f.name}</span><small>${owned?(here?'✓ 擺放中':elsewhere?'另一個房間':'已擁有・收納中'):`✦ ${f.price} 星幣`}</small></button>`;}).join('');
   loading=true;$('furniture-palette').setAttribute('aria-busy','true');$('furniture-palette').querySelectorAll('button').forEach(b=>b.disabled=true);
-  try{await ensureHomeArt(api.art(),items.map(f=>f.atlas).filter(Boolean));if(token!==version)return;
+  try{await Promise.all([ensureHomeArt(api.art(),items.map(f=>f.atlas).filter(Boolean)),preparePieces(api.art(),items)]);if(token!==version)return;
    $('furniture-palette').querySelectorAll('button').forEach(b=>{drawFurnitureThumb(b.querySelector('canvas'),api.art(),b.dataset.furniture);const f=furnitureFor(b.dataset.furniture);if(f.areas&&!f.areas.includes(currentArea)){b.querySelector('small').textContent='放在'+f.areas.map(a=>({kitchen:'廚房',bathroom:'衛浴',bedroom:'臥室',room:'客廳'})[a]).join('／');b.disabled=true;}else{b.disabled=false;b.onclick=()=>select(b.dataset.furniture);}});
   }catch{if(token===version)$('decor-hint').textContent='這套家具還没載入完成，點上方風格再試一次。';}
   finally{if(token===version){loading=false;$('furniture-palette').setAttribute('aria-busy','false');}}
@@ -121,7 +122,7 @@ export function createHomeDecor(api){
   $('decor-buy').hidden=true;$('decor-buy').disabled=!f||owned||state().stars<f.price;$('decor-buy').textContent=f?`用 ${f.price} 星幣買${f.name}`:'';
   $('decor-place').disabled=!valid;$('decor-cancel').disabled=!p;$('decor-store').disabled=!p||!layoutFor(state(),area()).some(x=>x.id===p.id);
   $('decor-hint').classList.toggle('invalid',!!p&&owned&&!valid);
-  $('decor-hint').textContent=!p?(area()==='kitchen'?'擺好已擁有的料理爐，再點它做料理。新家具在島上的家具行。':'挑已擁有的家具來布置。新家具在島上的家具行。'):!owned?(state().stars<f.price?`還差 ${f.price-state().stars} 星幣。已擁有的家具仍能自由布置。`:`${f.name}・${f.price} 星幣。買下就會擺好，之後也能重新移動。`):valid?(hasFurnitureOverlap(state(),p.id,p,area())?'可以放！家具會依前後位置互相遮擋。':'點地板或拖曳選位置，再按 ✓。可靠牆或與家具重疊。'):'請把家具底部放在房間的地板範圍內。';
+  $('decor-hint').textContent=!p?(area()==='kitchen'?'擺好已擁有的料理爐，再點它做料理。新家具在島上的家具行。':'挑已擁有的家具來布置。新家具在島上的家具行。'):!owned?(state().stars<f.price?`還差 ${f.price-state().stars} 星幣。已擁有的家具仍能自由布置。`:`${f.name}・${f.price} 星幣。買下就會擺好，之後也能重新移動。`):valid?(hasFurnitureOverlap(state(),p.id,p,area())?'可以放！家具會依前後位置互相遮擋。':'點地板或拖曳選位置，再按 ✓。可靠牆或與家具重疊。'):'請留出通往門口的路，也別壓到人物站的位置。';
   if(f?.wall)$('decor-hint').textContent=valid?'🖼️ 可以掛！點牆面選位置，再按 ✓。左右牆會自動轉成側面。':'🖼️ 請點房間後方或左右兩側的牆面。';
   if(f?.ceiling)$('decor-hint').textContent='選房間上方的位置掛好吊扇，再按 ✓。';
   if(f?.small)$('decor-hint').textContent=p.on?surfaceCapacityText(surfacePlan):!valid?'請放在地板上，或選擇可擺放的檯面。':'選上面的家具放上去，或點地板擺放。';

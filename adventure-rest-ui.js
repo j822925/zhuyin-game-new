@@ -1,3 +1,6 @@
+import {isSeat} from './home-floor-space.js';
+import {useSeat,restApproach} from './home-seats.js';
+import {furnitureVisualBounds} from './home-spatial-art.js';
 import {completeAction} from './adventure-action-feedback.js';
 import {FURNITURE,layoutFor,isInterior} from './adventure-model.js';
 import {restFurniture,restKind,toiletRemaining,restStatus,takeRest} from './adventure-rest-model.js';
@@ -11,10 +14,12 @@ export function createHomeRest(api){
  function message(result){return result.reason==='used'?(result.kind==='toilet'?'🚽 今天已經上過 5 次囉，明天再來！':'🌙 今天已經休息過了，明天再來'):result.reason==='full'?'✨ 體力滿滿！今天的次數先保留':'請先擺好家具';}
  function use(id){
   if(api.blocked()||scene().homeRest)return;const area=scene().area,item=items().find(p=>p.id===id),f=restFurniture(id);if(!item||!f||!s().furnitureOwned.includes(id))return;
+  if(isSeat(f)){useSeat(api,item);return;}
   if(f.dining){if(area==='room')api.dine?.(id);else api.toast('把餐桌放在客廳，就可以在桌邊吃飯。');return;}
   if(f.play){if(!hasEnergy(s())){api.toast('🥄 先吃點東西，或躺床休息');return;}api.stop();scene().homePlay={item:{...item},kind:f.play,start:performance.now(),duration:2200};if(f.play==='music')music();return;}
   const status=restStatus(s(),id,area);if(!status.ok){api.toast(message(status));return;}
-  const target={x:Math.max(190,Math.min(1090,item.x)),y:Math.max(area==='bathroom'?445:300,Math.min(715,item.y+38))};
+  const target=restApproach(s(),area,item,scene().player);
+  if(!target){api.toast('旁邊要空出一點位置，才走得過去喔。');return;}
   api.walkTo(target,()=>{
    if(scene().area!==area||api.blocked())return;api.stop();
    const before={nutrition:structuredClone(s().life.nutrition),homeRest:structuredClone(s().homeRest)},result=takeRest(s(),id,area);
@@ -25,14 +30,16 @@ export function createHomeRest(api){
   })||api.toast('再走近一點試試看');
  }
  function update(){box.replaceChildren();if(!scene()||!isInterior(scene().area))return;
-  for(const item of items()){const f=restFurniture(item.id),kind=restKind(f);if(!kind&&!f?.play&&!f?.dining)continue;
-   const b=document.createElement('button');b.className='home-action';b.dataset.item=item.id;b.setAttribute('aria-label',f.name+(f.dining?'，吃東西':kind==='sleep'?'，睡覺，每日體力加10':kind==='bath'?'，洗澡，每日體力加5':kind==='toilet'?'，上廁所，體力加1，今天還有'+toiletRemaining(s())+'次':'，點一下互動'));b.title=b.ariaLabel;
+  for(const item of items()){const f=restFurniture(item.id),kind=restKind(f);if(!kind&&!f?.play&&!f?.dining&&!(isSeat(f)&&!item.on))continue;
+   const b=document.createElement('button');b.className='home-action';b.dataset.item=item.id;b.setAttribute('aria-label',f.name+(isSeat(f)?'，坐下或起身':f.dining?'，吃東西':kind==='sleep'?'，睡覺，每日體力加10':kind==='bath'?'，洗澡，每日體力加5':kind==='toilet'?'，上廁所，體力加1，今天還有'+toiletRemaining(s())+'次':'，點一下互動'));b.title=b.ariaLabel;
    // Decorative toys remain tappable without a badge covering their artwork.
    const icon=f.dining?'🍽️':kind==='sleep'?'💤':kind==='bath'?'🫧':kind==='toilet'?'🚽':'';
    if(icon)b.innerHTML='<span>'+icon+'</span>';b.onclick=()=>use(item.id);box.append(b);
   }position();
  }
- function position(){if(!scene())return;const scale=scene().camera.scale;for(const b of box.children){const item=items().find(p=>p.id===b.dataset.item);if(!item){b.hidden=true;continue;}const f=restFurniture(item.id),at=scene().toScreen(item.x,item.y);b.hidden=scene().editing||!!scene().homeRest||api.blocked();b.style.left=at.x+'px';b.style.top=at.y+'px';b.style.width=Math.max(64,f.fw*scale)+'px';b.style.height=Math.max(64,f.height*scale)+'px';b.style.zIndex=Math.round(item.y);}}
+ function position(){if(!scene())return;const scale=scene().camera.scale;for(const b of box.children){const item=items().find(p=>p.id===b.dataset.item);if(!item){b.hidden=true;continue;}const f=restFurniture(item.id),r=furnitureVisualBounds(api.art(),f,item),at=scene().toScreen(r.x+r.w/2,r.y+r.h);b.hidden=scene().editing||!!scene().homeRest||api.blocked();b.style.left=at.x+'px';b.style.top=at.y+'px';b.style.width=Math.max(48,r.w*scale)+'px';b.style.height=Math.max(48,r.h*scale)+'px';b.style.zIndex=Math.round(item.y);
+ if(r.parts)b.style.clipPath='polygon(0 0,17% 0,17% 99%,83% 99%,83% 0,100% 0,100% 100%,0 100%)';
+ if(isSeat(f))b.style.clipPath=f.id==='moon-sofa'&&item.turn===1?'polygon(0 45%,80% 0,100% 15%,100% 52%,57% 72%,57% 90%,29% 100%,0 85%)':'ellipse(48% 49% at 50% 50%)';}}
  function tick(now){const e=scene()?.homeRest;if(e&&(e.area!==scene().area||now-e.start>=e.duration)){cancel();if(e.area===scene().area)completeAction(e.kind,{detail:'⚡ +'+e.gain+(e.kind==='toilet'?'　🚽 '+e.remaining+'/5':'　✓ 今日完成')});update();}const play=scene()?.homePlay;if(play&&now-play.start>play.duration){scene().homePlay=null;completeAction(play.kind);}}
  return {update,position,tick,cancel,use,get busy(){return !!scene()?.homeRest;}};
 }

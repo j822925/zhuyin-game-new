@@ -75,7 +75,7 @@ test('real new TV and cooking appliances fit counters, remain usable after reloa
 test('wall shower animation keeps the dressed character on the reachable floor',()=>{
  const draws=[],lines=[],c=new Proxy({},{get:(_,name)=>name==='lineTo'?(...args)=>lines.push(args):()=>{},set:()=>true});
  const scene={area:'bathroom',player:{x:850,y:445},art:{},drawPlayer:(_c,_art,args)=>draws.push(args),homeRest:{area:'bathroom',item:{id:id('daisy','shower'),x:850,y:270},kind:'bath',start:0}};
- drawHomeRest(c,scene,{outfit:'daisy'},1000);assert.equal(draws.length,1);assert.equal(draws[0].y,445);assert.equal(draws[0].height,116);assert.equal(lines.length,12);
+ drawHomeRest(c,scene,{outfit:'daisy'},1000);assert.equal(draws.length,1);assert.equal(draws[0].y,445);assert.equal(draws[0].height,173);assert.equal(lines.length,12);
 });
 test('whole-atlas metadata has 12 complete cells per style and files are lightweight WebP',async()=>{
  for(const atlas of Object.values(HOME_COLLECTION_ART)){

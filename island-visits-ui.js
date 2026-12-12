@@ -7,6 +7,8 @@ import {ensureHomeArt,furnitureArtKeys} from './adventure-home-art.js';
 import {ensureWallpapers,WALLPAPERS} from './adventure-wallpaper.js';
 import {ensureWardrobeArt} from './adventure-wardrobe-art.js';
 import {ensureBathroom} from './adventure-bathroom.js';
+import {preparePieces} from './home-piece-art.js';
+import {homeHeight,nearbyFloor} from './home-floor-space.js';
 import {ensureRoomShell} from './home-room-shells.js';
 import {canonicalMountedPosition,spatialFloorValid} from './home-spatial-model.js';
 import {wallSide,wallPosition,wallPlacementValid} from './data/home-wall-furniture.js';
@@ -204,7 +206,7 @@ export function createIslandVisits(api){
  }
  async function room(id){
   social.cancel();socialRequest.hidden=true;route=[];keys.clear();joystick.reset();
-  if(isInterior(id))await Promise.all([ensureHomeArt(api.art(),['daisyHome',...(id==='bathroom'?['daisyComplete']:[]),...furnitureArtKeys(layoutFor(snapshot,id))]),ensureRoomShell(api.art(),snapshot.wallpaper,id),id==='bedroom'?ensureWardrobeArt(api.art(),snapshot.wallpaper):null]);
+  if(isInterior(id))await Promise.all([preparePieces(api.art(),layoutFor(snapshot,id)),ensureHomeArt(api.art(),['daisyHome',...(id==='bathroom'?['daisyComplete']:[]),...furnitureArtKeys(layoutFor(snapshot,id))]),ensureRoomShell(api.art(),snapshot.wallpaper,id),id==='bedroom'?ensureWardrobeArt(api.art(),snapshot.wallpaper):null]);
   scene.area=id;Object.assign(scene.player,{x:id==='forest'?630:owner===store().seat?700:580,y:id==='forest'?610:630,moving:false});
   bagButton.textContent=inOwnHouse()?'🎒 物品':'🎒 背包';
   if(owner!==store().seat)api.travel?.arrived('peer:'+owner+':'+id,dialog);
@@ -225,11 +227,12 @@ export function createIslandVisits(api){
  function animate(now){
   if(!dialog.open)return;const dt=Math.min(.05,(now-(last||now))/1000);last=now;
   if(owner&&scene){let dx=0,dy=0,p=scene.player;
+   if(isInterior(scene.area)&&!allowed(p.x,p.y)){const open=nearbyFloor(p,allowed,640);if(open)Object.assign(p,open);route=[];}
    if(!working&&drawer.hidden){dx=(keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0)+joystick.input.x;dy=(keys.has('ArrowDown')?1:0)-(keys.has('ArrowUp')?1:0)+joystick.input.y;if(!dx&&!dy&&route.length){dx=route[0].x-p.x;dy=route[0].y-p.y;if(Math.hypot(dx,dy)<5){route.shift();dx=dy=0;}}}
    const distance=Math.hypot(dx,dy),speed=145*dt;p.moving=distance>0;
    if(distance){const x=p.x+dx/distance*Math.min(speed,distance),y=p.y+dy/distance*Math.min(speed,distance);if(allowed(x,y)){p.x=x;p.y=y;}else route=[];p.direction=Math.abs(dx)>Math.abs(dy)?dx>0?1:3:dy>0?0:2;p.phase+=dt*9;}
    social.tick();ownPose={room:scene.area,x:p.x,y:p.y,direction:p.direction,moving:p.moving,character:api.state().companions.active,outfit:equippedOutfit(api.state()),emote:''};connection?.sendPose(ownPose);
-   scene.extraPlayers=[];for(const [seat,other]of peers){if(other.room!==scene.area)continue;other.drawX+=(other.x-other.drawX)*.28;other.drawY+=(other.y-other.drawY)*.28;scene.extraPlayers.push({y:other.drawY,paint:()=>{scene.visitDraw(scene.c,api.art(),{...other,seat,x:other.drawX,y:other.drawY,height:116,walking:other.moving,phase:now/110});label(seat,other.drawX,other.drawY,other.emote);}});}
+   scene.extraPlayers=[];for(const [seat,other]of peers){if(other.room!==scene.area)continue;other.drawX+=(other.x-other.drawX)*.28;other.drawY+=(other.y-other.drawY)*.28;scene.extraPlayers.push({y:other.drawY,paint:()=>{scene.visitDraw(scene.c,api.art(),{...other,seat,x:other.drawX,y:other.drawY,height:isInterior(scene.area)?homeHeight(other.drawY):116,walking:other.moving,phase:now/110});label(seat,other.drawX,other.drawY,other.emote);}});}
    scene.render(now,{...snapshot,outfit:equippedOutfit(api.state()),wand:false},null);label('我',p.x,p.y,ownPose.emote);positionDoors();
   }
   frameId=requestAnimationFrame(animate);

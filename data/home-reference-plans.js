@@ -58,8 +58,8 @@ export function referenceRoom(style,room){
    section('rug');ground(rug,740,720);
    section('lounge');ground(sofa,485,680,1);
    section('chair');ground('album-armchair',870,700,7);
-   section('light');ground('honey-complete-lamp',1080,580);
-   section('sideTable');ground('album-side-table',1050,570);
+   section('light');ground('honey-complete-lamp',1090,585);
+   section('sideTable');ground('album-side-table',1010,570);
    section('basket');ground('collection-bud-8',365,695);
    section('coffee');ground(table,745,630);top('collection-bud-6',table,0,15);
  }
@@ -71,7 +71,7 @@ export function referenceRoom(style,room){
    section('kitchenShelf');wall('honey-pot-shelf',845,205);
    section('appliances');back(stock+'appliance-counter',800);
    top('collection-port-4',stock+'appliance-counter',0,-52);top('collection-port-2',stock+'appliance-counter',0,42);
-   section('fridge');back(style==='daisy'?'daisy-fridge':family+'fridge',985);
+   section('fridge');put(style==='daisy'?'daisy-fridge':family+'fridge',{x:995,y:450,mount:'back',facing:'front'});
    section('mat');ground('collection-bud-12',425,535);
    section('dinner');ground(stock+'dining-table',785,645);ground(stock+'dining-chair',645,660,1);ground('spatial-'+style+'-dining-chair',905,660,7);
    top('collection-shell-4',stock+'dining-table',0,0);
@@ -83,11 +83,11 @@ export function referenceRoom(style,room){
    section('night');ground(stock+'nightstand',230,460);top('collection-port-11',stock+'nightstand',0,0);
    section('bed');ground(bed,385,585);
    section('side');ground('collection-watch-9',565,450);
-   section('mirror');ground('album-looking-glass',785,450);
-   section('library');ground(stock+'bookcase',900,520,7);
+   section('mirror');ground('album-looking-glass',695,450);
+   section('library');ground(stock+'bookcase',840,475,7);
    section('chest');ground('album-trunk',415,680);
    section('toy');ground('collection-bridge-8',510,675);
-   section('study');ground(desk,1015,565,7);ground(seat,840,620,3);top('collection-deep-10',desk,0,-10);
+   section('study');ground(desk,925,580,7);ground(seat,795,620,3);top('collection-deep-10',desk,0,-10);
  }
  if(room==='bathroom'){
    section('bathRug');ground('collection-watch-12',500,700);

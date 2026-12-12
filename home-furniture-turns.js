@@ -1,3 +1,4 @@
+import {furnitureFor} from './data/home-furniture.js';
 import { turnPaintings } from './data/home-turn-art.js';
 import { adventureMediaUrl } from './adventure-media.js';
 import {displayBounds} from './home-display-art.js';
@@ -24,6 +25,14 @@ function paintedView(furniture, turn) {
     : rear ? turn === (painting.rearLeft ? 3 : 5)
     : turn === (painting.frontRight ? 7 : 1);
   return { image, ...painting.cells[row], mirror, ratio: 1 };
+}
+
+export function prepareTurns(items){
+  return Promise.all(items.filter(p=>p.turn).map(p=>{
+    const f=furnitureFor(p.id),meta=turnPaintings[f?.id];if(!meta||f.flat||f.corner)return;
+    paintedView(f,p.turn);
+    return images.get(meta.asset||f.id)?.decode().catch(()=>{});
+  }));
 }
 
 // A rug rotates in the plane of the floor. Project both dimensions before

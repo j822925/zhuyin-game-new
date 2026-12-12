@@ -11,7 +11,7 @@ export function diningSpot(state,tableId=null){
   if(tableId&&table.id!==tableId)continue;
   if(!furnitureFor(table.id)?.dining||!state.furnitureOwned.includes(table.id))continue;
   const f=furnitureFor(table.id),y=Math.min(720,table.y+12);
-  for(const side of [-1,1]){const x=table.x+side*96;if(roomWalkable(x,y,state,'room'))return {table:{...table},surface:{x:table.x,y:table.y+(f.surfaceLevels?furnitureSurfaces(f)[0]?.dy??-f.height*.72:-f.height*.72)},player:{x,y,direction:side===-1?1:3,moving:false,phase:0}};}
+  for(const [dx,dy] of [[-96,0],[96,0],[0,34],[-126,0],[126,0],[0,62],[0,-112]]){const side=Math.sign(dx),x=table.x+dx,fy=y+dy;if(roomWalkable(x,fy,state,'room'))return {table:{...table},surface:{x:table.x,y:table.y+(f.surfaceLevels?furnitureSurfaces(f)[0]?.dy??-f.height*.72:-f.height*.72)},player:{x,y:fy,direction:side===-1?1:side===1?3:dy>0?2:0,moving:false,phase:0}};}
  }
  return null;
 }

@@ -1,4 +1,6 @@
-import {albumHit} from './home-album-art.js';
+import {preparePieces,hasPaint} from './home-piece-art.js';
+import {prepareTurns} from './home-furniture-turns.js';
+import {nearbyFloor} from './home-floor-space.js';
 import {createTravelParty,createFootTrail} from './adventure-travel-party.js';
 import {loadDialogueStyle} from './adventure-dialogue.js';
 import {farewellParty} from './adventure-party-art.js';
@@ -171,7 +173,7 @@ if(PAINTED_ISLAND){
  const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=new URL('./adventure-island-wayfinding.css?v=20261130-xiyupublic1',import.meta.url);document.head.append(sheet);
  monsterButton.textContent='⚔';monsterButton.classList.add('near-challenge');
 }
-function stopMoving(){route=[];arrival=null;keys.clear();joystick.reset();if(scene){scene.player.moving=false;scene.player.phase=0;scene.marker=null;}}
+function stopMoving(){route=[];arrival=null;keys.clear();joystick.reset();if(scene){scene.seated=null;scene.player.moving=false;scene.player.phase=0;scene.marker=null;}}
 const canWalk=(x,y)=>{
   if(isInterior(scene?.area))return roomWalkable(x,y,state,scene.area);
   if(scene?.area==='farm')return farmWalkable(x,y);if(scene?.area==='island')return islandWalkable(x,y);
@@ -181,7 +183,11 @@ const canWalk=(x,y)=>{
 };
 function walkTo(target,onArrival=null){
   if(!scene||switching||scene.editing||(kitchen.busy||rest?.busy))return false;
-  const path=findPath(scene.player,target,canWalk,scene.area==='grove'?GROVE_WORLD:ISLAND_WORLD);
+  if(isInterior(scene.area)){
+    scene.seated=null;
+    if(!onArrival){target=nearbyFloor(target,canWalk);if(!target)return false;}
+  }
+  const path=findPath(scene.player,target,canWalk,isInterior(scene.area)?{width:1280,height:800,cell:16}:scene.area==='grove'?GROVE_WORLD:ISLAND_WORLD);
   if(!path)return false;
   keys.clear();joystick.reset();route=path;arrival=onArrival;scene.marker={...target,at:performance.now()};return true;
 }
@@ -220,7 +226,12 @@ function move(dt){
   if(!scene)return;
   if(visitedMap?.busy||backpack?.busy||playerProfile.open||chapter?.busy||studyBattle.busy||mapZoom.active){scene.player.moving=false;return;}
   if(switching||scene.editing||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||(life.busy||(kitchen.busy||rest?.busy))||(round&&round.phase!=='approach')){scene.player.moving=false;return;}
-  const p=scene.player,before={x:p.x,y:p.y};
+  const p=scene.player;
+  if(isInterior(scene.area)&&!canWalk(p.x,p.y)){
+    const safe=nearbyFloor(p,canWalk,640);
+    if(safe){stopMoving();Object.assign(p,safe);}
+  }
+  const before={x:p.x,y:p.y};
   function walkTime(vx,vy){
     if(!PAINTED_ISLAND||scene.area!=='island')return dt;
     const ux=100/ISLAND_WORLD.width,uy=100/ISLAND_WORLD.height;
@@ -232,7 +243,7 @@ function move(dt){
     const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
   }
   if((joystick.input.active||dx||dy)&&!round){
-    route=[];arrival=null;scene.marker=null;const step=150*walkTime(dx*150,dy*150),mx=dx*step,my=dy*step;
+    scene.seated=null;route=[];arrival=null;scene.marker=null;const step=150*walkTime(dx*150,dy*150),mx=dx*step,my=dy*step;
     if(canWalk(p.x+mx,p.y+my)){p.x+=mx;p.y+=my;}
     else {if(canWalk(p.x+mx,p.y))p.x+=mx;if(canWalk(p.x,p.y+my))p.y+=my;}
     if(dx||dy)p.direction=face(dx,dy);
@@ -288,7 +299,11 @@ function tick(now){
   if(chapter?.busy)return;
   move(dt);
   // A walk to a point beyond a gate can pass it without entering or latching it.
-  const walkGoal=PAINTED_ISLAND&&scene.area==='island'&&route.at(-1);
+  const indoors=isInterior(scene.area);
+  // An interior route may go past a doorway on the way to a chair or a bed.
+  // Release the latch again once the player walks away from that doorway.
+  if(indoors&&(arrival||scene.seated))exitProximity.reset(scene.area,scene.player);
+  const walkGoal=(indoors||PAINTED_ISLAND&&scene.area==='island')&&route.at(-1);
   const nearby=exitProximity.poll(scene.area,scene.player,exitsBlocked()||mapZoom.active,walkGoal);
   if(nearby){
     if(nearby.interaction==='offer')exploration.offerDestination(nearby.id,true);else enterExit(nearby.id);
@@ -336,7 +351,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(scene.area==='island'){tapIsland(at);return;}
   if(scene.area==='grove'){const hit=[...(scene.encounters||[])].reverse().find(m=>m.visible&&Math.abs(at.x-m.x)<48&&at.y<m.y+12&&at.y>m.y-(m.level===2?120:100));if(hit){if(!PAINTED_ISLAND||Math.hypot(hit.x-scene.player.x,hit.y-scene.player.y)<=145)startBattle(hit);else walkTo({x:hit.x,y:hit.y+25});return;}}
   if(scene.editing){
-    if(!scene.placement){const selected=albumHit(art,scene.area,at);if(selected){selectFurniture(selected);return;}const hit=[...layoutFor(state,scene.area)].sort((a,b)=>b.y-a.y).find(item=>{const f=furnitureFor(item.id),r=furnitureVisualBounds(art,f,item);return at.x>=r.x&&at.x<=r.x+r.w&&at.y>=r.y&&at.y<=r.y+r.h;});if(hit)selectFurniture(hit.id);return;}
+    if(!scene.placement){const hit=[...layoutFor(state,scene.area)].sort((a,b)=>Number(!!b.on)-Number(!!a.on)||Number(!!furnitureFor(a.id).flat)-Number(!!furnitureFor(b.id).flat)||b.y-a.y).find(item=>hasPaint(furnitureVisualBounds(art,furnitureFor(item.id),item),at));if(hit)selectFurniture(hit.id);return;}
     decorPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);moveFurniture(at);return;
   }
   walkTo(at);
@@ -425,7 +440,7 @@ async function switchArea(area,onArrival=null,{chapterTravel=false}={}){
   if(area==='grove'||area==='island'){try{toast('🌲 正在展開地圖…');await ensureExplorationArt(art,area);}catch(e){switching=false;toast('地圖暫時沒載入，請再試一次。');return false;}}
   if(area==='farm'){try{toast('🌱 正在走進農場…');await Promise.all([ensureTerrain(art.terrain,'farm'),ensureHomeArt(art,['extraCrops','collectionCrops','lessonCrops'])]);}catch(e){switching=false;toast('農場圖片暫時沒載入，請再試一次。');return false;}}
   if(area==='island'&&!chapterTravel){state.world.visited=true;save();}
-  if(isInterior(area)){try{toast('正在推開房間的小門…');await Promise.all([ensureHomeArt(art,['daisyHome',...(area==='bathroom'?['daisyComplete']:[]),...furnitureArtKeys(layoutFor(state,area))]),ensureRoomShell(art,state.wallpaper,area),(area==='bedroom'?ensureWardrobeArt(art,state.wallpaper):null)]);}catch(error){console.warn(error);switching=false;toast('房間圖片暫時沒載入，請再點門口試一次。');return false;}}
+  if(isInterior(area)){try{toast('正在推開房間的小門…');await Promise.all([preparePieces(art,layoutFor(state,area)),prepareTurns(layoutFor(state,area)),ensureHomeArt(art,['daisyHome',...(area==='bathroom'?['daisyComplete']:[]),...furnitureArtKeys(layoutFor(state,area))]),ensureRoomShell(art,state.wallpaper,area),(area==='bedroom'?ensureWardrobeArt(art,state.wallpaper):null)]);}catch(error){console.warn(error);switching=false;toast('房間圖片暫時沒載入，請再點門口試一次。');return false;}}
   if(scene.area==='island'&&area!=='island'&&travelParty?.members.length){
    await farewellParty(travelParty.members);
    travelParty.leave();
