@@ -4,7 +4,7 @@ const wardrobeFolder = 'assets/island-battle-cast-20261202-v3/';
 const minions = ['field-sprout','field-pebble','field-crab','field-cloud','field-snail','field-calf'];
 const duration = {idle:2300, attack:1030, defend:1050, skill:1390, hurt:760, victory:1080, defeat:1080, defeated:1080};
 
-// Load only the cast used in this fight, after authenticated selection of the trial build.
+// Load only the actors and outfits used in this fight.
 const group = name => import(new URL((['companions','residents'].includes(name)?wardrobeFolder:folder)+name+'/index.js',document.baseURI).href);
 export async function prepareCastDrawing(actor) {
   let draw,id,options={}, detail=null, standard=null, adapted=null, lastContext=null;
@@ -16,6 +16,7 @@ export async function prepareCastDrawing(actor) {
     const outfit=actor.outfit;
     if(!outfit||outfit===id+'-original'||(id==='rabbit'&&outfit==='daisy'))options.outfit='base';
     else if(outfit===id+'-a'||outfit===id+'-b')options.outfit=outfit.slice(-1);
+    else if(outfit===id+'-resident' && Object.hasOwn(role.outfits,'resident'))options.outfit='resident';
     else if(['gardener','rabbit-strawberry','rabbit-wedding','fox-postman','fox-stars','fox-suit','bear-baker','bear-orchard','bear-gentleman'].includes(outfit)){
       await import(new URL(wardrobeFolder+'companions/legacy-outfits.js',document.baseURI).href);
       if(!Object.hasOwn(role.outfits,outfit))return null;

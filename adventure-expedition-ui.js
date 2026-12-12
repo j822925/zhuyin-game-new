@@ -438,12 +438,9 @@ export function createExpedition(api){
   if(b){reconcilePartyRound(b,team());view='battle';dialog.dataset.view='battle';const enemy=currentEnemy(state()),area=dialog.querySelector('.exp-field');if(!local||presentation){const hero=dialog.querySelector('.exp-player'),foe=portrait(foeArt(enemy),enemy.name,'exp-foe');area.append(foe,hero);for(const id of team()){
     const ally=partyFigure(id,true);ally.classList.add('party-fighter');ally.classList.toggle('party-ready',b.phase==='attack'&&b.support?.[0]===id);area.append(ally);
    }api.scene().drawPlayer(hero.getContext('2d'),api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:PAINTED_ISLAND?3:1,walking:false,phase:0});
-    let castContext;
-    if(typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__){
-      const opponent=local?{kind:'local',id:r.encounter,zone:z.id}:enemy.boss?
-        {kind:'guardian',id:z.id,beast:!!b.transformed}:{kind:'mob',id:r.monsters[b.slot].art};
-      castContext={outfit:equippedOutfit(state()),opponent};
-    }
+    const opponent=local?{kind:'local',id:r.encounter,zone:z.id}:enemy.boss?
+      {kind:'guardian',id:z.id,beast:!!b.transformed}:{kind:'mob',id:r.monsters[b.slot].art};
+    const castContext={outfit:equippedOutfit(state()),opponent};
     motion=mountSparring({hero,foe,characterId:state().companions.active,zone:z,beast:b.transformed,boss:enemy.boss,castContext});
     requestAnimationFrame(fitBattle);
    }

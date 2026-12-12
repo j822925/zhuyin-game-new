@@ -42,8 +42,9 @@ function mountStudyCast(stage,left,right,run,state){
   const observer=new ResizeObserver(layout);
   for(const el of [stage,left,right])observer.observe(el);
   layout();
-  const visible=a=>a.rig.visible??a.ready;
+  const visible=a=>a?.rig.visible??a?.ready??false;
   function gesture(actor,action){
+    if(!actor)return;
     clearTimeout(actor.timer);
     actor.rig.play(action);
     actor.timer=setTimeout(()=>actor.rig.play('idle'),1060);
@@ -51,7 +52,7 @@ function mountStudyCast(stage,left,right,run,state){
   return {
     visible:key=>visible(actors.get(key)),
     layout,
-    attack(id){gesture(actors.get(id||'hero'),'attack');actors.get('foe').rig.hit?.();},
+    attack(id){gesture(actors.get(id||'hero'),'attack');actors.get('foe')?.rig.hit?.();},
     guard:()=>gesture(actors.get('foe'),'defend'),
     celebrate(){
       let shown=false;
@@ -150,10 +151,8 @@ export function createIslandStudy({presentation,party,state,save,changed,stop,pa
     }else dialog.append(top,stage,r.note,r.controls);
     if(presentation)await presentation.changeScene(()=>{if(run===r)dialog.showModal();},background);else dialog.showModal();
     if(run!==r)return;
-    if(typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__){
-      r.note.style.display='block';
-      r.cast=mountStudyCast(stage,left,right,r,state());
-    }
+    r.note.style.display='block';
+    r.cast=mountStudyCast(stage,left,right,r,state());
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     let last=-100;
     function frame(now){if(run!==r)return;raf=requestAnimationFrame(frame);if(document.hidden||now-last<42)return;last=now;

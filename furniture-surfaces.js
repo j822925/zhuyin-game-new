@@ -1,4 +1,5 @@
 import {lookupFurniture} from './furniture-instance.js';
+import {displayProjection,DISPLAY_TYPES} from './data/home-displays.js';
 import {surfaceVector,spatialFields,spatialRole,furnitureWallDepth,HOME_FLOOR} from './home-spatial-model.js';
 import {nativeCabinetGeometry,nativeBookcaseGeometry,NATIVE_CABINET_LANDMARKS_BY_STYLE} from './home-native-cabinet-geometry.js';
 // Coordinates are room units, shared by drawing, hit testing and durable saves.
@@ -13,6 +14,10 @@ export function scaleHomeFurniture(f){
 }
 export function furnitureSurfaces(f,host){
  if(!f||f.small||f.flat||f.cooking)return [];
+ if(f.displayModel)return DISPLAY_TYPES[f.displayModel].levels.map((level,index)=>({
+   name:['櫃頂','中層','下層'][index],kind:f.surfaceKind,width:f.surfaceWidth,
+   displayPiece:f,dy:-level
+ }));
  // Native L artwork: right-hand workspace clears the sink; the short return
  // has its own painted axis, rather than borrowing a skewed rectangular cabinet.
  if(f.corner)return [{name:'水槽旁短檯',dx:165,dy:-190,width:56,kind:'cabinet'},{name:'轉角檯面',dx:-132,dy:-160,width:48,kind:'cabinet',wing:true,axis:{x:1.18,y:-1}},{name:'水槽左檯',dx:-52,dy:-190,width:78,kind:'cabinet'}];
@@ -43,8 +48,12 @@ export function surfaceForHost(host,surface){
  return {...surface,...surface.nativeSide,dx:surface.nativeSide.dx*sign,physicalWidth:surface.physicalWidth||surface.width,projectedSpan:surface.nativeSide.width,depth:0,nativeSideSurface:true};
 }
 export function surfaceItemWidth(f,item,host,surface){const effective=surfaceForHost(host,surface),facing=item?.facing??host.facing;if(effective.nativeCabinetProjection)return f?.fw||20;return (f?.fw||20)*(effective.nativeSideSurface&&['left','right'].includes(facing)?.45:1);}
-export function surfaceAnchor(host,surface){if(Number.isInteger(host.turn)){const a=host.turn*Math.PI/4,x=surface.dx||0,z=surface.wing?14:0;return {x:host.x+x*Math.cos(a)+z*Math.sin(a),y:host.y+surface.dy-.34*x*Math.sin(a)+.34*z*Math.cos(a)};}surface=surfaceForHost(host,surface);const mirror=host.mount==='corner-right'?-1:1,sign=host.mount==='left'||(surface.wing&&host.mount==='corner-left')?1:host.mount==='right'||(surface.wing&&host.mount==='corner-right')?-1:0;return {x:host.x+(surface.dx||0)*mirror-sign*(surface.depth||0)/2,y:host.y+surface.dy};}
-function surfaceAxis(host,surface){if(Number.isInteger(host.turn)){const a=host.turn*Math.PI/4+(surface.wing?Math.PI/2:0);return {x:Math.cos(a),y:-.34*Math.sin(a)};}surface=surfaceForHost(host,surface);if(surface.axis)return {x:surface.axis.x*((surface.nativeCabinetProjection?host.facing==='right':['right','corner-right'].includes(host.mount))?-1:1),y:surface.axis.y};if(surface.wing)return {x:host.mount==='corner-right'?-HOME_FLOOR.sideSlope:HOME_FLOOR.sideSlope,y:-1};if(host.mount==='corner-left')return {x:1,y:0};if(host.mount==='corner-right')return {x:-1,y:0};return surfaceVector(host);}
+export function surfaceAnchor(host,surface){
+ if(surface.displayPiece){const {halfY}=displayProjection(surface.displayPiece,host);return {x:host.x,y:host.y-halfY+surface.dy};}
+ if(Number.isInteger(host.turn)){const a=host.turn*Math.PI/4,x=surface.dx||0,z=surface.wing?14:0;return {x:host.x+x*Math.cos(a)+z*Math.sin(a),y:host.y+surface.dy-.34*x*Math.sin(a)+.34*z*Math.cos(a)};}surface=surfaceForHost(host,surface);const mirror=host.mount==='corner-right'?-1:1,sign=host.mount==='left'||(surface.wing&&host.mount==='corner-left')?1:host.mount==='right'||(surface.wing&&host.mount==='corner-right')?-1:0;return {x:host.x+(surface.dx||0)*mirror-sign*(surface.depth||0)/2,y:host.y+surface.dy};}
+function surfaceAxis(host,surface){
+ if(surface.displayPiece)return displayProjection(surface.displayPiece,host).axis;
+ if(Number.isInteger(host.turn)){const a=host.turn*Math.PI/4+(surface.wing?Math.PI/2:0);return {x:Math.cos(a),y:-.34*Math.sin(a)};}surface=surfaceForHost(host,surface);if(surface.axis)return {x:surface.axis.x*((surface.nativeCabinetProjection?host.facing==='right':['right','corner-right'].includes(host.mount))?-1:1),y:surface.axis.y};if(surface.wing)return {x:host.mount==='corner-right'?-HOME_FLOOR.sideSlope:HOME_FLOOR.sideSlope,y:-1};if(host.mount==='corner-left')return {x:1,y:0};if(host.mount==='corner-right')return {x:-1,y:0};return surfaceVector(host);}
 export function surfaceOffsetAt(host,surface,point){const v=surfaceAxis(host,surface),a=surfaceAnchor(host,surface);return ((point.x-a.x)*v.x+(point.y-a.y)*v.y)/(v.x*v.x+v.y*v.y);}
 export function surfaceDistance(host,surface,point){surface=surfaceForHost(host,surface);const v=surfaceAxis(host,surface),a=surfaceAnchor(host,surface),offset=Math.max(-surface.width/2,Math.min(surface.width/2,surfaceOffsetAt(host,surface,point)));return Math.hypot(point.x-a.x-offset*v.x,point.y-a.y-offset*v.y);}
 export function attachedPosition(item,layout,catalog){

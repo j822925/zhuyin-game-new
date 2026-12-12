@@ -16,6 +16,9 @@ import {HOME_COMPLETION_ART} from './home-completion-art.js';
 import {COLLECTION_FURNITURE} from './home-collection-furniture.js';
 import {HOME_COLLECTION_ART} from './home-collection-art.js';
 import {COLLECTION_ZONE_FURNITURE} from './collection-zone-furniture.js';
+import {WORKSHOP_FURNITURE} from './island-workshop.js';
+import {DISPLAY_CASES} from './home-displays.js';
+import {DISPLAY_ATLASES} from './home-display-atlases.js';
 import {COLLECTION_ZONE_ART} from './collection-zone-art.js';
 import {COLLECTION_FOOD_ART} from './collection-food-art.js';
 import {LESSON_HARVEST_ART} from './lesson-harvest-art.js';
@@ -26,7 +29,7 @@ export const HOME_STYLES=[...EXTRA_STYLES,
 ];
 import {CLASS_FURNITURE} from './guided-rewards.js';
 import {CLASS_ART} from './guided-prize-art.js';
-export const HOME_ATLASES={...Object.fromEntries(Object.entries(CLASS_ART).map(([key,v])=>[key,v.src])),...EXTRA_ATLASES,extraCrops:FARM_CROP_ART.extraCrops.src,
+export const HOME_ATLASES={...Object.fromEntries(Object.entries(DISPLAY_ATLASES).map(([key,v])=>[key,v.src])),...Object.fromEntries(Object.entries(CLASS_ART).map(([key,v])=>[key,v.src])),...EXTRA_ATLASES,extraCrops:FARM_CROP_ART.extraCrops.src,
  ...Object.fromEntries(Object.entries(HOME_COLLECTION_ART).map(([key,v])=>[key,v.src])),
  ...Object.fromEntries(Object.entries(COLLECTION_ZONE_ART).map(([key,v])=>[key,v.src])),
  ...Object.fromEntries(Object.entries(COLLECTION_FOOD_ART).map(([key,v])=>[key,v.src])),
@@ -71,6 +74,8 @@ export const FURNITURE=[
  ...CLASS_FURNITURE,
  ...SPATIAL_FURNITURE,
  ...COLLECTION_ZONE_FURNITURE,
+ ...WORKSHOP_FURNITURE,
+ ...DISPLAY_CASES,
 ]).map(priceFurniture).map(f=>f.id==='daisy-complete-toilet'?{...f,starter:true,price:0}:f).map(scaleHomeFurniture);
 export const STARTER_FURNITURE=FURNITURE.filter(f=>f.starter).map(f=>f.id);
 

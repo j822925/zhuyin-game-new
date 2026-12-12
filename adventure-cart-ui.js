@@ -6,7 +6,7 @@ import {completeAction} from './adventure-action-feedback.js';
 import {createShopRoom} from './adventure-shop-room.js';
 import {FURNITURE,OUTFITS,eligibility} from './adventure-model.js';
 import {DESTINATIONS,unlockDestination,SEEDS} from './adventure-exploration-model.js';
-import {ensureHomeArt} from './adventure-home-art.js?v=20261010-light2';
+import {ensureHomeArt,ensureFurnitureThumbArt} from './adventure-home-art.js?v=20261010-light2';
 import {drawFurnitureThumb} from './adventure-room.js';
 import {createClothingPicture} from './adventure-clothing-picture.js';
 import {WALLPAPERS,ensureWallpaperThumbs} from './adventure-wallpaper.js';
@@ -89,7 +89,7 @@ export function createShop(api){
   async function draw(b,item){const cv=b.querySelector('canvas');if(!cv)return;try{
    if(item.kind==='clothes'){cv.replaceWith(createClothingPicture(item,api.art()));return;}
    if(item.thumb){const image=new Image();image.alt='';image.style.cssText='width:100%;height:100%;object-fit:contain';image.src=item.thumb;await image.decode();if(token===version)cv.replaceWith(image);return;}
-   if(item.kind==='furniture')await ensureHomeArt(api.art(),[item.atlas].filter(Boolean));
+   if(item.kind==='furniture')await ensureFurnitureThumbArt(api.art(),item.id);
    if(['meal','fish','harvest','seeds'].includes(item.kind))await ensureHomeArt(api.art(),[(item.kind==='fish'?FISH[item.id]:['harvest','seeds'].includes(item.kind)?CROPS[item.id]:item)?.atlas].filter(Boolean));
    if(item.kind==='wallpaper')await ensureWallpaperThumbs(api.art(),[item.id]);
    if(token!==version||!dialog.open)return;

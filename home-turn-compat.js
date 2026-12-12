@@ -20,6 +20,7 @@ export function retainTurnsInStableBuild(student) {
       const turned = new Map((previous[key] || []).filter(p => Number.isInteger(p.turn)).map(p => [p.id, p]));
       if (!turned.size) continue;
       merged[key] = next[key].map(item => {
+        if (Number.isInteger(item.turn)) return item;
         const saved = turned.get(item.id);
         return saved && samePlacement(saved, item) ? { ...item, turn: saved.turn } : item;
       });

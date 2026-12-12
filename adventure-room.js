@@ -102,7 +102,7 @@ function bathroomDoorSprite(atlas,s,g){
 }
 export function drawInteriorDoors(c,art,area,style='daisy'){
  const atlas=art.daisyHome;if(!atlas)return;const s=atlas.cells[2];
- for(const side of area==='room'||area==='bedroom'?[-1,1]:area==='kitchen'?[-1]:[1]){
+ for(const side of area==='room'||area==='bedroom'?[-1,1]:area==='kitchen'?[-1,1]:[1]){
   const p=interiorDoorGeometry(area,side);
   if(drawSpatialDoor(c,art,style==='original'?'daisy':style,side,{...p,width:92,height:275}))continue;
   if(area==='bathroom'){const sprite=bathroomDoorSprite(atlas,s,p);c.drawImage(sprite.image,p.x-p.width/2,p.y+sprite.top,p.width,sprite.height);continue;}

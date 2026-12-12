@@ -26,7 +26,7 @@ async function enterGallery() {
   if (door.disabled || world.dataset.area !== 'kitchen') return;
   door.disabled = true;
   try {
-    const {openGallery} = await import('./adventure-gallery.bundle.js?v=20261201-clean-hud');
+    const {openGallery} = await import('./adventure-gallery.bundle.js?v=20261212-islandhome1');
     await openGallery(globalThis.ForestStudent);
     const gallery=document.querySelector('dialog.gallery-room[open]');
     if(!gallery)return;
@@ -48,5 +48,6 @@ async function enterGallery() {
     door.disabled = false;
   }
 }
-door.addEventListener('click',enterGallery);
+door.addEventListener('click',()=>document.dispatchEvent(new Event('gallery-door-approach')));
+document.addEventListener('gallery-door-arrived',enterGallery);
 document.addEventListener('gallery-map-entry',enterGallery);

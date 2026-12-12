@@ -1,5 +1,6 @@
 import {inventoryItems,TRADE_KINDS} from './adventure-trade-inventory.js';
 import {drawItemPicture} from './adventure-item-picture.js';
+import {openHomeReference} from './adventure-home-reference.js';
 import {foodDetails,foodVitals,foodIsFull,foodChangeText} from './adventure-food-details.js';
 import {RECIPES, RAW_FOOD, eatFood, decayEnergy} from './adventure-food-model.js';
 import {commitLifeChange} from './adventure-life-transaction.js';
@@ -50,6 +51,10 @@ export function createMapBackpack({state,art,stop,save,changed,decorate,wardrobe
    const b=button(icons[kind]+' '+kinds[kind],()=>{category=kind;refresh();});
    b.dataset.kind=kind;b.setAttribute('aria-pressed',String(kind===category));return b;
   }));
+  if(options.home){
+   const guide=button('🖼 布置參考',()=>openHomeReference(state(),options.room||'room'));
+   guide.setAttribute('aria-label','布置參考圖');tabs.prepend(guide);
+  }
   status.textContent=[note||options.note,'體力 '+vitals.energy+'／100　生命 '+vitals.hp+'／'+vitals.maxHP].filter(Boolean).join('　');status.hidden=false;
   observer?.disconnect();list.replaceChildren();
   const pictures=new Map();

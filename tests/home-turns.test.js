@@ -12,7 +12,7 @@ test('all purchased pieces retain eight directions through placement, reload and
    const pos=f.wall?wallPosition({x:640,y:240},f,area):f.corner?floorPosition({x:330,y:460},f):{x:640,y:570};
    assert(placeFurniture(s,f.id,{...pos,turn},undefined,area),f.id+' '+turn);
    const restored=sanitizeState(s),saved=islandSnapshot(restored)[key].find(x=>x.id===f.id);
-   assert.equal(saved?.turn,f.corner?undefined:turn,f.id);
+   assert.equal(saved?.turn,f.corner||f.displayModel==='wall'?undefined:turn,f.id);
   }
  }
 });

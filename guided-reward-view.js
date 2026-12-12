@@ -1,5 +1,5 @@
-import {CLASS_ART} from './data/guided-prize-art.js?v=20261210-classpicnic1';
-import {CLASS_FURNITURE,CLASS_MEALS} from './data/guided-rewards.js?v=20261210-classpicnic1';
+import {CLASS_ART} from './data/guided-prize-art.js?v=20261212-islandhome1';
+import {CLASS_FURNITURE,CLASS_MEALS} from './data/guided-rewards.js?v=20261212-islandhome1';
 
 const current=new Map([...CLASS_MEALS,...CLASS_FURNITURE].map(item=>[item.id,item]));
 // Older saved receipts may have only a name and energy. Use the current recipe if present.
@@ -35,7 +35,7 @@ async function legacySprite(item){
       return {image,cell:{x:(food.art%3)*w,y:Math.floor(food.art/3)*h,w,h}};
     }
     const {COLLECTION_FOOD_ART}=await import('./data/collection-food-art.js');
-    const atlas=COLLECTION_FOOD_ART[food.atlas];
+    const atlas=CLASS_ART[food.atlas]||COLLECTION_FOOD_ART[food.atlas];
     if(atlas)return {image:await loadImage(adventureMediaUrl(atlas.src)),cell:atlas.cells[food.art]};
   }else{
     const {furnitureFor,HOME_ATLASES}=await import('./data/home-furniture.js');
@@ -44,7 +44,8 @@ async function legacySprite(item){
     const [{WALL_DECOR_ART},{COLLECTION_ZONE_ART},{HOME_CELLS}]=await Promise.all([
       import('./data/wall-decor-art.js'),import('./data/collection-zone-art.js'),import('./data/home-atlas-cells.js')
     ]);
-    const atlas=piece.atlas==='wallDecor'?WALL_DECOR_ART:COLLECTION_ZONE_ART[piece.atlas]||HOME_CELLS[piece.atlas];
+    const {DISPLAY_ATLASES}=await import('./data/home-display-atlases.js');
+    const atlas=piece.atlas==='wallDecor'?WALL_DECOR_ART:CLASS_ART[piece.atlas]||DISPLAY_ATLASES[piece.atlas]||COLLECTION_ZONE_ART[piece.atlas]||HOME_CELLS[piece.atlas];
     if(atlas)return {image:await loadImage(adventureMediaUrl(HOME_ATLASES[piece.atlas])),cell:atlas.cells[piece.index]};
   }
 }

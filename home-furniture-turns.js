@@ -1,5 +1,6 @@
 import { turnPaintings } from './data/home-turn-art.js';
 import { adventureMediaUrl } from './adventure-media.js';
+import {displayBounds} from './home-display-art.js';
 
 const images = new Map();
 const flatViews = new WeakMap();
@@ -46,6 +47,7 @@ function flatView(atlas, cell, turn) {
 }
 
 export function turnedBounds(art, f, item) {
+  if(f.displayModel)return displayBounds(art,f,item);
   const turn = item.turn;
   if (f.corner || !Number.isInteger(turn) || turn < 0 || turn > 7) return null;
   const atlas = art[f.atlas || 'furniture'];

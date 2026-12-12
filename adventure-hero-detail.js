@@ -1,6 +1,6 @@
-// The release loader sets this marker only after authenticated trial selection.
-export function heroDetailEnabled(actor, student=globalThis.ForestStudent, release=globalThis.document?.documentElement?.dataset?.adventureRelease) {
- return actor?.kind==='hero' && student?.heroCombatHD===true && release==='baisha-v1';
+// The player's equipped look uses the same artwork in every island release.
+export function heroDetailEnabled(actor) {
+ return actor?.kind === 'hero';
 }
 export function heroCanvasPixels(cssSide, density=1) {
  return Math.min(896,Math.max(360,Math.ceil(cssSide*Math.min(2,Math.max(1,density||1))/32)*32));

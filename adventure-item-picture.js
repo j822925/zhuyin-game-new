@@ -4,13 +4,13 @@ import {CROPS,FISH} from './adventure-life-model.js';
 import {RECIPES} from './adventure-food-model.js';
 import {lifeStamp} from './adventure-life-art.js';
 import {drawDoll} from './adventure-art.js';
-import {ensureHomeArt} from './adventure-home-art.js';
+import {ensureHomeArt,ensureFurnitureThumbArt} from './adventure-home-art.js';
 
 // Inventory and gift cards use the same 200 × 170 illustration.
 export async function drawItemPicture(canvas,art,item){
  const {kind,id}=item;
  if(kind==='furniture'){
-  await ensureHomeArt(art,[item.atlas].filter(Boolean));
+  await ensureFurnitureThumbArt(art,id);
   return drawFurnitureThumb(canvas,art,id);
  }
  if(kind==='clothes')return drawDoll(canvas,art,{outfit:id,wand:false});

@@ -9,7 +9,7 @@ test('all six themes have four distinct compressed, room-sized shells',()=>{
   for(const style of ['daisy','fox','moon','honey','ocean','berry'])for(const area of ['room','kitchen','bedroom','bathroom']){
     const meta=HOME_ROOM_SHELLS[style][area],file=new URL('../'+meta.src,import.meta.url),buffer=readFileSync(file);
     assert.equal(meta.width,1280);assert.equal(meta.height,800);assert.equal(meta.backY,undefined);assert.equal(statSync(file).size,meta.bytes);
-    assert.match(meta.src,/^assets\/home-rooms-v3\/[a-z]+-[a-z]+-[a-f0-9]{12}\.webp$/);
+    assert.match(meta.src,area==='kitchen'?/^assets\/room-displays-20261212\/[a-z]+-kitchen-[a-f0-9]{10}\.webp$/:/^assets\/home-rooms-v3\/[a-z]+-[a-z]+-[a-f0-9]{12}\.webp$/);
     assert.equal(buffer.toString('ascii',0,4),'RIFF');assert.equal(buffer.toString('ascii',8,12),'WEBP');sources.push(meta.src);
   }
   assert.equal(new Set(sources).size,24);
@@ -36,7 +36,7 @@ test('drawing has a safe fallback and painted door hotspots only exist at actual
   assert.equal(drawRoomShell(ctx,{roomShells:{'moon:kitchen':image}},'moon','kitchen'),true);
   assert.deepEqual(args,[[image,0,0,1280,800]]);
   for(const area of ['room','bedroom'])for(const side of [-1,1])assert(roomShellDoorGeometry(area,side));
-  assert.equal(roomShellDoorGeometry('kitchen',1),null);assert.equal(roomShellDoorGeometry('bathroom',-1),null);assert.equal(roomShellDoorGeometry('forest',-1),null);
+  assert(roomShellDoorGeometry('kitchen',1));assert.equal(roomShellDoorGeometry('bathroom',-1),null);assert.equal(roomShellDoorGeometry('forest',-1),null);
   const left=roomShellDoorGeometry('kitchen',-1),right=roomShellDoorGeometry('bathroom',1);
   assert.equal(left.x,80);assert.equal(right.x,1200);assert.equal(left.y,680);assert.equal(left.y-left.height,270);assert.equal(left.entryY,650);
   assert.equal(left.x+right.x,1280);assert.equal(left.width,right.width);assert.equal(left.height,right.height);

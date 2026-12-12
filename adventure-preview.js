@@ -344,6 +344,10 @@ if(!PAINTED_ISLAND)$('find-monster').addEventListener('click',()=>{if(round||isI
 $('house-button').addEventListener('click',()=>enterExit('home'));
 $('room-exit').addEventListener('click',()=>scene?.area==='room'?leaveRoom():leaveKitchen());
 $('room-kitchen').addEventListener('click',()=>enterExit('kitchen'));
+document.addEventListener('gallery-door-approach',()=>{
+ if(scene?.area!=='kitchen'||exitsBlocked())return;
+ if(!walkTo(ROOM_KITCHEN_APPROACH,()=>document.dispatchEvent(new Event('gallery-door-arrived'))))toast('展示室在右側，請在門前留一條走道。');
+});
 $('room-bedroom').addEventListener('click',()=>enterExit('bedroom'));
 $('room-bathroom').addEventListener('click',()=>enterExit('bathroom'));
 $('room-wardrobe').addEventListener('click',()=>walkTo({x:ROOM_WARDROBE.x,y:ROOM_WARDROBE.y+53},openWardrobe));
@@ -358,7 +362,7 @@ function openBackpack(notice='',options={}){
   if(!scene||switching||scene.editing||visitedMap?.busy||(shop?.busy&&!options.embedded))return;
   backpack??=createMapBackpack({state:()=>state,art:()=>art,stop:stopMoving,save,changed:renderState,
     decorate:item=>decor.openItem(item),wardrobe:()=>openWardrobe(true),cards:item=>expedition.openCards(item.id)});
-  backpack.open({home:isInterior(scene.area),...options,notice});
+  backpack.open({home:isInterior(scene.area),room:scene.area,...options,notice});
 }
 document.addEventListener('gallery-open-inventory',()=>{
   const gallery=document.querySelector('dialog.gallery-room[open]');

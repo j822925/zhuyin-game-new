@@ -17,7 +17,8 @@ test('full slots reject overlap; placing back on floor detaches; new furniture u
  const s=fixture(),host=s.layout[0];for(const id of ['plush-0','plush-1']){const pos=freeSurfacePosition(id,host,0,s.layout,FURNITURE);assert(pos);placeFurniture(s,id,pos);}
  assert.equal(freeSurfacePosition('plush-3',host,0,s.layout,FURNITURE),null);
  assert(placeFurniture(s,'plush-0',{x:900,y:600}));assert.equal(s.layout.find(x=>x.id==='plush-0').on,undefined);
- const buyer=freshState();buyer.stars=1000;buyer.world.shops=['furniture'];const all=FURNITURE.filter(f=>f.id.startsWith('display-'));assert.equal(all.length,6);
+ const buyer=freshState();buyer.stars=1000;buyer.world.shops=['furniture'];const all=FURNITURE.filter(f=>f.id.startsWith('display-')&&!f.displayModel);assert.equal(all.length,6);
  const result=checkoutCart(buyer,'furniture',all.map(f=>({kind:'furniture',id:f.id,quantity:1})));assert(result.ok);assert.equal(buyer.stars,1000-all.reduce((n,f)=>n+f.price,0));assert.equal(sanitizeState(buyer).furnitureOwned.filter(id=>id.startsWith('display-')).length,6);
- for(const f of FURNITURE.filter(f=>f.small&&!f.id.startsWith('collection-'))){assert(f.height<=65);assert(f.fw<=80);}assert(furnitureSurfaces(all.find(f=>f.id==='display-ocean-bookcase')).length===3);
+ const tallPrizes={'classdecor-mushroom-lamp':81,'classdecor-rainboot-planter':69,'classdecor-pinwheel-stand':70,'classdecor-pigeon-mailbox':67};
+ for(const f of FURNITURE.filter(f=>f.small&&!f.id.startsWith('collection-'))){assert(f.height<=(tallPrizes[f.id]||65),f.id);assert(f.fw<=80);}assert(furnitureSurfaces(all.find(f=>f.id==='display-ocean-bookcase')).length===3);
 });

@@ -295,7 +295,8 @@ export function placementState(state,id,pos,area='room'){
  const next={...state},children=INTERIOR_AREAS.flatMap(a=>layoutFor(state,a).filter(x=>x.on===id));for(const a of INTERIOR_AREAS)next[layoutKeyFor(a)]=layoutFor(state,a).filter(x=>x.id!==id&&x.on!==id).map(x=>({...x}));
  if(plan)for(const change of plan.changes){const peer=next[layoutKeyFor(area)].find(p=>p.id===change.id);if(peer)Object.assign(peer,change);}
  const attached=plan?.position;
- next[layoutKeyFor(area)].push({id,...(attached||{x:Math.round(pos.x/5)*5,y:Math.round(pos.y/5)*5}),...spatialFields(pos)});
+ const base=furnitureFor(id),mounted=base?.displayModel&&pos.mount&&canonicalMountedPosition(pos,base,area);
+ next[layoutKeyFor(area)].push({id,...(attached||mounted||{x:Math.round(pos.x/5)*5,y:Math.round(pos.y/5)*5}),...spatialFields(pos)});
  for(const item of children){
   const childFurniture=furnitureFor(item.id);
   // Keep the established room restriction: kitchen-only appliances return to
@@ -325,6 +326,7 @@ export function canReachInterior(state,player,area='room'){
  if(!findPath(player,ROOM_ENTRY,checker))return false;
  if(area==='room'&&(!findPath(ROOM_ENTRY,ROOM_KITCHEN_APPROACH,checker)||!findPath(ROOM_ENTRY,ROOM_BEDROOM_APPROACH,checker)))return false;
  if(area==='bedroom'&&!findPath(ROOM_ENTRY,ROOM_WARDROBE_APPROACH,checker))return false;
+ if(area==='kitchen'&&!findPath(ROOM_ENTRY,ROOM_KITCHEN_APPROACH,checker))return false;
  return area!=='kitchen'||state.kitchenLayout.filter(item=>furnitureFor(item.id)?.cooking).every(item=>stoveApproach(state,item));
 }
 export function placeFurniture(state,id,pos,player=ROOM_ENTRY,area='room'){if(!hasEnergy(state))return false;

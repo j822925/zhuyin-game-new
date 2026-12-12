@@ -10,8 +10,8 @@ const owned=()=>({...freshState(),furnitureOwned:FURNITURE.map(f=>f.id),layout:[
 test('side-mounted cabinets stop before actual room doorways, leaving the opposite wall usable',()=>{
  const f=item('collection-moon-kitchen-base'),left=floorPosition({x:200,y:700},f,{area:'kitchen'}),right=floorPosition({x:1080,y:700},f,{area:'kitchen'});
  assert(left.y+f.surfaceWidth/2<=HOME_DOOR_SPACE.start-HOME_DOOR_SPACE.margin);
- assert(right.y>left.y+100,'the kitchen has no door on the right wall');
- assert(right.y+f.surfaceWidth/2<=HOME_FLOOR.front-5);
+ assert.equal(right.y,left.y,'the gallery door and return door both have a clear approach');
+ assert(right.y+f.surfaceWidth/2<=HOME_DOOR_SPACE.start-HOME_DOOR_SPACE.margin);
  for(const area of ['room','bedroom','kitchen','bathroom'])for(const side of ['left','right']){
   const p=floorPosition({x:side==='left'?200:1080,y:700},f,{area});
   assert(!placementBlocksDoor(f,p,area));assert(spatialFloorValid(f,p));if(f.areas.includes(area))assert(canPlaceFurniture(owned(),f.id,p,area));
@@ -36,7 +36,7 @@ test('door keep-clear applies to new floor objects and wall cabinets but never d
 test('painted upper cabinets leave a visible door-frame gap only on walls with doors',()=>{
  const f=item('collection-moon-kitchen-wall'),left={x:160,y:470,mount:'left'},right={x:1120,y:470,mount:'right'};
  assert.equal(wallPosition(left,f,'kitchen').y,310);
- assert.equal(wallPosition(right,f,'kitchen').y,470,'the door-free kitchen wall keeps its full hanging range');
+ assert.equal(wallPosition(right,f,'kitchen').y,310,'leave the new exhibition room door clear');
  assert.equal(wallPosition(right,f,'bathroom').y,310);
  assert.equal(wallPosition(left,f,'bathroom').y,470,'the bathroom has no left door');
  for(const area of ['room','bedroom'])for(const p of [left,right])assert.equal(wallPosition(p,f,area).y,310);

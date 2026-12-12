@@ -31,7 +31,7 @@ export function mountSparring({hero,foe,characterId,zone,beast=false,boss=true,c
  let dead=false,rig=null,pendingAction='idle',pendingAt=0,finish=null,timers=[];
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  hero.classList.add('exp-battle-player');
- const cast=typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__&&castContext?mountSparringCast(hero,foe,characterId,castContext):null;
+ const cast=castContext?mountSparringCast(hero,foe,characterId,castContext):null;
  const guardian=!cast&&foe?mountGuardian(foe,{zone,beast,boss}):null;
  hero.dataset.motionStatus=cast?'cast':'loading';
  // Keep the same canvas/renderer used by the original zhuyin rounds.

@@ -5,10 +5,13 @@ export const WALL_FURNITURE=[
  ['picture','雛菊掛畫',10,125,96],['plant-shelf','綠葉盆栽架',15,125,145],['sconce','暖光壁燈',12,118,74],
 ].map(([id,name,price,height,fw],index)=>({id:'wall-'+id,name,price,height,fw,fh:12,index,style:'daisy',atlas:'wallDecor',wall:true}));
 export const WALL_HANG_HEIGHT=180;
-export function wallMountDepth(f){return f?.role==='kitchen-wall'?30:0;}
+export function wallMountDepth(f){return f?.displayModel==='wall'?19:f?.role==='kitchen-wall'?30:0;}
 export function wallSide(p){return p.mount==='left'?-1:p.mount==='right'?1:p.mount==='back'?0:p.x<200?-1:p.x>1080?1:0;}
 function sideLimits(f,side,area){const item=f||{fw:60,height:60},half=(item.surfaceWidth||item.fw)/2,height=item.role==='kitchen-wall'?Math.round(item.height*.86):item.height,range=sideFurnitureRange(item,side,area,WALL_HANG_HEIGHT);return {min:Math.max(range.min,Math.ceil((height+half+45)/5)*5),max:range.max};}
-export function wallPosition(p,f=null,area='room'){return {...wallAnchor(p,f,area),...turnFields(p)};}
+export function wallPosition(p,f=null,area='room'){
+ const anchor=wallAnchor(p,f,area);
+ return f?.displayModel==='wall'?anchor:{...anchor,...turnFields(p)};
+}
 function wallAnchor(p,f,area){
  const side=wallSide(p),x=Math.round(p.x/5)*5,y=Math.round(p.y/5)*5;
  if(f?.ceiling)return {x:Math.max(220+f.fw/2,Math.min(1060-f.fw/2,x)),y:Math.max(f.height+30,Math.min(200,y)),...(p.facing?{facing:p.facing}:{})};

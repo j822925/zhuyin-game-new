@@ -8,10 +8,10 @@ export const HOME_ROOM_SHELLS={
       "bytes": 94942
     },
     "kitchen": {
-      "src": "assets/home-rooms-v3/moon-kitchen-ce9510a082c1.webp",
+      "src": "assets/room-displays-20261212/moon-kitchen-069321a70f.webp",
       "width": 1280,
       "height": 800,
-      "bytes": 87170
+      "bytes": 114126
     },
     "bedroom": {
       "src": "assets/home-rooms-v3/moon-bedroom-c4664d1e35b1.webp",
@@ -34,10 +34,10 @@ export const HOME_ROOM_SHELLS={
       "bytes": 129784
     },
     "kitchen": {
-      "src": "assets/home-rooms-v3/daisy-kitchen-698a85fac1a9.webp",
+      "src": "assets/room-displays-20261212/daisy-kitchen-08b41acd19.webp",
       "width": 1280,
       "height": 800,
-      "bytes": 118058
+      "bytes": 150694
     },
     "bedroom": {
       "src": "assets/home-rooms-v3/daisy-bedroom-67e82f33abb0.webp",
@@ -60,10 +60,10 @@ export const HOME_ROOM_SHELLS={
       "bytes": 127724
     },
     "kitchen": {
-      "src": "assets/home-rooms-v3/fox-kitchen-dacaa4bb7dd3.webp",
+      "src": "assets/room-displays-20261212/fox-kitchen-222ba8c255.webp",
       "width": 1280,
       "height": 800,
-      "bytes": 146166
+      "bytes": 183268
     },
     "bedroom": {
       "src": "assets/home-rooms-v3/fox-bedroom-c518c95b86ef.webp",
@@ -86,10 +86,10 @@ export const HOME_ROOM_SHELLS={
       "bytes": 115294
     },
     "kitchen": {
-      "src": "assets/home-rooms-v3/honey-kitchen-7bdf54c30013.webp",
+      "src": "assets/room-displays-20261212/honey-kitchen-202ee2625b.webp",
       "width": 1280,
       "height": 800,
-      "bytes": 103470
+      "bytes": 133614
     },
     "bedroom": {
       "src": "assets/home-rooms-v3/honey-bedroom-2bb3b65dcaa6.webp",
@@ -112,10 +112,10 @@ export const HOME_ROOM_SHELLS={
       "bytes": 107324
     },
     "kitchen": {
-      "src": "assets/home-rooms-v3/ocean-kitchen-a136e7215203.webp",
+      "src": "assets/room-displays-20261212/ocean-kitchen-8b5282e3af.webp",
       "width": 1280,
       "height": 800,
-      "bytes": 101184
+      "bytes": 128218
     },
     "bedroom": {
       "src": "assets/home-rooms-v3/ocean-bedroom-bbd91eb6ad40.webp",
@@ -138,10 +138,10 @@ export const HOME_ROOM_SHELLS={
       "bytes": 116532
     },
     "kitchen": {
-      "src": "assets/home-rooms-v3/berry-kitchen-1c7291f3bea4.webp",
+      "src": "assets/room-displays-20261212/berry-kitchen-f29aa045e9.webp",
       "width": 1280,
       "height": 800,
-      "bytes": 113590
+      "bytes": 144688
     },
     "bedroom": {
       "src": "assets/home-rooms-v3/berry-bedroom-01848eb762ae.webp",

@@ -32,7 +32,7 @@ export function drawRoomShell(ctx,art,style,area){
 // Door frames are painted into these backgrounds. These bounds are interaction
 // geometry only; drawing another doorway over them would reintroduce pasted art.
 export function roomShellDoorGeometry(area,side){
-  const visible=area==='room'||area==='bedroom'?[-1,1]:area==='kitchen'?[-1]:area==='bathroom'?[1]:[];
+  const visible=area==='room'||area==='bedroom'?[-1,1]:area==='kitchen'?[-1,1]:area==='bathroom'?[1]:[];
   if(!visible.includes(side))return null;
   return {x:side<0?80:1200,y:680,width:75,height:410,rise:0,flare:0,entryY:650};
 }

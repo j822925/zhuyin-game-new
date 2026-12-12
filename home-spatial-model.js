@@ -1,3 +1,4 @@
+import {displayProjection} from './data/home-displays.js';
 // Optional layout fields: old free placements retain their original position.
 export const HOME_FACINGS=['front','right','back','left'];
 export const HOME_MOUNTS=['back','left','right','corner-left','corner-right'];
@@ -25,7 +26,7 @@ export function surfaceVector(host={}){
 export const HOME_FLOOR={back:385,left:175,right:1105,front:730,leftFront:60,rightFront:1220,sideSlope:.34};
 export const HOME_DOOR_SPACE={start:590,end:735,margin:8,wallMargin:20,innerLeft:320,innerRight:960,anchorY:640,approachY:680};
 export const HOME_CORNER_SPACE={leftX:325,rightX:955,bottom:500,width:400,depth:115};
-export const HOME_SIDE_DOORS={room:['left','right'],bedroom:['left','right'],kitchen:['left'],bathroom:['right']};
+export const HOME_SIDE_DOORS={room:['left','right'],bedroom:['left','right'],kitchen:['left','right'],bathroom:['right']};
 export function floorWallX(y){return Math.max(HOME_FLOOR.leftFront,HOME_FLOOR.left-(y-HOME_FLOOR.back)*HOME_FLOOR.sideSlope);}
 export function floorWallRightX(y){return Math.min(HOME_FLOOR.rightFront,HOME_FLOOR.right+(y-HOME_FLOOR.back)*HOME_FLOOR.sideSlope);}
 export function sideHasDoor(area,side){return (HOME_SIDE_DOORS[area]||[]).includes(side);}
@@ -51,11 +52,22 @@ export function canonicalMountedPosition(p,f,area='room'){
  if(!f||f.wall||f.ceiling||f.flat||f.small||!HOME_MOUNTS.includes(p.mount)||!Number.isFinite(p.x)||!Number.isFinite(p.y))return null;
  if(f.corner){if(!['corner-left','corner-right'].includes(p.mount))return null;const side=p.mount==='corner-left'?'left':'right';return {x:side==='left'?HOME_CORNER_SPACE.leftX:HOME_CORNER_SPACE.rightX,y:HOME_CORNER_SPACE.bottom,facing:side,mount:'corner-'+side};}
  const depth=furnitureWallDepth(f);
+ if(f.displayModel){
+  const {halfX,halfY}=displayProjection(f,{mount:p.mount});
+  if(p.mount==='back')return {x:Math.round(Math.max(HOME_FLOOR.left+halfX,Math.min(HOME_FLOOR.right-halfX,p.x))/5)*5,y:Math.round(HOME_FLOOR.back+2*halfY),facing:'front',mount:'back'};
+  if(p.mount==='left'||p.mount==='right'){
+   const far=sideHasDoor(area,p.mount)?HOME_DOOR_SPACE.start-HOME_DOOR_SPACE.margin:HOME_FLOOR.front;
+   const y=Math.round(Math.max(HOME_FLOOR.back+2*halfY,Math.min(far,p.y)));
+   const nearWall=p.mount==='left'?floorWallX(y-halfY)+halfX:floorWallRightX(y-halfY)-halfX;
+   return {x:Math.round(nearWall),y,facing:p.mount,mount:p.mount};
+  }
+ }
  if(p.mount==='back')return {x:Math.max(Math.ceil((HOME_FLOOR.left+f.fw/2)/5)*5,Math.min(Math.floor((HOME_FLOOR.right-f.fw/2)/5)*5,Math.round(p.x/5)*5)),y:HOME_FLOOR.back+depth,facing:'front',mount:'back'};
  if(p.mount==='left'||p.mount==='right'){const range=sideFurnitureRange(f,p.mount,area),y=Math.max(range.min,Math.min(range.max,Math.round(p.y/5)*5)),x=p.mount==='left'?floorWallX(y)+depth:floorWallRightX(y)-depth;return {x:Math.round(x/5)*5,y,facing:p.mount,mount:p.mount};}
  return null;
 }
 export function spatialFootprint(f,p){
+ if(f.displayModel){const {halfX,halfY}=displayProjection(f,p);return {x:p.x-halfX,y:p.y-2*halfY,w:2*halfX,h:2*halfY};}
  if(f.corner)return {x:p.x-HOME_CORNER_SPACE.width/2,y:p.y-HOME_CORNER_SPACE.depth,w:HOME_CORNER_SPACE.width,h:HOME_CORNER_SPACE.depth};
  const side=p.mount==='left'||p.mount==='right';const w=side?Math.max(50,f.fw*.62):f.fw,h=side?f.fh+f.fw*.4:f.fh;
  return {x:p.x-w/2,y:p.y-h,w,h};
@@ -68,7 +80,7 @@ function floorAnchor(at,f,{auto=true,area='room'}={}){
  if(f.corner){if(!auto&&['corner-left','corner-right'].includes(at.mount))return p;const side=at.x<640?'left':'right';return {x:side==='left'?HOME_CORNER_SPACE.leftX:HOME_CORNER_SPACE.rightX,y:HOME_CORNER_SPACE.bottom,facing:side,mount:'corner-'+side};}
  if(!auto||f.flat||f.small)return p;
  // The child's pointer chooses a wall; rotation can also be chosen explicitly.
- const wallSuitable=f.cooking||f.areas?.includes('kitchen')||/cabinet|bookcase|shelf|fridge|sink|pantry|stand|desk|vanity|glass-door|bed|sofa|tub|toilet/.test(f.id);
+ const wallSuitable=f.displayModel||f.cooking||f.areas?.includes('kitchen')||/cabinet|bookcase|shelf|fridge|sink|pantry|stand|desk|vanity|glass-door|bed|sofa|tub|toilet/.test(f.id);
  if(wallSuitable&&at.x<300){p.mount='left';Object.assign(p,canonicalMountedPosition(p,f,area));}
  else if(wallSuitable&&at.x>980){p.mount='right';Object.assign(p,canonicalMountedPosition(p,f,area));}
  else if(wallSuitable&&at.y<HOME_FLOOR.back+90){p.mount='back';Object.assign(p,canonicalMountedPosition(p,f,area));}
@@ -79,7 +91,7 @@ export function placementBlocksDoor(f,p,area='room'){
  if(!f||!p||f.small||f.flat||f.ceiling||p.on)return false;
  const sides=HOME_SIDE_DOORS[area]||[];
  if(f.wall){const side=p.mount==='left'||p.mount==='right'?p.mount:null;if(!sides.includes(side))return false;const half=(f.surfaceWidth||f.fw)/2,near=p.y+180+half;return near>HOME_DOOR_SPACE.start-HOME_DOOR_SPACE.margin-HOME_DOOR_SPACE.wallMargin;}
- if(sides.includes(p.mount)){const near=p.y+(f.surfaceWidth||f.fw)/2;return near>HOME_DOOR_SPACE.start-HOME_DOOR_SPACE.margin;}
+ if(sides.includes(p.mount)&&!f.displayModel){const near=p.y+(f.surfaceWidth||f.fw)/2;return near>HOME_DOOR_SPACE.start-HOME_DOOR_SPACE.margin;}
  const r=spatialFootprint(f,p);
  if(r.y+r.h<=HOME_DOOR_SPACE.start||r.y>=HOME_DOOR_SPACE.end)return false;
  return sides.some(side=>side==='left'?r.x<HOME_DOOR_SPACE.innerLeft&&r.x+r.w>HOME_FLOOR.leftFront:r.x+r.w>HOME_DOOR_SPACE.innerRight&&r.x<HOME_FLOOR.rightFront);

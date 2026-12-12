@@ -63,3 +63,46 @@ for(const role of islandWardrobe){
     WALK_OUTFITS.push({...outfit,character:role.id,approved:true,kind:'island-sheet',image:outfitAsset(role.id,kind),thumb:outfitAsset(role.id,kind+'-card'),columns:8,rows:4});
   });
 }
+
+// Townspeople's original work clothes reuse the same eight-frame walking artwork.
+const residentCostumes = {
+  "bear": "蜂房軟護胴",
+  "fox": "橘林探路褲裝",
+  "cat": "糖磚配點服",
+  "rose": "花圃短褲藥裝",
+  "moon": "月輪校鏡服",
+  "sea": "潮池浮圈褲裝",
+  "forest": "枝杈守林背架",
+  "swordsman": "林道護樁服",
+  "astronaut": "橋頭軌道背架服",
+  "footballer": "草場開球背號衣",
+  "mecha": "風箱盾臂工作服",
+  "racer": "彎道輪規工服",
+  "koala": "捲被織工服",
+  "frog": "蓮鼓腰衣",
+  "penguin": "冰面刻紋護服",
+  "lion": "旭日躍爪服",
+  "owl": "星盤巡夜束衣",
+  "snow": "晶屑雕工服",
+  "rainbow": "虹橋穿梭裝",
+  "berry": "果園採露褲裝",
+  "star": "隕石軌跡服",
+  "lavender": "香草蒸布服",
+  "dragon-knight": "龍舍軟鞍服",
+  "ocean-explorer": "潮間帶量深服",
+  "lightning-pilot": "跑道風向服",
+  "star-02-po": "浮標腰鼓服",
+  "star-14-xi": "夢網梭箱服",
+  "star-23-o": "月石拋光服",
+  "star-24-e": "托樑搬運服",
+  "star-29-ou": "燈芯巡檢服",
+  "star-34-er": "聽夢巡更服",
+};
+for (const [character,name] of Object.entries(residentCostumes)) {
+  const id=character+'-resident';
+  WALK_OUTFITS.push({
+    id, character, name, price:75, approved:true, kind:'island-sheet',
+    image:outfitAsset(character,'resident'), thumb:'assets/clothing-showcase/'+id+'-card.webp',
+    columns:8, rows:4
+  });
+}

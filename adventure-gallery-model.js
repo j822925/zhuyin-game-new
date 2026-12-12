@@ -1,11 +1,16 @@
 import {furnitureFor} from './data/home-furniture.js';
 
+// Keep the five original keys and slot counts for children's saved collections.
 export const cabinets=[
- {id:'main',name:'中央大玻璃櫃',x:512,y:514,w:220,size:4,rows:1,tall:3},
- {id:'left',name:'左側玻璃櫃',x:300,y:373,w:145,size:3,rows:1,tall:2},
- {id:'right',name:'右側玻璃櫃',x:745,y:393,w:145,size:3,rows:1,tall:2},
- {id:'rack',name:'胡桃木展示架',x:334,y:237,w:220,size:5,rows:2,tall:2},
- {id:'window',name:'海景大櫥窗',x:782,y:265,w:283,size:7,rows:2,tall:3}
+ {id:'main',name:'中央大玻璃櫃',art:'display-moon-console',x:510,y:411,w:182,size:4,rows:1,tall:3},
+ {id:'left',name:'左側玻璃櫃',art:'display-daisy-console',x:179,y:528,w:128,size:3,rows:1,tall:2},
+ {id:'right',name:'右側玻璃櫃',art:'display-daisy-console',x:845,y:528,w:128,size:3,rows:1,tall:2},
+ {id:'rack',name:'胡桃木展示架',art:'display-honey-shelves',x:243,y:409,w:174,size:5,rows:2,tall:2},
+ {id:'window',name:'海景大櫥窗',art:'display-ocean-shelves',x:781,y:409,w:188,size:7,rows:2,tall:3},
+ {id:'acorn',name:'橡果珍藏架',art:'display-fox-shelves',x:333,y:610,w:149,size:4,rows:2,tall:2},
+ {id:'berry',name:'莓果玩偶架',art:'display-berry-shelves',x:691,y:610,w:149,size:4,rows:2,tall:2},
+ {id:'wall-left',name:'白花壁掛收藏櫃',art:'display-daisy-wall',x:243,y:206,w:144,size:3,rows:3,tall:2,approach:{x:365,y:438}},
+ {id:'wall-right',name:'星月壁掛收藏櫃',art:'display-moon-wall',x:781,y:206,w:144,size:3,rows:3,tall:2,approach:{x:653,y:438}}
 ];
 export const relics={
  fog:['星芒引路燈',2],bud:['琥珀榕心',1],sand:['月潮琉璃舟',2],stone:['玄晶回音磬',2],
