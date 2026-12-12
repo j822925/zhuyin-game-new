@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant-TW" data-adventure-boot>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f7f5ec"><title>池東注音探險島</title><link rel="stylesheet" href="adventure-preview.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-world.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-food.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-home.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-farm-feedback.css?v=20261122-farm6"><link rel="stylesheet" href="adventure-companions.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-exploration.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-island-study.css?v=20261129-writeorder1"><link rel="stylesheet" href="adventure-expedition.css?v=20261123-bagfood1"><link rel="stylesheet" href="adventure-cart.css?v=20261210-clothesview2"><link rel="stylesheet" href="adventure-rest.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-action-feedback.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-shop-room.css?v=20261012-recovery1">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f7f5ec"><title>池東注音探險島</title><link rel="stylesheet" href="adventure-preview.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-world.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-food.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-home.css?v=20261212-housefit1"><link rel="stylesheet" href="adventure-farm-feedback.css?v=20261122-farm6"><link rel="stylesheet" href="adventure-companions.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-exploration.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-island-study.css?v=20261129-writeorder1"><link rel="stylesheet" href="adventure-expedition.css?v=20261123-bagfood1"><link rel="stylesheet" href="adventure-cart.css?v=20261210-clothesview2"><link rel="stylesheet" href="adventure-rest.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-action-feedback.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-shop-room.css?v=20261012-recovery1">
 <link rel="stylesheet" href="adventure-expedition-motion.css?v=20261212-suites3"><link rel="stylesheet" href="adventure-tone-question.css?v=20261011-forest-wallet1"><link rel="stylesheet" href="adventure-controls.css?v=20261011-ipad2"><link rel="stylesheet" href="adventure-map-zoom.css?v=20261021-mapzoom1"></head>
 <body class="immersive">
 <style>
@@ -8,7 +8,11 @@ html[data-adventure-boot] .app-shell{visibility:hidden;pointer-events:none}
 #adventure-boot{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;gap:12px;background:#f7f5ec;color:#365c48;font:20px system-ui,sans-serif;text-align:center;padding:24px}
 #adventure-test-release{position:fixed;top:50%;right:max(6px,env(safe-area-inset-right));transform:translateY(-50%)}
 .world-top #adventure-test-release{position:absolute;top:0;left:max(calc(100% + 8px),190px);right:auto;transform:none;pointer-events:auto}
-@media(max-width:520px){.world-top #adventure-test-release{left:0;top:calc(100% + 94px)}}
+@media(min-width:650px){
+ body.in-room .world-top #adventure-test-release{position:fixed;left:max(124px,calc(env(safe-area-inset-left) + 124px));top:max(14px,env(safe-area-inset-top));--home-switch-flow:row}
+ body.in-room .world-top #adventure-test-release>span{align-self:center;padding:0 4px}
+}
+@media(max-width:649px){.world-top #adventure-test-release{left:0;top:calc(100% + 94px)}}
 #adventure-boot[hidden],#adventure-boot button[hidden]{display:none}
 #adventure-boot strong{font-size:28px}#adventure-boot p{margin:0 0 12px}#adventure-boot a,#adventure-boot button{font:inherit;color:inherit;background:#fff7dc;border:2px solid #c5b68b;border-radius:18px;padding:14px 24px;text-decoration:none}
 </style>
@@ -100,5 +104,5 @@ if(location.protocol==='file:'){
 <link rel="stylesheet" href="adventure-clean-controls.css?v=20261202-islandhud1">
 <link rel="stylesheet" href="adventure-backpack.css?v=20261210-foodrecovery1">
 <link rel="stylesheet" href="adventure-wayfinding.css?v=20261202-islandhud1">
-<script type="module" src="adventure-entry.bundle.js?v=20261212-homecontinue1"></script>
+<script type="module" src="adventure-entry.bundle.js?v=20261212-housefit1"></script>
 </body></html>

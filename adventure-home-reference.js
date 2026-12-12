@@ -17,6 +17,9 @@ const undo=new WeakMap();
 const names={case:'玻璃展示高櫃',books:'矮書櫃',lounge:'大沙發',chair:'單人沙發',tv:'電視組',chest:'床尾收納',linen:'毛巾籃'};
 export function openHomeReference(state,area,options={}){
  const {art={},save,done,player}=options;
+ // The room editor and gallery use separate snapshots. Keep the exhibits
+ // read-only here so a later room save cannot replay an older cabinet layout.
+ const gallery=()=>(globalThis.ForestStudent?.currentState??state).gallery??null;
  const dialog=node('dialog');dialog.className='home-reference';dialog.setAttribute('aria-label','布置參考圖');
  const head=node('header'),title=node('h2','布置參考圖'),close=node('button',document.querySelector('.island-backpack[open]')?'回到物品':'回到布置');
  close.type='button';close.onclick=()=>dialog.close();head.append(title,close);
@@ -50,7 +53,7 @@ export function openHomeReference(state,area,options={}){
        photo.onclick=e=>{const r=photo.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;enter(y<.49?(x<.5?'room':'kitchen'):(x<.5?'bedroom':'bathroom'));};
        return;
      }
-     const plan=referenceRoom(style,room),owned=planOwnedRoom(state,plan,player);
+     const plan=referenceRoom(style,room),owned=planOwnedRoom(state,plan,player,gallery());
      const canUse=save&&room===area&&albumStyle(state.wallpaper)===style;
      const {missing,extra,move}=owned.needs;
      for(const id of plan.items){
@@ -73,8 +76,8 @@ export function openHomeReference(state,area,options={}){
      if(!preview){
        if(canUse){
          const last=undo.get(state);
-         if(last&&last.area===room&&roomSignature(state,room)===last.after)action('復原上次布置',()=>{
-           if(roomSignature(state,room)!==last.after||!hasEnergy(state)){message.textContent='房間有變動，請重新查看。';return;}
+         if(last&&last.area===room&&owned.signature===last.after)action('復原上次布置',()=>{
+           if(roomSignature(state,room,gallery())!==last.after||!hasEnergy(state)){message.textContent='房間有變動，請重新查看。';return;}
            const now=state[last.key];state[last.key]=last.before;
            if(save()!==true){state[last.key]=now;message.textContent='沒有存好，保留目前的布置。';return;}
            undo.delete(state);dialog.close();done?.();
@@ -100,8 +103,8 @@ export function openHomeReference(state,area,options={}){
      message.textContent='只擺這間，花費 0 星幣。'+(owned.stored.length?'原有 '+owned.stored.length+' 件會收回物品欄。':'')+'其他房間不變。';
      action('確認布置',e=>{
        const before=state[owned.key];e.currentTarget.disabled=true;
-       if(!saveAlbumRoom(state,plan,owned,save,player)){message.textContent='沒有變更，請返回圖鑑再試一次。';return;}
-       undo.set(state,{key:owned.key,area:room,before,after:roomSignature(state,room)});
+       if(!saveAlbumRoom(state,plan,owned,save,player,gallery())){message.textContent='沒有變更，請返回圖鑑再試一次。';return;}
+       undo.set(state,{key:owned.key,area:room,before,after:roomSignature(state,room,gallery())});
        dialog.close();done?.();
      },true);
    }catch{message.textContent='圖片暫時沒載入。';action('重試',()=>show(preview));}

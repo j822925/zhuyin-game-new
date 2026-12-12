@@ -23,7 +23,12 @@ export function spatialSprite(art,f,item={}){
 }
 // A toy kept on a desk is a miniature. On the floor it is a bed-sized plush.
 export function furnitureAtScale(f,item){
- return f.id==='collection-bridge-8'&&!item.on?{...f,height:84}:f;
+ if(item.on)return f;
+ // Floor-only sizes. The same projected box anchors painting, drags and the seated pose.
+ if(f.id==='collection-bridge-8')return {...f,height:84};
+ if(f.id==='collection-bud-12')return {...f,height:88};
+ if(f.id==='collection-moon-dining-chair'||f.id==='spatial-moon-dining-chair')return {...f,height:145};
+ return f;
 }
 export function furnitureVisualBounds(art,f,item){
  const piece=pieceBounds(art,f,item);if(piece)return piece;

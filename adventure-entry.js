@@ -23,9 +23,9 @@ if(await gate.check()){
   if(globalThis.ForestStudent)await startAdventureRelease({
    student,policy:ADVENTURE_RELEASE_POLICY,
    loadCandidate:url=>student.trialGrant==='baisha-v1:journey'
-    ?import('./adventure-candidate-baisha-journey.bundle.js?v=20261212-homecontinue1')
-    :import(url+'?v=20261212-homecontinue1'),
-   loadStable:()=>import('./adventure-play.bundle.js?v=20261212-homecontinue1')
+    ?import('./adventure-candidate-baisha-journey.bundle.js?v=20261212-housefit1')
+    :import(url+'?v=20261212-housefit1'),
+   loadStable:()=>import('./adventure-play.bundle.js?v=20261212-housefit1')
   });
  }catch(e){blocked(e.message==='forest_closed'?'closed':e.message==='authentication_required'?'login':'offline');}
 }

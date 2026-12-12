@@ -33,6 +33,9 @@ export function shopAcceptsItem(shop,kind,id){
 function furnitureStock(state){
  const stock=new Map();
  const placed=new Set(['layout','bedroomLayout','kitchenLayout','bathroomLayout'].flatMap(key=>(state[key]||[]).map(piece=>piece.id)));
+ // The independent display-room save is stripped from normal room snapshots.
+ // Reserve individual instances, including when the last copy is on display.
+ for(const exhibit of (state.gallery??globalThis.ForestStudent?.currentState?.gallery)?.items??[])placed.add(exhibit.id);
  for(const id of state.furnitureOwned||[]){
   const product=furnitureProductId(id);
   if(!stock.has(product))stock.set(product,{quantity:0,stored:[]});

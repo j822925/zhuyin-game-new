@@ -51,3 +51,11 @@ test('Moon bedroom and bath artwork follows moved furniture and keeps the floor 
  const toy=furnitureFor('collection-bridge-8');
  assert(furnitureAtScale(toy,{}).height>furnitureAtScale(toy,{on:'case'}).height);
 });
+test('Kitchen mats and paired chairs have room scale without compounding or scaling props',()=>{
+ for(const id of ['collection-bud-12','collection-moon-dining-chair','spatial-moon-dining-chair']){
+  const f=furnitureFor(id),scaled=furnitureAtScale(f,{});
+  assert(scaled.height>f.height);
+  assert.equal(furnitureAtScale(scaled,{}).height,scaled.height);
+  assert.equal(furnitureAtScale(f,{on:'desk'}),f);
+ }
+});

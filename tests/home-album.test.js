@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {HOME_STYLES,FURNITURE} from '../data/home-furniture.js';
 import {referenceRoom} from '../data/home-reference-plans.js';
-import {planOwnedRoom,saveAlbumRoom} from '../home-album-model.js';
+import {planOwnedRoom,roomSignature,saveAlbumRoom} from '../home-album-model.js';
+import {inventoryItems,checkoutSale} from '../adventure-trade-inventory.js';
+import {moveExhibit} from '../adventure-gallery-model.js';
+import {openForestSync} from '../adventure-sync.js';
 import {freshState,sanitizeState,layoutFor} from '../adventure-model.js';
 import {encodeHomeSurfaceState} from '../home-surface-storage.js';
 import {frameFor,albumScale} from '../home-album-art.js';
@@ -59,4 +62,47 @@ test('Bedroom shopping distinguishes a second copy from missing items without mo
  assert.deepEqual(count(),{missing,extra:0,move:0});
  const old=freshState();
  assert(planOwnedRoom(old,referenceRoom('daisy','bedroom')).needs.move>0);
+});
+
+test('A shared gallery keeps its vase when the room editor applies a guide after loading the save',async()=>{
+ const plan=referenceRoom('moon','room'),id='collection-bud-6',spare=id+'__2';
+ for(const duplicate of [false,true]){
+   const raw=freshState();
+   raw.wallpaper='moon';raw.wallpaperOwned.push('moon');
+   raw.layout=[];raw.furnitureOwned.push(...plan.items);
+   if(duplicate)raw.furnitureOwned.push(spare);
+   raw.gallery=moveExhibit(raw,id,'main',0,0);
+   assert(raw.gallery);
+   const storage={getItem:()=>null,setItem:()=>{}};
+   const store=await openForestSync({key:'synthetic:album',storage,send:async op=>({
+     enabled:true,state:op.state??raw,stars:raw.stars,revision:(op.revision??0)+1
+   })});
+   const state=sanitizeState(store.state),gallery=()=>store.currentState.gallery;
+   const first=planOwnedRoom(state,plan,undefined,gallery());
+   assert.equal(first.status.get(id),duplicate?'ready':'elsewhere');
+   assert(!first.layout.some(p=>p.id===id));
+   assert.equal(first.layout.some(p=>p.id===spare),duplicate);
+   const moved=moveExhibit(store.currentState,id,'main',0,1);
+   assert(moved);
+   try{
+     assert(store.save({...store.currentState,gallery:moved}));
+     assert.notEqual(roomSignature(state,'room',gallery()),first.signature);
+     assert(!saveAlbumRoom(state,plan,first,()=>true,undefined,gallery()));
+     const shown=planOwnedRoom(state,plan,undefined,gallery());
+     assert(saveAlbumRoom(state,plan,shown,()=>store.save(encodeHomeSurfaceState(state,FURNITURE)),undefined,gallery()));
+     assert.deepEqual(gallery(),moved);
+     assert.deepEqual(store.currentState.furnitureOwned,state.furnitureOwned);
+     assert.equal(store.currentState.stars,raw.stars);
+   }finally{await store.flush();}
+ }
+});
+test('Only a stored copy can be sold while the original is displayed',()=>{
+ const id='collection-bud-6',shop='region-bud',s=freshState(),line={kind:'furniture',id,quantity:1};
+ s.furnitureOwned.push(id);s.gallery=moveExhibit(s,id,'main',0,0);assert(s.gallery);
+ const stock=()=>inventoryItems(s,shop).find(x=>x.id===id).sellableQuantity;
+ assert.equal(stock(),0);assert.equal(checkoutSale(s,shop,[line]).ok,false);
+ s.furnitureOwned.push(id+'__2');assert.equal(stock(),1);
+ assert(checkoutSale(s,shop,[line]).ok);
+ assert(s.furnitureOwned.includes(id));assert(!s.furnitureOwned.includes(id+'__2'));
+ assert.equal(s.gallery.items[0].id,id);
 });

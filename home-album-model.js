@@ -4,12 +4,12 @@ import {furnitureFor} from './data/home-furniture.js';
 import {hasEnergy} from './adventure-food-model.js';
 
 const rooms=['room','bedroom','kitchen','bathroom'];
-export const roomSignature=(state,area)=>JSON.stringify([area,state.wallpaper,state.furnitureOwned,rooms.map(a=>layoutFor(state,a)),state.gallery?.items]);
+export const roomSignature=(state,area,gallery=state.gallery)=>JSON.stringify([area,state.wallpaper,state.furnitureOwned,rooms.map(a=>layoutFor(state,a)),gallery?.items]);
 // No purchases, no reward grants, no moving other rooms' or the gallery's belongings.
 // Resolve the particular copy before attaching tabletop objects to their supports.
-export function planOwnedRoom(state,plan,player=ROOM_ENTRY){
+export function planOwnedRoom(state,plan,player=ROOM_ENTRY,gallery=state.gallery){
  const {area}=plan,key=layoutKeyFor(area),here=layoutFor(state,area);
- const reserved=new Set([...rooms.filter(a=>a!==area).flatMap(a=>layoutFor(state,a).map(p=>p.id)),...(state.gallery?.items||[]).map(i=>i.id)]);
+ const reserved=new Set([...rooms.filter(a=>a!==area).flatMap(a=>layoutFor(state,a).map(p=>p.id)),...(gallery?.items||[]).map(i=>i.id)]);
  const available=new Map(),used=new Map(),status=new Map();
  for(const id of state.furnitureOwned){
    const product=furnitureProductId(id);
@@ -38,14 +38,14 @@ export function planOwnedRoom(state,plan,player=ROOM_ENTRY){
   if(reason==='elsewhere'){if(cost>0)needs.extra+=cost;else needs.move++;}
  }
  const layout=draft[key],stored=here.filter(p=>!layout.some(q=>q.id===p.id));
- return {key,layout,status,stored,needs,signature:roomSignature(state,area),
+ return {key,layout,status,stored,needs,signature:roomSignature(state,area,gallery),
     ok:!!layout.length&&hasEnergy(state)&&!Array.from(status.values()).includes('blocked')&&canReachInterior(draft,player,area)};
 }
 
 // Revalidate the layout on the actual state at confirmation, including changes
 // from other sessions. Never replace the inventory, currency or player stats.
-export function saveAlbumRoom(state,plan,shown,save,player=ROOM_ENTRY){
- const current=planOwnedRoom(state,plan,player);
+export function saveAlbumRoom(state,plan,shown,save,player=ROOM_ENTRY,gallery=state.gallery){
+ const current=planOwnedRoom(state,plan,player,gallery);
  if(!current.ok||shown.signature!==current.signature||JSON.stringify(shown.layout)!==JSON.stringify(current.layout))return false;
  const key=current.key,prior=state[key];
  state[key]=current.layout;

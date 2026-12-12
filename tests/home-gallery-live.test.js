@@ -12,7 +12,7 @@ test('gallery keeps ordinary logins in the stable bundle without an authenticate
   assert.equal(count,1);
  }
  const entry=readFileSync(new URL('../adventure-entry.js',import.meta.url),'utf8');
- assert(entry.includes('adventure-play.bundle.js?v=20261212-homecontinue1'));
+ assert(entry.includes('adventure-play.bundle.js?v=20261212-housefit1'));
  const built=readFileSync(new URL('../adventure-play.bundle.js',import.meta.url),'utf8');
  assert(built.includes('home-spatial.css?v=20261129-hometurn1'));
  assert(!built.includes('adventure-candidate-20261025-perspective2.css'));
