@@ -53,17 +53,19 @@ export function mountWalk(host,scene,api){
  const counter=scene.keeper&&pins.find(p=>p.id==='counter');
  const waypoints=pins.filter(p=>p.waypoint);
  const foe=pins.find(p=>p.picture);
+ let listed=[],hideRoads;
  if(scene.id==='shore'){
   const nav=document.createElement('nav'),list=document.createElement('div');
   nav.className='bs-road-list';nav.setAttribute('aria-label','已開放的白沙路口');list.hidden=true;
   const roads=pins.filter(p=>p.enter&&!p.star&&(!scene.visibility||scene.visibility(...p.xy)>.46));
   const expand=open=>{list.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
+  listed=roads.map(p=>p.id);hideRoads=()=>expand(false);
   const toggle=button('路口 ▾','',()=>expand(list.hidden));
   toggle.setAttribute('aria-expanded','false');nav.append(toggle);world.append(nav);
   if(api.resume||api.guide){
    const next=button(api.resume?'繼續挑戰':'下一步','bs-next',()=>{
     expand(false);clear();
-    if(api.resume)api.resume.start();else api.guide(roads.map(p=>p.id));
+    if(api.resume)api.resume.start();else api.guide(listed);
    });
    if(api.resume)next.setAttribute('aria-label','繼續挑戰'+api.resume.name);
    nav.append(next);
@@ -89,6 +91,7 @@ export function mountWalk(host,scene,api){
   nav.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});
   world.addEventListener('pointerdown',e=>{if(!nav.contains(e.target))expand(false);},true);
  }
+ api.setupBook?.(listed,()=>{clear();held.clear();tap=null;hideRoads?.();});
  const placeKeeper=counter?mountShopkeeper(world,()=>go(counter.xy,counter)):null;
  function say(message){toast.textContent=message;quietUntil=performance.now()+2400;}
  function setZoom(n){zoom=clamp(n,1,4);meters.value=Math.round(zoom*100)+'%';out.disabled=zoom<=1;closer.disabled=zoom>=4;}

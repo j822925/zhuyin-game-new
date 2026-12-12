@@ -29,10 +29,19 @@ import {playVignette,vignetteKey} from './adventure-baisha-vignettes.js';
 import {showDrinkShop,addDrinksToBag} from './adventure-baisha-drink-ui.js';
 import {drinks} from './adventure-baisha-drinks.js';
 import {roadGuide} from './adventure-baisha-roads.js';
+import {practiceLog,recordKey} from './adventure-baisha-logbook.js';
+import {bookButton,openBook} from './adventure-baisha-logbook-ui.js';
 
 export function createChapter(api){
  const dialog=document.createElement('dialog');dialog.id='baisha-adventure';dialog.className='baisha-chapter';dialog.setAttribute('aria-label','跨越星門長橋');document.body.append(dialog);
  const journey=api.trialGrant==='baisha-v1:journey';
+ let storage,book=null;
+ try{storage=globalThis.localStorage;}catch{}
+ const log=practiceLog(recordKey(globalThis.ForestStudent?.key,journey),storage);
+ const visibility=()=>log.visible(!document.hidden);
+ visibility();document.addEventListener('visibilitychange',visibility);
+ window.addEventListener('pagehide',()=>log.visible(false));
+ window.addEventListener('pageshow',visibility);
  const get=()=>currentChapter(api.state().chapter,journey)||freshChapter();
  const story=id=>journey&&api.state().chapter?.openingRun?plazaStory[id]:undefined;
  const battleArt=id=>id==='empress'?regionalBattleArt('bridge'):'assets/baisha-battles-v1/'+id+'.webp';
@@ -69,9 +78,9 @@ export function createChapter(api){
  }
  function closeFood(){
    if(!foodBag)return;
-   foodBag.close();foodBag.remove();foodBag=null;
+   foodBag.close();foodBag.remove();foodBag=null;log.food(false);
  }
- function stop(){stopArrival();closeFood();drinkCounter?.close();mixed.hide();revision++;disposeMap?.();disposeMap=null;stageObserver?.disconnect();stageObserver=null;chapterCast?.dispose();chapterCast=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
+ function stop(){log.leave();book?.close();stopArrival();closeFood();drinkCounter?.close();mixed.hide();revision++;disposeMap?.();disposeMap=null;stageObserver?.disconnect();stageObserver=null;chapterCast?.dispose();chapterCast=null;request?.abort();request=null;audio?.pause();audio=null;globalThis.speechSynthesis?.cancel();}
  function close(){endConversation();mixed.reset();stop();dialog.close();api.stop();const again=fieldReturn;fieldReturn=null;again?.();}
  function page(title,kind='talk'){
    endConversation();stop();api.stop();dialog.replaceChildren();dialog.dataset.page=kind;
@@ -102,9 +111,13 @@ export function createChapter(api){
    }
    show();
  }
- function returnHome(){
+ function returnHome(guardian){
    if(!write(c=>chapterEvent(c,'return')))return;
-   close();area='shore';delete mapMemory.shore;api.returnToBridge();
+   close();area='shore';delete mapMemory.shore;
+   const back=api.returnToBridge();
+   if(guardian?.boss)Promise.resolve(back).then(ok=>{
+    if(ok!==false&&get().island==='xiyu')api.toast('到'+guardian.name+'找'+guardian.boss+'，點一下就能接任務。');
+   });
  }
  function shore(){openMap('shore');}
  function enemyName(id){return story(id)?.name??shoreEnemies[id].name;}
@@ -140,14 +153,21 @@ export function createChapter(api){
    }
    area=id;shoreState=key;
    const main=id==='shore',shop=id==='shop',title=main?(c.phase==='clear'?'白沙・通梁':'白沙・橋頭霧地'):shop?'建屋材料行':missions[id].place;
-   const body=page(title,'map'),header=dialog.querySelector('header');button(header,main?'↩ 回長橋':'↩ 回白沙',main?returnHome:shore);
+   const body=page(title,'map'),header=dialog.querySelector('header');
    const options={chapter:get,opponent:story(id),party:api.party,paintHero:api.paintHero,memory:mapMemory,onArrive:main?enter:target=>interact(id,target)};
+   options.setupBook=(roads,pauseWalk)=>bookButton(header,()=>{
+    if(book||busy||conversation?.open||arrival||drinkCounter||get().report)return;
+    pauseWalk();
+    book=openBook({chapter:get(),area:id,roads,enemyName,portrait:key=>story(key)?.image??'assets/baisha-minions/'+key+'.webp',
+     log,enter:key=>key==='shore'?shore():enter(key),resume:resumeFight,home:returnHome,speak,onClose:()=>{book=null;}});
+   });
    if(main&&missions[c.battle?.id]){
      options.resume={name:enemyName(c.battle.id),start:resumeFight};
    }
    if(main)options.guide=showGuide;
    if(id==='fog'){fieldView=null;options.onView=(x,y,height)=>{fieldView={x,y,height};};}
    disposeMap=main?mountShore(body,options):mountMission(body,id,options);
+   button(header,main?'↩ 回長橋':'↩ 回白沙',main?returnHome:shore);
  }
  function enter(id){
    if(id==='s0'){returnHome();return;}
@@ -284,7 +304,7 @@ export function createChapter(api){
    else if(b.turn!=='attack')notice.textContent='這回合先防禦，輪到我方攻擊時可以吃。';
    bag.addEventListener('cancel',e=>{e.preventDefault();closeFood();});
    bag.addEventListener('keydown',e=>e.stopPropagation());
-   foodBag=bag;document.body.append(bag);bag.showModal();
+   foodBag=bag;document.body.append(bag);bag.showModal();log.food(true);
  }
  function shoreStage(body,panel,foe,hero,team,active){
    // Use the expedition's actual stage coordinates, including its narrow keyboard layout.
@@ -356,7 +376,7 @@ export function createChapter(api){
    const answers=document.createElement('div');
    if(api.presentation){
      const skill=structuredClone(b);if(prepareSkill(api.state(),skill))button(box,skill.skillReady==='fox'?'使出送信快步':'準備蜂巢護盾',()=>{if(write(c=>prepareSkill(api.state(),c.battle)))void battle('技能準備好了。');});
-     box.append(answers);void mixed.show(answers,[b.roundId,b.turn,b.hp,b.heroHP,b.transformed,active||'hero'].join('/'),submit);return;
+     box.append(answers);void mixed.show(answers,[b.roundId,b.turn,b.hp,b.heroHP,b.transformed,active||'hero'].join('/'),submit,()=>log.ready(b,api.state().expedition.level));return;
    }
    if(!b.question){
      const token=revision;request=new AbortController();const signal=request.signal;
@@ -366,7 +386,7 @@ export function createChapter(api){
      }catch{if(token!==revision)return;line(box,'這一題暫時讀不到。');button(box,'重新讀題',()=>void battle());if(b.id!=='empress')button(box,'跟星光做一次',guide);}
      return;
    }
-   const q=b.question;line(box,q.prompt);
+   const q=b.question;line(box,q.prompt);log.ready(b,api.state().expedition.level);
    if(q.audio)button(box,'🔊 聽題目',()=>{audio?.pause();audio=new Audio(audioSource(q.audio));audio.play().catch(()=>{if(!box.isConnected)return;line(box,'音檔暫時無法播放，可以重聽。');if(b.id!=='empress'&&!box.querySelector('[data-guide]'))button(box,'改跟星光做',guide).dataset.guide='1';});});
    const skill=structuredClone(b);
    if(prepareSkill(api.state(),skill))button(box,skill.skillReady==='fox'?'使出送信快步':'準備蜂巢護盾',()=>{if(write(c=>prepareSkill(api.state(),c.battle)))void battle('技能準備好了。');});
@@ -397,6 +417,7 @@ export function createChapter(api){
        return outcome;
      });
      if(!result)return;
+     log.answered(b,correct,result);
      const allyStrike=b.turn==='attack'&&active&&correct&&result!=='retry';
      if(chapterCast||allyStrike){
        answers.inert=true;const revisionAtStrike=revision;

@@ -56,4 +56,16 @@ test('a saved defense can cross the bridge, resume once, and return to its origi
  await page.keyboard.press('Escape');
  await map.getByRole('heading',{name:'通梁榕根路'}).waitFor();
  assert.deepEqual(await page.evaluate(()=>qa.state.chapter.battle),initial);
+ const book=page.getByRole('dialog',{name:'白沙任務手冊'});
+ await map.getByRole('button',{name:'任務手冊'}).tap();
+ assert.match(await book.locator('.bs-book-detail').innerText(),/繼續挑戰/);
+ await book.getByRole('button',{name:'挑戰紀錄'}).tap();
+ assert.equal(await book.locator('tbody tr').count(),10);
+ await page.keyboard.press('Escape');
+ assert.equal(await book.count(),0);
+ assert.deepEqual(await page.evaluate(()=>qa.state.chapter.battle),initial);
+ await map.getByRole('button',{name:'任務手冊'}).tap();
+ await book.getByRole('button',{name:'繼續挑戰'}).tap();
+ await map.locator('[data-opponent=bud]').waitFor();
+ assert.deepEqual(await page.evaluate(()=>qa.state.chapter.battle),initial);
 });

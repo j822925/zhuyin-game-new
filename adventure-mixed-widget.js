@@ -5,7 +5,7 @@ export function mixedBattleWidget(sourceFactory=mixedSource){
  let source,key,question,abort,dispose;
  function hide(){abort?.abort();dispose?.();dispose=null;}
  function reset(){hide();source=null;key=null;question=null;}
- async function show(panel,round,answer){
+ async function show(panel,round,answer,ready){
   hide();const request=new AbortController();abort=request;
   const host=document.createElement('section'),prompt=document.createElement('strong'),note=document.createElement('p'),controls=document.createElement('div');
   host.className='mixed-question';controls.className='study-controls';
@@ -18,10 +18,11 @@ export function mixedBattleWidget(sourceFactory=mixedSource){
    if(!alive()||!source.current())return;
    host.dataset.mode=question.mode;note.textContent='';
    dispose=mountLearningInput({prompt,note,controls},question,answer,()=>alive()&&source.current());
+   ready?.();
   }catch(e){
    if(!host.isConnected||abort!==request||request.signal.aborted&&request.signal.reason!=='timeout')return;
    note.textContent=request.signal.reason==='timeout'?'連線較慢，請再試一次。':e.message;
-   const retry=document.createElement('button');retry.textContent='重新讀題';retry.onclick=()=>{host.remove();void show(panel,round,answer);};controls.append(retry);
+   const retry=document.createElement('button');retry.textContent='重新讀題';retry.onclick=()=>{host.remove();void show(panel,round,answer,ready);};controls.append(retry);
   }finally{clearTimeout(timeout);}
  }
  return {show,reset,hide};
