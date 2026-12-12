@@ -27,14 +27,15 @@ test('display normalization neither invents starter items nor changes ownership 
  assert.deepEqual(normalizeVisitRoomLayouts({kitchenLayout:[{id:'unknown',x:1,y:2}]}).kitchenLayout,[]);
 });
 
-test('visitor projection uses the actual room doors and never clamps a door-free wall as a living room',()=>{
+test('visitor projection leaves the gallery door open for floor and wall furniture',()=>{
  const base=FURNITURE.find(f=>f.id==='collection-moon-kitchen-base'),wall=FURNITURE.find(f=>f.id==='collection-moon-kitchen-wall');
  const source={wallpaper:'moon',layout:[],bedroomLayout:[],bathroomLayout:[],kitchenLayout:[
   {id:base.id,x:1125,y:635,mount:'right',facing:'right'},
   {id:wall.id,x:1100,y:470,mount:'right',facing:'right'}
  ]},before=structuredClone(source),result=normalizeVisitRoomLayouts(source);
- assert.equal(result.kitchenLayout[0].y,635,'right kitchen floor remains usable to the front');
- assert.equal(result.kitchenLayout[1].y,470,'right kitchen wall does not inherit the living-room door');
+ assert.deepEqual(result.kitchenLayout[0],{id:base.id,...canonicalMountedPosition(source.kitchenLayout[0],base,'kitchen')});
+ assert.deepEqual(result.kitchenLayout[1],{id:wall.id,...wallPosition(source.kitchenLayout[1],wall,'kitchen')});
+ for(const [i,p] of result.kitchenLayout.entries())assert(p.y<before.kitchenLayout[i].y,'leave the kitchen exit clear');
  for(const [area,key,side]of [['kitchen','kitchenLayout','left'],['bathroom','bathroomLayout','right']]){
   const picture=FURNITURE.find(f=>f.id==='wall-picture'),old={id:picture.id,x:side==='left'?160:1120,y:470,mount:side,facing:side},s={...source,[key]:[old]};
   assert.deepEqual(normalizeVisitRoomLayouts(s)[key][0],{id:picture.id,...wallPosition(old,picture,area)});

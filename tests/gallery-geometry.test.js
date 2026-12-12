@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {galleryWalkable,galleryExit} from '../adventure-gallery.js';
 import {cabinets,fits} from '../adventure-gallery-model.js';
-import {galleryGeometry,cabinetTarget,exhibitBox,exhibitRect} from '../adventure-gallery-art.js';
+import {exhibitAt,caseCamera,galleryGeometry,cabinetTarget,exhibitBox,exhibitRect} from '../adventure-gallery-art.js';
 import {floorRoute} from '../adventure-floor-route.js';
 import {GALLERY_STYLES} from '../data/gallery-styles.js';
 
@@ -73,3 +73,24 @@ for(const {id:style} of GALLERY_STYLES){
   assert.equal(combinations,131);
  });
 }
+
+test('all 27 cabinet zoom views keep the full cabinet visible and share shelf hit coordinates',()=>{
+ assert.deepEqual(caseCamera('jade',null),{x:0,y:0,w:1536,h:1024});
+ for(const {id:style} of GALLERY_STYLES)for(const k of cabinets){
+  const [l,t,r,b]=galleryGeometry(style,k.id)[0];
+  for(const aspect of [0.75,0.93,1.25,1.5,1.9]){
+   const view=caseCamera(style,k,aspect);
+  assert(view.x>=0&&view.y>=0&&view.x+view.w<=1536&&view.y+view.h<=1024);
+   near(view.w/view.h,aspect);
+   assert(view.x<l&&view.y<t&&view.x+view.w>r&&view.y+view.h>b);
+  }
+  const full=[];
+  for(let row=0;row<k.rows;row++)for(let slot=0;slot<k.size;slot++)full.push({caseId:k.id,row,slot,size:1});
+  for(const p of full){
+   const box=exhibitBox(style,k,p);
+   assert(Math.abs(box.tilt*box.width)<=14.001);
+   assert.equal(exhibitAt(style,k,full,box.cx,box.bottom-box.height/2),p);
+  }
+  assert.equal(exhibitAt(style,k,full,l,t),undefined);
+ }
+});

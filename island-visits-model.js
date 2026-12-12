@@ -19,6 +19,7 @@ export function giftStack(state,kind,create=false){
 export function giftQuantity(state,kind,id){return UNIQUE_GIFTS[kind]?(state[UNIQUE_GIFTS[kind]]||[]).includes(id)?1:0:giftStack(state,kind)?.[id]||0;}
 export function giftBlocked(state,item){
  if(!item||item.protected)return '這是保留物品，不能送出';
+ if(item.kind==='furniture'&&state.gallery?.items?.some(p=>p.id===item.id))return '先從展示室收回這件收藏，再送給朋友';
  if(item.kind==='furniture'&&VISIT_LAYOUTS.some(k=>state[k]?.some(v=>v.id===item.id)))return '先把物品收納，再送給朋友';
  if(item.kind==='clothes'&&(state.outfit===item.id||Object.values(state.companionOutfits||{}).includes(item.id)))return '先換下這套衣服';
  if(item.kind==='wallpaper'&&state.wallpaper===item.id)return '先換掉使用中的室內風格';
@@ -27,6 +28,7 @@ export function giftBlocked(state,item){
 export function changeGift(state,item,amount){
  const next=structuredClone(state),qty=giftQuantity(next,item.kind,item.id);
  if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(qty)||qty+amount<0||qty+amount>9999)throw Error('gift_quantity');
+ if(amount<0&&giftBlocked(next,item))throw Error('gift_protected');
  const key=UNIQUE_GIFTS[item.kind];
  if(key){if(qty+amount>1)throw Error('gift_owned');next[key]=(next[key]||[]).filter(id=>id!==item.id);if(qty+amount===1)next[key].push(item.id);}
  else giftStack(next,item.kind,true)[item.id]=qty+amount;

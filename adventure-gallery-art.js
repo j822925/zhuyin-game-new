@@ -37,10 +37,29 @@ const rooms={
  }
 };
 export const galleryGeometry=(style,id)=>(rooms[style]||rooms.jade)[id];
+// Render a crop of the same room: the displayed shelf and the saved slot
+// always share coordinates, including the receding glass on the side cases.
+export function caseCamera(style,k,aspect=1.5){
+ if(!k)return {x:0,y:0,w:1536,h:1024};
+ const [l,t,r,b]=galleryGeometry(style,k.id)[0];
+ const h=Math.max((r-l+44)/aspect,(b-t)+88),w=h*aspect;
+ return {x:Math.max(0,Math.min(1536-w,(l+r-w)/2)),y:Math.max(0,Math.min(1024-h,(t+b-h)/2)),w,h};
+}
+export function exhibitAt(style,k,items,x,y){
+ if(!k)return;
+ return items.find(p=>{
+  if(p.caseId!==k.id)return false;
+  const box=exhibitBox(style,k,p);
+  return Math.abs(x-box.cx)<=box.width/2+2 && y>=box.bottom-box.height-3 && y<=box.bottom+3;
+ });
+}
 export function exhibitBox(style,k,p){
  const [a,b,y,height,slope=0]=galleryGeometry(style,k.id)[p.row+2];
  const pitch=(b-a)/k.size,t=(p.slot+p.size/2)/k.size;
- return {cx:a+t*(b-a),bottom:y+slope*t,width:pitch*p.size-5,height};
+ // Cap the footprint on a receding shelf, without skewing the collectible.
+ const tilt=slope/(b-a);
+ const width=Math.min(pitch*p.size-5,tilt?14/Math.abs(tilt):Infinity);
+ return {cx:a+t*(b-a),bottom:y+slope*t,width,height,tilt};
 }
 export function cabinetTarget(style,k){
  const [x,y]=galleryGeometry(style,k.id)[1];
@@ -85,7 +104,7 @@ export function drawCase(ctx,k,placed,images,preview,style,selected){
    const box=exhibitBox(style,k,p),image=images.get(p.id);if(!image)continue;
    const source=imageContent(image),{x,y,w,h}=exhibitRect(box,source);
    ctx.save();
-   ctx.fillStyle='rgba(85,43,18,.29)';ctx.beginPath();ctx.ellipse(box.cx,box.bottom,w*.46,1.9,0,0,2*Math.PI);ctx.fill();
+   ctx.fillStyle='rgba(85,43,18,.29)';ctx.beginPath();ctx.ellipse(box.cx,box.bottom,w*.46,1.9,Math.atan(box.tilt),0,2*Math.PI);ctx.fill();
    if(p===preview){ctx.shadowBlur=9;ctx.shadowColor='#ffffa3';ctx.strokeStyle='#f9ffad';ctx.lineWidth=2;ctx.strokeRect(x-2,y-2,w+4,h+4);}
    ctx.drawImage(image,...source,x,y,w,h);
    ctx.restore();

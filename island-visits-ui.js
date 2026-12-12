@@ -37,7 +37,10 @@ export function visitingDoorways(area){
  });
 }
 const errors={visit_closed:'島主暫時不開放參觀。',visit_not_ready:'這座小島還沒保存，等同學玩過再來！',visit_unavailable:'暫時無法拜訪這位同學。',gift_owned:'已經擁有這件物品，禮物仍保留在收禮箱。',gift_claimed:'這份禮物已經領取。',gift_quantity:'物品數量已改變，請重新選擇。',gift_mail_full:'對方收禮箱滿了，等朋友領取後再送。',gift_protected:'先收納或換下這件物品，再送給朋友。',forest_conflict:'另一個分頁已更新進度，請重新整理後再試。',authentication_required:'請回學習廣場重新登入。',forest_closed:'老師暫時關閉探險島。'};
-export function availableVisitGifts(state){
+export function availableVisitGifts(state,owner=globalThis.ForestStudent?.currentState){
+ // The adventure layout is sanitized separately from the owner's gallery.
+ // Read the live reservation once per selection, without copying it into the save.
+ if(owner)state={...state,gallery:owner.gallery??{items:[]}};
  // Current starter status can be newer than the server's shared gift catalog.
  // Keep complimentary furnishings and friendship keepsakes in the child's home.
  return inventoryItems(state).filter(item=>{
@@ -259,10 +262,16 @@ export function createIslandVisits(api){
    }
    if(!grid.children.length)grid.append(el('p','這個分類沒有可送出的物品。'));
   };
-  select.onchange=render;drawer.append(el('p','初始贈品與好友紀念品留給自己；擺放中的物品請先收納。'),select,grid);render();
+  select.onchange=render;drawer.append(el('p','初始贈品與好友紀念品留給自己。房間和展示室裡的物品請先收回。'),select,grid);render();
  }
  function confirmGift(item,picture){drawerHead('🎁 確認禮物');const quantity=el('input');quantity.type='number';quantity.min='1';quantity.max=String(Math.min(10,item.quantity));quantity.step='1';quantity.value='1';quantity.setAttribute('aria-label','禮物數量');drawer.append(picture,el('p','送給 '+owner+'：'+item.name),quantity,el('p','確認後會從背包取出，放到對方收禮箱。'),button('✓ 確認送出',async()=>{const n=Number(quantity.value);if(!Number.isInteger(n)||n<1||n>Math.min(10,item.quantity)){message('請選擇正確數量（最多 10 個）。');return;}await transfer({kind:'visit-give',target:owner,itemKind:item.kind,itemId:item.id,quantity:n});drawer.hidden=true;message('🎁 禮物已送進朋友的收禮箱！');}),button('重新挑選',showGifts));if(pictures.has(picture))giftObserver.observe(picture);}
- async function transfer(payload){const state=await store().visitTransfer(payload);api.apply(state);}
+ async function transfer(payload){
+  // The confirmation card can outlive its original inventory snapshot. A
+  // displayed original must not be exchanged for a stored duplicate by ID.
+  if(payload.kind==='visit-give'&&payload.itemKind==='furniture'&&
+    !availableVisitGifts(api.state()).some(item=>item.kind==='furniture'&&item.id===payload.itemId))throw Error('gift_protected');
+  const state=await store().visitTransfer(payload);api.apply(state);
+ }
  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearConnection();keys.clear();joystick.reset();if(dialog.open&&owner)message('暫停即時互動。回到碼頭可以重新接待或申請一起玩。');}});
  async function openVisit(peer,startRoom){
   if(!store()?.visitRequest){api.toast('請從學習廣場登入後，再來搭船拜訪。');return;}

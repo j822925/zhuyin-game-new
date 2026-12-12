@@ -4,7 +4,7 @@ import {nextFurnitureId} from './furniture-instance.js';
 import {freshRest,sanitizeRest} from './adventure-rest-model.js';
 import {attachedPosition,freeSurfacePosition,surfaceAnchor,furnitureSurfaces,surfaceItemWidth,planSurfacePlacement} from './furniture-surfaces.js';
 import {decodeHomeSurfaceState} from './home-surface-storage.js';
-import {turnFields,spatialFields,spatialFootprint,spatialFloorValid,floorPosition,canonicalMountedPosition,placementBlocksDoor,HOME_FLOOR,HOME_DOOR_SPACE} from './home-spatial-model.js';
+import {turnFields,spatialFields,spatialFootprint,spatialFloorValid,floorPosition,canonicalMountedPosition,placementBlocksDoor,sideHasDoor,HOME_FLOOR,HOME_DOOR_SPACE} from './home-spatial-model.js';
 import {islandWardrobe,islandRole} from './data/island-wardrobe.js';
 import {WALK_OUTFITS} from './data/walk-outfits.js';
 import {wallPosition,wallPlacementValid,wallSide} from './data/home-wall-furniture.js';
@@ -338,8 +338,8 @@ export function canReachInterior(state,player,area='room'){
  const checker=(x,y)=>roomWalkable(x,y,state,area);
  const reachable=p=>!!findPath(ROOM_ENTRY,p,checker,{width:1280,height:800,cell:16});
  if(!reachable(player))return false;
- if(area!=='bathroom'&&!reachable(ROOM_BEDROOM_APPROACH))return false;
- if(area!=='kitchen'&&!reachable(ROOM_KITCHEN_APPROACH))return false;
+ if(sideHasDoor(area,'left')&&!reachable(ROOM_BEDROOM_APPROACH))return false;
+ if(sideHasDoor(area,'right')&&!reachable(ROOM_KITCHEN_APPROACH))return false;
  if(area==='bedroom'&&!reachable(ROOM_WARDROBE_APPROACH))return false;
  return area!=='kitchen'||state.kitchenLayout.filter(item=>furnitureFor(item.id)?.cooking).every(item=>stoveApproach(state,item));
 }

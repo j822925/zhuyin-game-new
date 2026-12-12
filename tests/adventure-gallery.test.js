@@ -23,3 +23,16 @@ test('ten differently sized earned treasures fit at once with spare space, unrew
  state.gallery=moveExhibit(state,'plush-0','rack',1,0);assert.equal(galleryLayout(state).length,11);
 });
 test('floor routing goes around a case',()=>{const ok=(x,y)=>x>=0&&y>=0&&x<100&&y<100&&!(x>35&&x<65&&y<70);const route=floorRoute({x:15,y:25},{x:85,y:25},100,100,10,ok);assert.ok(route.some(p=>p.y>70));assert.ok(route.every(p=>ok(p.x,p.y)));});
+
+import {exhibitLabels} from '../adventure-gallery.js';
+test('the same product has separate case, spare and room labels and keeps the correct physical ID',()=>{
+ const state={furnitureOwned:['plush-0','plush-0__2','plush-0__3'],layout:[{id:'plush-0__3'}]};
+ state.gallery=moveExhibit(state,'plush-0','wall-right',1,1);
+ const labels=exhibitLabels(galleryCollection(state),new Map(galleryLayout(state).map(p=>[p.id,p])));
+ assert.equal(new Set(labels.map(x=>x.title)).size,3);
+ assert.match(labels[0].where,/右側壁櫃.*中層 2/);
+ assert.match(labels[1].where,/可擺/);
+ assert.match(labels[2].where,/屋內/);
+ const next=moveExhibit(state,labels[1].item.id,'main',0,0);
+ assert.deepEqual(next.items.map(p=>p.id),['plush-0','plush-0__2']);
+});

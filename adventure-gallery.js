@@ -1,5 +1,5 @@
 import {cabinets,galleryCollection,galleryLayout,moveExhibit,fits} from './adventure-gallery-model.js';
-import {drawCase,maskCounter,cabinetTarget,cabinetAt,galleryGeometry} from './adventure-gallery-art.js';
+import {caseCamera,exhibitAt,imageContent,drawCase,maskCounter,cabinetTarget,cabinetAt,galleryGeometry} from './adventure-gallery-art.js';
 import {GALLERY_STYLES,ownedGalleryStyles,activeGalleryStyle,selectGalleryStyle} from './data/gallery-styles.js';
 import {preparePieces} from './home-piece-art.js';
 import {adventureMediaUrl} from './adventure-media.js';
@@ -27,6 +27,21 @@ export function galleryWalkable(x,y,style='jade'){
  return true;
 }
 export {exitPoint as galleryExit};
+function slotLabel(k,row,slot){
+ const levels=k.rows===3?['下層 ','中層 ','上層 ']:['下層 ','上層 '];
+ return (k.rows>1?levels[row]:'位置 ')+(slot+1);
+}
+export function exhibitLabels(owned,locations){
+ const counts=new Map(),seen=new Map();
+ for(const item of owned)counts.set(item.name,(counts.get(item.name)||0)+1);
+ return owned.map(item=>{
+  const num=(seen.get(item.name)||0)+1;seen.set(item.name,num);
+  const title=counts.get(item.name)>1?item.name+' · 第'+num+'件':item.name;
+  const old=locations.get(item.id),k=old&&cabinets.find(c=>c.id===old.caseId);
+  const where=k?k.name+' · '+slotLabel(k,old.row,old.slot):item.placed?'屋內，先收回':'可擺 · '+item.size+' 格';
+  return {title,item,old,where};
+ });
+}
 export async function openGallery(student){
  if(!student||document.querySelector('dialog.gallery-room')||document.querySelector('#world')?.dataset.area!=='kitchen')return;
  if(globalThis.ForestAccess&&!(await globalThis.ForestAccess.check()))return;
@@ -38,6 +53,7 @@ export async function openGallery(student){
  head.append(title,styles,button('布置展櫃',()=>edit(cabinets[0])));floor.append(canvas,msg);dialog.append(head,floor,panel);document.body.append(dialog);
  panel.hidden=true;dialog.showModal();canvas.focus();msg.textContent='點展櫃擺收藏，點地板走動';
  const ctx=canvas.getContext('2d'),images=new Map(),held=new Set(),hero={x:503,y:627,direction:0,phase:0,moving:false};
+ let focused=false,filter='free';
  let state,owned,placed,art,walker,bg,style,dead=false,frame=0,last=0,route=[],arrive=null,selected,choice,preview=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  dialog.addEventListener('gallery-pause',()=>{held.clear();route=[];arrive=null;hero.moving=false;});
  function refresh(){state=student.currentState;owned=galleryCollection(state);placed=galleryLayout(state);}
@@ -54,7 +70,7 @@ export async function openGallery(student){
    if(id!==style){
      const next=selectGalleryStyle(student.currentState,id);
      if(!next||!student.save(next)){msg.textContent='風格尚未更換，請稍後再試。';return;}
-     style=id;held.clear();route=[];arrive=null;preview=null;
+     style=id;held.clear();route=[];arrive=null;
      if(!walkable(hero.x,hero.y))Object.assign(hero,{x:503,y:627});
      refresh();msg.textContent='已換成'+spec.name+'，收藏都在原來的展櫃。';
    }
@@ -63,7 +79,7 @@ export async function openGallery(student){
   finally{styles.value=style;styles.disabled=styles.length===1;}
  }
  styles.onchange=()=>changeStyle(styles.value);
- function hidePanel(){panel.hidden=true;selected=null;preview=null;canvas.focus();}
+ function hidePanel(){panel.hidden=true;focused=false;selected=null;preview=null;choice=null;updateZoom();panel.replaceChildren();canvas.focus();}
  dialog.addEventListener('cancel',e=>{if(!panel.hidden){e.preventDefault();hidePanel();}});
  dialog.addEventListener('close',()=>{dead=true;cancelAnimationFrame(frame);dialog.remove();document.querySelector('.gallery-kitchen-door')?.focus();},{once:true});
  async function loadPictures(){
@@ -75,19 +91,19 @@ export async function openGallery(student){
    await Promise.allSettled([preparePieces(art,owned),...keys.map(key=>ensureHomeArt(art,[key],{spatial:false}))]);
    await Promise.allSettled(owned.map(async item=>{
     if(item.relic){images.set(item.id,await bitmap('assets/baisha-relics/'+item.relic+'.webp'));return;}
-    const thumb=make('canvas');thumb.width=thumb.height=128;drawFurnitureThumb(thumb,art,item.id);images.set(item.id,thumb);
+    const thumb=make('canvas');thumb.width=thumb.height=160;drawFurnitureThumb(thumb,art,item.id);images.set(item.id,thumb);
    }));
    dialog.dataset.loaded=String(images.size);
    for(const b of panel.querySelectorAll('[data-exhibit]'))addThumbnail(b,b.dataset.exhibit);
   }catch{if(!dead)msg.textContent='收藏圖片暫時未載入，回廚房後可以再試。';}
  }
  function draw(){
-  if(bg)ctx.drawImage(bg,0,0,1024,682);
-  else{ctx.fillStyle='#ad8766';ctx.fillRect(0,0,1024,682);}
+  if(!bg){ctx.fillStyle='#ad8766';ctx.fillRect(0,0,1024,682);return;}
   const exhibits=preview?[...placed.filter(p=>p.id!==preview.id),preview]:placed;
-  if(!bg)return;
-  ctx.save();ctx.scale(1024/1536,682/1024);
-  for(const k of cabinets)drawCase(ctx,k,exhibits,images,preview,style,selected?.id);
+  const view=caseCamera(style,focused&&selected,canvas.width/canvas.height);
+  ctx.save();ctx.scale(1024/view.w,682/view.h);ctx.translate(-view.x,-view.y);
+  ctx.drawImage(bg,0,0,1536,1024);
+  for(const k of cabinets)drawCase(ctx,k,exhibits,images,preview,style,focused?null:selected?.id);
   ctx.restore();
   if(art&&panel.hidden){
    const opts={...hero,height:126+(hero.y-390)*.15,outfit:equippedOutfit(state),wand:false,walking:hero.moving&&!reduced};
@@ -127,54 +143,118 @@ export async function openGallery(student){
  }
  const doorway=button('↩ 回廚房',()=>walk(exitPoint,close));
  doorway.className='gallery-exit-point';doorway.setAttribute('aria-label','走回廚房');floor.append(doorway);
+ const zoom=button('看全室',()=>{focused=!focused;updateZoom();});
+ zoom.className='gallery-zoom';zoom.hidden=true;floor.append(zoom);
+ function updateZoom(){
+  zoom.hidden=panel.hidden;
+  floor.classList.toggle('gallery-focus',focused);
+  msg.textContent=panel.hidden?'點展櫃擺收藏，點地板走動':focused?selected.name+' · 點展品就能選取':'點選要布置的展櫃';
+  zoom.textContent=focused?'看全室':'放大展櫃';
+  canvas.setAttribute('aria-label',panel.hidden?'展示室，點地板或用方向鍵走動，點展櫃布置。':
+   (focused?selected.name+'，點選櫃內的收藏。':'全室，點選要布置的展櫃。'));
+ }
  canvas.onpointerdown=e=>{
   const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*1024/r.width,y=(e.clientY-r.top)*682/r.height;
+  if(focused&&selected&&!panel.hidden){
+   const view=caseCamera(style,selected,r.width/r.height),p=exhibitAt(style,selected,placed,view.x+view.w*x/1024,view.y+view.h*y/682);
+   if(p){filter='here';edit(selected,p.id,true);}
+   return;
+  }
   const k=['acorn','berry','left','right','main','rack','window','wall-left','wall-right'].map(id=>cabinets.find(v=>v.id===id)).find(c=>cabinetAt(style,c,x,y));
-  if(!panel.hidden){if(k)edit(k,choice);return;}
+  if(!panel.hidden){if(k){focused=true;edit(k,choice);}return;}
   if(k){walk(cabinetTarget(style,k),()=>edit(k));return;}
   if(x<97&&y>150&&y<520){walk(exitPoint,close);return;}walk({x,y});
  };
- dialog.onkeydown=e=>{e.stopPropagation();if(panel.hidden&&e.key.startsWith('Arrow')){e.preventDefault();held.add(e.key);route=[];arrive=null;}};
+ dialog.onkeydown=e=>{e.stopPropagation();if(panel.hidden&&e.target!==styles&&e.key.startsWith('Arrow')){e.preventDefault();held.add(e.key);route=[];arrive=null;}};
  dialog.onkeyup=e=>{e.stopPropagation();held.delete(e.key);};
  canvas.onblur=()=>held.clear();
  function addThumbnail(b,id){
   const im=images.get(id);if(!im||b.querySelector('canvas'))return;
-  const thumb=make('canvas');thumb.width=thumb.height=48;thumb.getContext('2d').drawImage(im,0,0,48,48);b.prepend(thumb);
+  const thumb=make('canvas');thumb.width=thumb.height=96;
+  drawContained(thumb,im);b.prepend(thumb);
  }
- function edit(k,chosen){
-  selected=k;choice=chosen;preview=null;held.clear();route=[];arrive=null;refresh();panel.hidden=false;panel.replaceChildren();
+ function drawContained(pic,im){
+  const src=imageContent(im),s=Math.min(pic.width/src[2],pic.height/src[3]);
+  const w=src[2]*s,h=src[3]*s;
+  pic.getContext('2d').drawImage(im,...src,(pic.width-w)/2,(pic.height-h)/2,w,h);
+ }
+ function showItem(item,caption){
+  let im=images.get(item.id);
+  if(!im){msg.textContent='圖片載入中，請稍後再試。';return;}
+  const box=make('dialog','gallery-loupe'),pic=make('canvas');
+  box.setAttribute('aria-label',caption);pic.width=pic.height=420;
+  if(item.f){im=make('canvas');im.width=im.height=420;drawFurnitureThumb(im,art,item.id);}
+  drawContained(pic,im);
+  box.append(pic,document.createTextNode(caption),button('收起',()=>box.close()));
+  box.onclose=()=>box.remove();box.onclick=e=>{if(e.target===box)box.close();};
+  dialog.append(box);box.showModal();
+ }
+ function edit(k,chosen,reveal=false){
+  const prior=panel.querySelector('.gallery-items');
+  const scroll=prior&&!panel.hidden&&[prior.scrollLeft,prior.scrollTop];
+  if(panel.hidden){focused=true;filter='free';}
+  selected=k;choice=chosen;preview=null;held.clear();route=[];arrive=null;refresh();
+  panel.hidden=false;panel.replaceChildren();updateZoom();
   const top=make('div','gallery-toolbar'),select=make('select');select.setAttribute('aria-label','選擇展示櫃');
-  cabinets.forEach(c=>select.add(new Option(c.name,c.id)));select.value=k.id;select.onchange=()=>edit(cabinets.find(c=>c.id===select.value),chosen);
+  cabinets.forEach(c=>select.add(new Option(c.name,c.id)));select.value=k.id;
+  select.onchange=()=>{focused=true;edit(cabinets.find(c=>c.id===select.value),choice);};
   top.append(select,button('完成',hidePanel));panel.append(top);
-  const list=make('div','gallery-items'),detail=make('div','gallery-detail');panel.append(list,detail);
-  if(!owned.length){detail.textContent='收集到娃娃、展示品或封印寶物後，就可以放進展櫃。';return;}
-  for(const item of owned){
-   const b=button('',()=>edit(k,item.id));b.dataset.exhibit=item.id;addThumbnail(b,item.id);
-   const label=make('span');label.textContent=item.name;b.append(label);b.disabled=item.placed;
-   if(item.placed){b.title='已擺在其他房間，先從原處收回';label.append('（屋內）');}
-   b.setAttribute('aria-pressed',String(item.id===chosen));list.append(b);
+  const tabs=make('div','gallery-filters'),list=make('div','gallery-items'),detail=make('div','gallery-detail');
+  panel.append(tabs,list,detail);
+  const locations=new Map(placed.map(p=>[p.id,p]));
+  const rows=exhibitLabels(owned,locations);
+  const groups={free:rows.filter(r=>!r.item.placed&&!r.old),here:rows.filter(r=>r.old?.caseId===k.id),all:rows};
+  if(!chosen&&!groups[filter].length&&filter==='free'&&!scroll)filter=groups.here.length?'here':'all';
+  for(const [key,name] of [['free','可擺'],['here','本櫃'],['all','全部']]){
+   const tab=button(name+' '+groups[key].length,()=>{filter=key;edit(k,null,true);});
+   tab.setAttribute('aria-pressed',String(filter===key));tabs.append(tab);
   }
-  const item=owned.find(i=>i.id===chosen);if(!item){detail.textContent='選一件收藏，再選展櫃裡的位置。';return;}
+  const active=rows.find(r=>r.item.id===chosen);
+  let activeBtn;
+  for(const {item,title,where} of groups[filter]){
+   const b=button('',()=>edit(k,item.id));b.dataset.exhibit=item.id;addThumbnail(b,item.id);
+   const label=make('span'),hint=make('small');label.textContent=title;hint.textContent=where;
+   b.append(label,hint);b.disabled=item.placed;b.setAttribute('aria-label',title);b.setAttribute('aria-description',where);
+   if(item.placed)b.title='已擺在其他房間，先從原處收回';
+   b.setAttribute('aria-pressed',String(item.id===chosen));list.append(b);
+   if(item.id===chosen)activeBtn=b;
+  }
+  if(scroll&&!reveal){list.scrollLeft=scroll[0];list.scrollTop=scroll[1];}
+  if(reveal&&activeBtn)activeBtn.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(!list.children.length)list.textContent=filter==='here'?'這座展櫃還是空的。':'沒有可擺的收藏。';
+  if(!active||active.item.placed){
+   detail.textContent=owned.length?'選一件收藏，再選位置。':'收集到娃娃、展示品或封印寶物後，就可以放進展櫃。';return;
+  }
+  const {item,old,title,where}=active;
   function save(c,row,slot){
    const live=student.currentState,layout=moveExhibit(live,item.id,c,row,slot);
    if(!layout||!student.save({...live,gallery:layout})){msg.textContent='還沒存好，請稍後重試。';return;}
-   msg.textContent=c?item.name+'已擺好。':item.name+'已收回收藏。';edit(k,item.id);
+   filter=c?'here':'free';edit(k,item.id,true);
+   msg.textContent=c?item.name+'已擺好。':item.name+'已收回收藏。';
   }
-  const old=placed.find(p=>p.id===item.id),available=placed.filter(p=>p.id!==item.id);
-  if(old)detail.append(button('收回收藏',()=>save(null)));
+  const available=placed.filter(p=>p.id!==item.id),summary=make('div','gallery-summary');
+  const name=make('strong'),origin=make('small');
+  name.textContent=title;origin.textContent=old?where:'需要 '+item.size+' 格';
+  summary.append(name,origin);
+  const observe=button('近看',()=>showItem(item,title+' · '+where));
+  const info=make('div','gallery-info');info.append(summary,observe);detail.append(info);
   const positions=make('div','gallery-slots');let count=0;
+  const actions=make('div','gallery-actions');
   const confirm=button('確定擺放',()=>{if(preview)save(k.id,preview.row,preview.slot);});confirm.disabled=true;
   for(let row=k.rows-1;row>=0;row--)for(let slot=0;slot<k.size;slot++){
    if(!fits(k,slot,row,item.size,available))continue;
-   const levels=k.rows===3?['下層 ','中層 ','上層 ']:['下層 ','上層 '];
-   const label=(k.rows>1?levels[row]:'位置 ')+(slot+1);const b=button(label,()=>{
-    preview={id:item.id,caseId:k.id,row,slot,size:item.size};for(const peer of positions.children)peer.setAttribute('aria-pressed',String(peer===b));confirm.disabled=false;
+   const b=button(slotLabel(k,row,slot),()=>{
+    preview={id:item.id,caseId:k.id,row,slot,size:item.size};
+    msg.textContent=title+' · '+slotLabel(k,row,slot)+'（試放）';
+    for(const peer of positions.children)peer.setAttribute('aria-pressed',String(peer===b));
+    confirm.disabled=false;
    });positions.append(b);count++;
   }
-  const observe=button('近看',()=>{const im=images.get(item.id);if(!im)return;
-   const box=make('div','gallery-loupe'),pic=make('canvas');pic.width=pic.height=192;pic.getContext('2d').drawImage(im,0,0,192,192);
-   box.append(pic,document.createTextNode(item.name),button('收起',()=>box.remove()));detail.querySelector('.gallery-loupe')?.remove();detail.append(box);});
-  detail.append(observe,positions);if(count)detail.append(confirm);else detail.append(document.createTextNode('這個展櫃的空間不足。'));
+  if(count)detail.append(positions);
+  else detail.append(document.createTextNode('這裡放不下，試試其他展櫃。'));
+  if(old)actions.append(button('收回收藏',()=>save(null)));
+  if(count)actions.append(confirm);
+  detail.append(actions);
  }
  frame=requestAnimationFrame(tick);
  void changeStyle(style);
