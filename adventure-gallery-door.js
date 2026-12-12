@@ -26,7 +26,10 @@ async function enterGallery() {
   if (door.disabled || world.dataset.area !== 'kitchen') return;
   door.disabled = true;
   try {
-    const {openGallery} = await import('./adventure-gallery.bundle.js?v=20261213-glassfit1');
+    const trial = document.querySelector('link[href*="adventure-candidate-baisha-v1.css"]');
+    const {openGallery} = trial
+      ? await import('./adventure-gallery.bundle.js?v=20261213-glassfit1')
+      : await import('./adventure-gallery-stride.bundle.js?v=20261213-stride1');
     await openGallery(globalThis.ForestStudent);
     const gallery=document.querySelector('dialog.gallery-room[open]');
     if(!gallery)return;

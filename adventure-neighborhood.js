@@ -1,3 +1,4 @@
+import {walkingPose} from './adventure-walking-pose.js';
 import {setResidentWalkBackground} from './data/walk-assets.js';
 import {residentRole,outfitAsset} from './data/island-wardrobe.js';
 import {paintResidentCell} from './adventure-island-walk-sheet.js';
@@ -104,13 +105,14 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  Object.assign(shadow.style,{position:'absolute',width:'43%',height:'7%',bottom:'-2%',borderRadius:'50%',background:'#403b4638',pointerEvents:'none'});
  const name=document.createElement('small');name.textContent='💬 '+resident;
  actor.append(shadow,figure,name);world.append(actor);panel.hidden=true;
- function paint(row,col,mirror,dx=0,dy=0){
-  const ground=walkingGround(terrain,site,x,y,!!(dx||dy),dx,dy);
+ function paint(row,col,mirror,dx=0,dy=0,reduced=false){
+  const rawGround=walkingGround(terrain,site,x,y,!!(dx||dy),dx,dy);
+  const ground=walkingPose(figure,rawGround,x,y,phase,!!col,reduced,performance.now());
   place(actor,[ground.x,ground.y]);actor.style.zIndex=String(home?Math.round(ground.y):streetActorLayer(id,x,y));
   actor.dataset.footX=x.toFixed(2);actor.dataset.footY=y.toFixed(2);
   // The walking atlas fits a 138px figure in a 144px frame.
   actor.style.height=ground.height*144/138+'%';
-  if(col&&ground.stride!==undefined)col=walkFrame(true,ground.stride*Math.PI,costume?8:4);
+  if(col)col=walkFrame(true,ground.posePhase??(ground.stride===undefined?phase:ground.stride*Math.PI),costume?8:4);
   if(ground.onLadder){row=2;mirror=false;}
   if(costume){paintResidentCell(figure,mirror?3:row,col?col-1:1);return;}
   figure.style.backgroundPosition=(col*25)+'% '+(row*50)+'%';
@@ -156,7 +158,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  paint(0,0,false);
  return (dt,reduced)=>{
   if(actor.hidden)return;
-  if(paused||!panel.hidden||waiting>0){waiting=Math.max(0,waiting-dt);paint(row,0,mirror);return;}
+  if(paused||!panel.hidden||waiting>0){waiting=Math.max(0,waiting-dt);paint(row,0,mirror,0,0,reduced);return;}
   const [gx,gy]=patrol[next],dx=gx-x,dy=gy-y,d=groundDistance(dx,dy);
   const speed=home?2.3:3.5;
   const pace=d?stairPace(terrain,id,x,y,dx/d*speed,dy/d*speed):1;
@@ -164,7 +166,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
   if(d){x+=dx*step/d;y+=dy*step/d;row=Math.abs(dx)*1.5>Math.abs(dy)?1:dy>0?0:2;mirror=row===1&&dx<0;}
   // Residents strolling on their own take shorter, slower steps than an adventuring party.
   phase=advanceWalkPhase(phase,step,home?2.6:4);
-  paint(row,walkFrame(!reduced&&step>0,phase,costume?8:4),mirror,dx,dy);
+  paint(row,walkFrame(!reduced&&step>0,phase,costume?8:4),mirror,dx,dy,reduced);
   if(step>=d){if(next===patrol.length-1||next===0){sign=-sign;waiting=1.4;}next+=sign;}
  };
 }

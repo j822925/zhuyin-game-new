@@ -1,3 +1,4 @@
+import {warmOutfitSteps} from './adventure-outfit-steps.js';
 import {walkOutfit} from './data/walk-outfits.js';
 import {loadOutfitArt,drawOutfit} from './adventure-outfits-art.js';
 import {loadWalker,drawWalker} from './adventure-characters.js';
@@ -19,6 +20,7 @@ let playerOutfit;
 export function setPlayerOutfit(id){
   if(playerOutfit===id)return;
   playerOutfit=id;
+  void warmOutfitSteps(id);
   setPlayerSheet(sheetAppearance(id)?.url??null);
 }
 export function ensureClothingArt(id){

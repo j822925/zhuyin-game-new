@@ -1,3 +1,4 @@
+import {walkingPose,stairFacing} from './adventure-walking-pose.js';
 import {openDialogueDock,renderDialogue,stopDialogueVoice} from './adventure-dialogue.js';
 import {advanceWalkPhase,groundDistance,DISTRICT_STRIDE} from './adventure-animation.js';
 import {createFootTrail,reconcilePartyRound} from './adventure-travel-party.js';
@@ -277,7 +278,7 @@ export function createExpedition(api){
    if(face)playerFacing=walkingFacing(face.x-position.x,face.y-position.y,playerFacing);
    action(position);cancelAnimationFrame(raf);raf=requestAnimationFrame(drawPlayer);return;
   }
-  if(cv&&!local&&!(view==='battle'&&motion)){let moving=false,dx=0,dy=0;
+  if(cv&&!local&&!(view==='battle'&&motion)){let moving=false,dx=0,dy=0,routed=false;
    const area=currentHome?'home':view;
    if(roaming()&&(!isVillage()||dialog.querySelector('.exp-panel').hidden)){
     dx=(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0);
@@ -297,6 +298,7 @@ export function createExpedition(api){
        if((step.x!==old.x||step.y!==old.y)&&canRoam(step)){position=step;break;}
      }
     }else if(target){
+     routed=true;
      const tx=target.x-old.x,ty=target.y-old.y,d=Math.hypot(tx,ty);
      if(d>.001){
       const step=Math.min(d,dt*18*pace(tx/d*18,ty/d*18));
@@ -325,12 +327,14 @@ export function createExpedition(api){
    paintFieldFigure(dialog.querySelector('.painted-guardian'), api.scene().reduced.matches ? 0 : now/1000);
    walkPhase=moving?advanceWalkPhase(walkPhase,groundDistance(dx,dy),DISTRICT_STRIDE):0;
    if(moving)playerFacing=walkingFacing(dx,dy,playerFacing);
-   const ground=PAINTED_ISLAND&&roaming()?walkingGround(area,currentHome?.art??z.id,position.x,position.y,moving,dx,dy):null;
-   if(ground?.onLadder)playerFacing=2;
+   const rawGround=PAINTED_ISLAND&&roaming()?walkingGround(area,currentHome?.art??z.id,position.x,position.y,moving,dx,dy):null;
+   const ground=rawGround&&walkingPose(cv,rawGround,position.x,position.y,walkPhase,moving,api.scene().reduced.matches,now);
+   if(rawGround?.onLadder)playerFacing=2;
+   const drawnFacing=stairFacing(cv,rawGround,position,playerFacing,moving,routed,now);
    if(ground&&!currentHome&&api.party&&team().length){
     const groundLayer=(x,y)=>isVillage()?streetActorLayer(z.id,x,y):Math.round(y);
     const poses=followerTrail.follow(z.id+'/'+area,position,playerFacing,ground.height*.78,team(),canRoam);
-    fieldFollowers(world,poses,area,z.id,api.scene().reduced.matches,groundLayer);
+    fieldFollowers(world,poses,area,z.id,api.scene().reduced.matches,groundLayer,now);
    }
    if(view!=='battle'&&view!=='intro'){
     cv.style.left=(ground?.x??position.x)+'%';cv.style.top=(ground?.y??position.y)+'%';
@@ -344,7 +348,7 @@ export function createExpedition(api){
    const indoor=!!(currentHome&&ground&&worldHeight);
    const c=indoor?roomPlayerContext(cv,ground.height*worldHeight/100*200/166,globalThis.devicePixelRatio):cv.getContext('2d');
    if(!indoor)c.clearRect(0,0,180,200);
-   api.scene().drawPlayer(c,api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:view==='intro'?3:playerFacing,walking:moving&&!api.scene().reduced.matches,phase:ground?.stride===undefined?walkPhase:ground.stride*Math.PI});
+   api.scene().drawPlayer(c,api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:view==='intro'?3:drawnFacing,walking:moving&&!api.scene().reduced.matches,phase:ground?.posePhase??(ground?.stride===undefined?walkPhase:ground.stride*Math.PI)});
    dialog.dataset.playerFacing=String(playerFacing);dialog.dataset.playerX=position.x.toFixed(1);dialog.dataset.playerY=position.y.toFixed(1);
   }else if(cv&&local&&!presentation){const at=api.scene().toScreen(api.scene().player.x,api.scene().player.y);cv.style.left=at.x+'px';cv.style.top=at.y+'px';}
   raf=requestAnimationFrame(drawPlayer);

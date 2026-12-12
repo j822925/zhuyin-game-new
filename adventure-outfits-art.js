@@ -1,6 +1,8 @@
 import {walkOutfit} from './data/walk-outfits.js?v=outfits-v55';
 import {cleanOutfitEdgeRGB} from './adventure-outfit-edges.js?v=outfits-v54a';
 import {walkFrame} from './adventure-animation.js';
+import {legacyLooks as neutralStride,prepareFabric,outfitPose,drawHalfStep} from './adventure-outfit-steps.js';
+export {warmOutfitSteps,outfitNeedsPaint} from './adventure-outfit-steps.js';
 const stableWalking=typeof __BAISHA_BUILD__==='undefined'||!__BAISHA_BUILD__;
 const matchedIdleDirections={
   'fox-postman':[0,2], 'fox-stars':[0,2], 'fox-suit':[0,2], 'rabbit-wedding':[2]
@@ -11,7 +13,6 @@ const stablePaths={
   "fox-postman": "assets/walk-stability-20261212/fox-postman-3badcb88ee.webp",
   "bear-orchard": "assets/walk-stability-20261212/bear-orchard-23b54ce415.webp"
 };
-const neutralStride=new Set(["gardener","rabbit-strawberry","rabbit-wedding","fox-postman","fox-stars","fox-suit","bear-baker","bear-orchard","bear-gentleman"]);
 const neutralRabbit={
   gardener:[[12,293],null,[2,288]],
   'rabbit-strawberry':[[9,292],null,[2,289]]
@@ -66,12 +67,18 @@ export async function loadOutfitArt(id,candidate=null){
     }
     let sideReviewImage;
     if(!stableWalk&&item.sideReview){sideReviewImage=new Image();sideReviewImage.src=item.sideReview.image;await sideReviewImage.decode();}
-    return {item,image,rows,idleImage,idle,stableWalk,idleHeight:Math.max(...idle.map(c=>c.h)),patches,sideReviewImage};
+    const legacy=stableWalking&&!candidate&&neutralStride.has(id);
+    const fabric=legacy&&stableWalk?prepareFabric(id,image):null;
+    return {item,image,rows,idleImage,idle,stableWalk,legacy,fabric,idleHeight:Math.max(...idle.map(c=>c.h)),patches,sideReviewImage};
   })();cache.set(id,job);job.catch(()=>cache.delete(id));return job;
 }
-export function drawOutfit(c,art,{x,y,height=116,direction=0,phase=0,walking=true,shadow=true,frame}={}){
+export function drawOutfit(c,art,{x,y,height=116,direction=0,phase=0,walking=true,shadow=true,frame,walkActor,walkNow}={}){
   const d=Math.max(0,Math.min(3,Math.trunc(direction))),row=art.rows[d];
-  if(!walking&&frame===undefined){
+  // Only opted-in, continuously repainted actors use motion history.
+  // Explicit frame requests, thumbnails and the separate trial build stay pure.
+  const pose=art.legacy&&walkActor!=null&&frame===undefined
+    ?outfitPose(c,walkActor,art.item.id,d,phase,walking,walkNow??performance.now()):null;
+  if(!walking&&frame===undefined&&!pose){
     const id=art.item.id;
     const neutral=stableWalking&&neutralStride.has(id);
     const rabbitFrontBack=art.item.character==='rabbit'&&!(d%2);
@@ -96,14 +103,22 @@ export function drawOutfit(c,art,{x,y,height=116,direction=0,phase=0,walking=tru
     }
     c.drawImage(art.idleImage,cell.x,cell.y,cell.w,cell.h,x-cell.w*scale/2,y-cell.h*scale,cell.w*scale,cell.h*scale);c.restore();return -1;
   }
-  const index=frame===undefined?(walking?walkFrame(true,phase,4)-1:1):Math.max(0,Math.min(3,Math.trunc(frame)));
+  const index=pose?Math.floor(pose.slot/2):frame===undefined?(walking?walkFrame(true,phase,4)-1:1):Math.max(0,Math.min(3,Math.trunc(frame)));
   const cell=row.cells[index],scale=height/row.height;
   c.save();if(shadow){c.fillStyle='#3b4c2e36';c.beginPath();c.ellipse(x,y+1,height*.19,height*.04,0,0,Math.PI*2);c.fill();}
+  if(pose&&pose.slot%2===0){
+    drawHalfStep(c,pose,x,y,height);c.restore();return walking?index:-1;
+  }
+  // Shift a whole connected pose relative to the fixed ground shadow.
+  if(art.legacy&&art.item.id==='bear-gentleman'&&index===0&&d%2)x+=(d===1?-7:7)*height/400;
   const patch=art.patches?.get(d+':'+index);
   const review=art.item.sideReview;
   if(art.stableWalk){
     // The corrected whole figure uses the original 400-pixel character height and its planted foot at y=470.
-    const s=height/400;c.drawImage(art.image,index*400,d*500,400,500,x-200*s,y-470*s,400*s,500*s);
+    const s=height/400;
+    if(art.fabric&&d%2&&index%2===0){
+      c.drawImage(art.fabric,index*200,(d-1)*250,400,500,x-200*s,y-470*s,400*s,500*s);
+    }else c.drawImage(art.image,index*400,d*500,400,500,x-200*s,y-470*s,400*s,500*s);
   }else if(art.sideReviewImage&&(d===1||d===3)&&review.frames.includes(index)){
     // Each repaired cell already contains a connected, registered figure.
     // Keep its collar intact instead of cutting and rescaling at the neck again.

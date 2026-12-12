@@ -1,3 +1,4 @@
+import {walkingPose} from './adventure-walking-pose.js';
 import {drawIslandLandscape} from './adventure-island-sea.js';
 import {mapFollowers} from './adventure-party-art.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
@@ -62,14 +63,16 @@ export function drawExploration(c,art,state,scene,now,battle,star){
   walking:p.moving&&!scene.reduced.matches,outfit:state.outfit,wand:state.wand,casting
  };
  if(PAINTED_ISLAND&&!grove){
-  const ground=walkingGround('island',null,p.x/size.width*100,p.y/size.height*100,p.moving,p.groundDX,p.groundDY);
+  const x=p.x/size.width*100,y=p.y/size.height*100;
+  const rawGround=walkingGround('island',null,x,y,p.moving,p.groundDX,p.groundDY);
+  const ground=walkingPose(p,rawGround,x,y,p.phase,p.moving,scene.reduced.matches,now);
   hero.x=ground.x*size.width/100;
   hero.y=ground.y*size.height/100;
   hero.height=ground.height*size.height/100;
-  if(ground.stride!==undefined)hero.phase=ground.stride*Math.PI;
+  hero.phase=ground.posePhase??(ground.stride===undefined?p.phase:ground.stride*Math.PI);
  }
  things.push({y:hero.y,draw:()=>scene.drawPlayer(c,art,hero)});
- if(!grove&&scene.travelParty)mapFollowers(c,things,scene,size,islandWalkable);
+ if(!grove&&scene.travelParty)mapFollowers(c,things,scene,size,islandWalkable,now);
  if(!grove)scene.chapterPost?.draw(c,art,scene,things,clock);
  if(!grove)for(const b of STUDY_BEASTS){
    if(scene.studyBeastCooldown?.has(b.id))continue;

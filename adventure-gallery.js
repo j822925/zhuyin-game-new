@@ -113,7 +113,7 @@ export async function openGallery(student){
   for(const k of cabinets)drawCase(ctx,k,exhibits,images,preview,style,focused?null:selected?.id);
   ctx.restore();
   if(art&&panel.hidden){
-   const opts={...hero,height:126+(hero.y-390)*.15,outfit:equippedOutfit(state),wand:false,walking:hero.moving&&!reduced};
+   const opts={...hero,walkActor:reduced?null:hero,height:126+(hero.y-390)*.15,outfit:equippedOutfit(state),wand:false,walking:hero.moving&&!reduced};
    if(!drawClothing(ctx,art,opts)){if(walker)drawWalker(ctx,art,walker,opts);else drawRabbit(ctx,art,opts);}
    ctx.save();ctx.scale(1024/1536,682/1024);
    for(const k of cabinets.slice(5,7)){

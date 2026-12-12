@@ -1,3 +1,4 @@
+import {bindWalkPose,paintResidentTone,walkPose} from './walk-retouch.js';
 // Walking sheets for the stable island route. Logical wardrobe IDs stay stable.
 const stable = typeof __BAISHA_BUILD__ === 'undefined' || !__BAISHA_BUILD__;
 const changed = new Set(
@@ -142,6 +143,17 @@ export function residentWalkImage(url) {
 }
 export function setResidentWalkBackground(node,url) {
   attachStride(node,url);
+  const pose=walkPose(node);
+  if(pose?.data.tone){
+    const image=residentWalkImage(url);
+    image.onload=()=>{
+      if(walkPose(node)!==pose)return;
+      pose.image=image;
+      if(pose.row!==undefined)paintResidentTone(node,pose,pose.row,pose.col);
+      else node.style.backgroundImage='url("'+image.src+'")';
+    };
+    return;
+  }
   if (walkAssetUrl(url) === url) {
     node.style.backgroundImage = 'url("'+url+'")';
     return;
@@ -157,6 +169,7 @@ const strideByTarget = new WeakMap();
 function attachStride(target,url) {
   const key = url.split('/island-wardrobe-v81/')[1]?.split(/[?#]/,1)[0];
   const steps = key && strideTable[key] || null;
+  if(stable)bindWalkPose(target,key);
   strideByTarget.set(target,steps);
   return steps;
 }

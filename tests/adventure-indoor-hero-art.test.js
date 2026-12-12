@@ -6,21 +6,49 @@ import {walkingGround} from '../adventure-roaming-depth.js';
 import {communityCamera} from '../adventure-community-camera.js';
 import {islandWardrobe,outfitAsset} from '../data/island-wardrobe.js';
 
-test('only the 201 regular walk requests change cache keys, leaving on-disk URLs, portraits, NPCs and other packs intact',()=>{
-  const changed=new Set();for(const role of islandWardrobe){
-    for(const type of ['base','a','b']){
-      const path=outfitAsset(role.id,type),url=walkSheetRequestUrl(path);
-      assert(!path.includes('?'));assert.equal(url.split('?')[0],path);
-      assert.equal(new URLSearchParams(url.split('?')[1]).get('v'),'20261210-fullwalk1');changed.add(url);
+test('the published walking sheets use one cache key, preserving logical outfit, portrait and card URLs',()=>{
+  const requests=new Set(),versioned={base:0,a:0,b:0,resident:0};
+  for(const role of islandWardrobe){
+    for(const kind of ['base','a','b','resident']){
+      const path=outfitAsset(role.id,kind),url=walkSheetRequestUrl(path);
+      assert.equal(path,'assets/island-wardrobe-v81/'+role.id+'/'+kind+'.webp');
+      if(url.startsWith('assets/20261212-walk1/')){
+        assert.equal(url,path.replace('assets/','assets/20261212-walk1/'));
+        versioned[kind]++;
+      }else assert.equal(url,kind==='resident'?path:path+'?v=20261210-fullwalk1');
+      if(kind!=='resident')requests.add(url);
     }
-    for(const type of ['portrait','base-card','a-card','b-card','resident']){
+    for(const type of ['portrait','base-card','a-card','b-card']){
       const path=outfitAsset(role.id,type);assert.equal(walkSheetRequestUrl(path),path);
     }
   }
-  assert.equal(changed.size,201);
+  assert.equal(requests.size,201);
+  assert.deepEqual(versioned,{base:23,a:32,b:39,resident:29});
   for(const path of ['assets/island-battle-cast-20261202-v3/snow/base.webp','assets/walk-outfits/v56/bear-gentleman.webp'])
     assert.equal(walkSheetRequestUrl(path),path);
 });
+
+test('an updated sheet can fall back to the previous cache key and then the original URL',async()=>{
+  const logical=outfitAsset('swordsman','a'),requested=[];
+  const old={naturalWidth:2048,naturalHeight:1280};
+  const cache=createWalkSheetCache(async url=>{requested.push(url);if(url!==logical)throw Error('offline');return old;});
+  assert.equal(await cache.load(logical),old);
+  assert.deepEqual(requested,[logical.replace('assets/','assets/20261212-walk1/'),logical+'?v=20261210-fullwalk1',logical]);
+});
+
+test('the surfer moves from the original pivot without multiplying position by the scale correction',()=>{
+  const image={src:walkSheetRequestUrl(outfitAsset('star-28-ao','a')),naturalWidth:3200,naturalHeight:2000};
+  const ctx={drawImage(...a){this.args=a;},save(){},restore(){}};
+  for(const [column,dx] of [[3,34.2],[4,-35.6],[1,-7.5]]){
+    drawIslandSheet(ctx,image,{x:75,y:140,height:91,direction:1,frame:column,shadow:false});
+    const [,sx,sy,sw,sh,x,y,w,h]=ctx.args;
+    assert.deepEqual([sx,sy,sw,sh],[column*400,500,400,500]);
+    assert(Math.abs(x+w/2-75-dx*.2)<1e-8);
+    assert(Math.abs(y+.945*h-140)<1e-8);
+    assert(Math.abs(w/h-.8)<1e-8);
+  }
+});
+
 
 test('old and larger WebP sheets share direction, idle, all 32 walk cells, size and sole',()=>{
   for(const width of [256,320,336,352,368,400]){

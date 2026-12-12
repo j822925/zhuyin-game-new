@@ -170,7 +170,7 @@ export function createIslandVisits(api){
   scene=new ForestScene(canvas,api.art());scene.monster.visible=false;scene.extraPlayers=[];
   const defaultDraw=scene.drawPlayer;
   function draw(c,a,pose){
-   const id=pose.character||api.state().companions.active,opt={...pose,outfit:pose.outfit||equippedOutfit(api.state())},motion=social.motions.get(pose.seat),now=performance.now();
+   const id=pose.character||api.state().companions.active,opt={...pose,outfit:pose.outfit||equippedOutfit(api.state()),walkActor:scene.reduced.matches?null:pose.seat},motion=social.motions.get(pose.seat),now=performance.now();
    if(motion&&motion.room===scene.area){
     const target=motion.partner||motion.target,partner=target===store().seat?currentPose():peers.get(target);
     const placement=socialPlacement({...pose,room:scene.area},partner,motion,now,116,scene.reduced.matches);

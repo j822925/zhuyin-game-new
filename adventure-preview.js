@@ -320,7 +320,7 @@ async function init(){
     await restoreCompanion(roleId);save();
     if(roleId&&!canUseCompanion(state,roleId,companionCards()))toast('點頭像，在角色商店解鎖這位角色。');
     if(roleId){const clean=new URL(location.href);clean.searchParams.delete('character');history.replaceState(null,'',clean);}
-    scene.drawPlayer=withEnergyMood((c,a,options)=>{const pose={...options,outfit:equippedOutfit(state)};if(drawClothing(c,a,pose))return;return activeWalker?drawWalker(c,a,activeWalker,pose):rabbitDraw(c,a,pose);},()=>state.life.nutrition.energy);
+    scene.drawPlayer=withEnergyMood((c,a,options)=>{const pose={...options,outfit:equippedOutfit(state),walkActor:scene.reduced.matches||scene.seated||scene.homeRest||scene.dining?null:scene.player};if(drawClothing(c,a,pose))return;return activeWalker?drawWalker(c,a,activeWalker,pose):rabbitDraw(c,a,pose);},()=>state.life.nutrition.energy);
     $('map-loading').hidden=true;canvas.dataset.ready='true';renderState();renderArea();travel.arrived(scene.area);chapter?.restore();if(new URL(location.href).searchParams.get('returnFarm')==='1'&&state.life.farmUnlocked)switchArea('farm',()=>{const ready=state.life.plots.filter(p=>p?.ready).length;if(ready)toast(`有 ${ready} 處作物成熟了！點「採收」帶回家做料理。`);});
   }catch(e){console.error(e);$('map-loading').querySelector('strong').textContent='森林圖片還沒準備好';$('map-loading').querySelector('p').textContent='請確認連線後再試一次。';$('load-retry').hidden=false;}
   finally{document.dispatchEvent(new Event('adventure-ui-ready'));}
@@ -551,7 +551,7 @@ function renderDoll(now){
   const item=OUTFITS.find(x=>x.id===preview)||OUTFITS[0];
   $('preview-name').textContent=item.name;$('preview-tag').textContent=preview===equippedOutfit(state)?'目前穿搭':eligibility(state,preview)==='owned'?'試穿中 · 已擁有':'試穿中 · 尚未購買';
   $('direction-label').textContent=['正面','右側','背面','左側'][previewDirection];
-  const options={outfit:preview,direction:previewDirection,walking:previewWalking&&!scene.reduced.matches,phase:now/110,wand:state.wand};
+  const options={outfit:preview,direction:previewDirection,walkActor:scene.reduced.matches?null:wardrobe,walkNow:now,walking:previewWalking&&!scene.reduced.matches,phase:now/110,wand:state.wand};
   drawDoll($('doll'),art,options);drawDoll($('mini-doll'),art,options);
   $('doll').dataset.outfit=preview;$('doll').dataset.direction=String(previewDirection);$('doll').dataset.wand=String(state.wand);
   $('doll').dataset.walkFrame=String(walkFrame(options.walking,options.phase,walkOutfit(preview)?.columns??8));

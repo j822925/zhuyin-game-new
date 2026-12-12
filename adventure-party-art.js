@@ -1,3 +1,4 @@
+import {walkingPose} from './adventure-walking-pose.js';
 import {residentWalkImage,setResidentWalkBackground} from './data/walk-assets.js';
 import {residentRole,outfitAsset} from './data/island-wardrobe.js';
 import {paintResidentCell,drawIslandSheet} from './adventure-island-walk-sheet.js';
@@ -15,7 +16,7 @@ function atlas(id){
 }
 export function partyWalkFrame(p,reduced,ground){
  const dir=ground?.onLadder?2:p.direction;
- const phase=ground?.stride===undefined?p.phase:ground.stride*Math.PI;
+ const phase=ground?.posePhase??(ground?.stride===undefined?p.phase:ground.stride*Math.PI);
  return {row:dir,flip:false,col:walkFrame(!reduced&&p.moving,phase,8)};
 }
 export function partyFigure(id,side=false){
@@ -26,13 +27,14 @@ export function partyFigure(id,side=false){
 function paint(e,{row,col,flip}){
  paintResidentCell(e,flip?3:row,col?col-1:1);
 }
-export function fieldFollowers(world,poses,terrain,id,reduced,layer){
+export function fieldFollowers(world,poses,terrain,id,reduced,layer,now=performance.now()){
  const nodes=Array.from(world.querySelectorAll(':scope > .party-follower'));
  for(const node of nodes)if(!poses.some(p=>p.id===node.dataset.ally))node.remove();
  for(const p of poses){
   let n=nodes.find(el=>el.dataset.ally===p.id);
   if(!n){n=partyFigure(p.id);n.classList.add('party-follower');world.append(n);}
-  const g=walkingGround(terrain,id,p.x,p.y,p.moving,p.dx,p.dy);
+  const ground=walkingGround(terrain,id,p.x,p.y,p.moving,p.dx,p.dy);
+  const g=walkingPose(n,ground,p.x,p.y,p.phase,p.moving,reduced,now);
   Object.assign(n.style,{left:g.x+'%',top:g.y+'%',height:g.height*144/138+'%',zIndex:String(layer(p.x,p.y))});
   paint(n.firstChild,partyWalkFrame(p,reduced,g));
  }
@@ -41,13 +43,14 @@ export function drawPartyMember(c,id,x,y,height,frame={row:0,col:0,flip:false}){
  const im=atlas(id);if(!im.complete||!im.naturalWidth)return;
  drawIslandSheet(c,im,{x,y,height,direction:frame.flip?3:frame.row,frame:frame.col?frame.col-1:1,shadow:false});
 }
-export function mapFollowers(c,things,scene,size,walkable){
+export function mapFollowers(c,things,scene,size,walkable,now=performance.now()){
  const party=scene.travelParty,ids=party?.members;if(!ids?.length)return;
  const hero=scene.player,foot={x:hero.x*100/size.width,y:hero.y*100/size.height};
  const space=roamingHeight('island',null,foot.y)*.83;
  const poses=scene.partyTrail.follow('island',foot,hero.direction,space,ids,p=>walkable(p.x*size.width/100,p.y*size.height/100));
  for(const p of poses){
-  const g=walkingGround('island',null,p.x,p.y,p.moving,p.dx,p.dy);
+  const ground=walkingGround('island',null,p.x,p.y,p.moving,p.dx,p.dy);
+  const g=walkingPose(scene.partyTrail,ground,p.x,p.y,p.phase,p.moving,scene.reduced.matches,now,p.id);
   const x=g.x*size.width/100,y=g.y*size.height/100,h=g.height*size.height/100*144/138;
   const frame=partyWalkFrame(p,scene.reduced.matches,g);
   things.push({y,draw:()=>drawPartyMember(c,p.id,x,y,h,frame)});
