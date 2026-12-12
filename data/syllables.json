@@ -346,8 +346,8 @@
     3,
     {
       "sourcePage": 15,
-      "reviewRequired": true,
-      "enabled": false
+      "reviewRequired": false,
+      "enabled": true
     }
   ],
   [

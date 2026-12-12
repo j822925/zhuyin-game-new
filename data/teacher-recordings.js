@@ -1,5 +1,8 @@
 // Teacher-approved clean recordings. Legacy paths stay valid for saved questions.
 export const TEACHER_AUDIO=Object.freeze({
+  "audio/teacher-20261018/s938.mp3": "audio/teacher-20261212/s938.mp3",
+  "audio/teacher-20261018/L059.mp3": "audio/teacher-20261212/L059.mp3",
+  "audio/teacher-20261018/s57.mp3": "audio/teacher-20261212/s57.mp3",
   "audio/teacher-20261018/L022.mp3": "audio/teacher-20261102/L022.mp3",
   "audio/teacher-20261018/L001.mp3": "audio/teacher-20261020/L001.mp3",
   "audio/processed-20260925/m_1_31.mp3": "audio/teacher-20261018/s01.mp3",
@@ -58,7 +61,7 @@ export const TEACHER_AUDIO=Object.freeze({
   "audio/processed-20260925/m_1_23_41.mp3": "audio/teacher-20261018/s54.mp3",
   "audio/processed-20260925/m_2_29.mp3": "audio/teacher-20261018/s55.mp3",
   "audio/processed-20260925/m_2_30.mp3": "audio/teacher-20261018/s56.mp3",
-  "audio/processed-20260925/m_2_32_41.mp3": "audio/teacher-20261018/s57.mp3",
+  "audio/processed-20260925/m_2_32_41.mp3": "audio/teacher-20261212/s57.mp3",
   "audio/processed-20260925/m_2_33.mp3": "audio/teacher-20261018/s58.mp3",
   "audio/processed-20260925/m_2_34_39.mp3": "audio/teacher-20261018/s59.mp3",
   "audio/processed-20260925/m_2_35.mp3": "audio/teacher-20261018/s60.mp3",
@@ -1515,8 +1518,8 @@ export const TEACHER_AUDIO=Object.freeze({
   "audio/syllable-clear/s936.wav": "audio/teacher-20261018/s936.mp3",
   "audio/processed-20260925/m_24_34_41.mp3": "audio/teacher-20261018/s937.mp3",
   "audio/syllable-clear/s937.wav": "audio/teacher-20261018/s937.mp3",
-  "audio/processed-20260925/m_24_36.mp3": "audio/teacher-20261018/s938.mp3",
-  "audio/syllable-clear/s938.wav": "audio/teacher-20261018/s938.mp3",
+  "audio/processed-20260925/m_24_36.mp3": "audio/teacher-20261212/s938.mp3",
+  "audio/syllable-clear/s938.wav": "audio/teacher-20261212/s938.mp3",
   "audio/processed-20260925/m_24_36_39.mp3": "audio/teacher-20261018/s939.mp3",
   "audio/syllable-clear/s939.wav": "audio/teacher-20261018/s939.mp3",
   "audio/processed-20260925/m_24_36_40.mp3": "audio/teacher-20261018/s940.mp3",
@@ -2045,8 +2048,8 @@ export const TEACHER_AUDIO=Object.freeze({
   "audio/syllable-clear/s1202.wav": "audio/teacher-20261018/s936.mp3",
   "audio/processed-20260925/m_62_41.mp3": "audio/teacher-20261018/s937.mp3",
   "audio/syllable-clear/s1203.wav": "audio/teacher-20261018/s937.mp3",
-  "audio/processed-20260925/m_63.mp3": "audio/teacher-20261018/s938.mp3",
-  "audio/syllable-clear/s1204.wav": "audio/teacher-20261018/s938.mp3",
+  "audio/processed-20260925/m_63.mp3": "audio/teacher-20261212/s938.mp3",
+  "audio/syllable-clear/s1204.wav": "audio/teacher-20261212/s938.mp3",
   "audio/processed-20260925/m_63_39.mp3": "audio/teacher-20261018/s939.mp3",
   "audio/syllable-clear/s1205.wav": "audio/teacher-20261018/s939.mp3",
   "audio/processed-20260925/m_63_40.mp3": "audio/teacher-20261018/s940.mp3",
@@ -2481,7 +2484,7 @@ export const TEACHER_AUDIO=Object.freeze({
   "audio/processed-20260925/s_60.mp3": "audio/teacher-20261018/L056.mp3",
   "audio/processed-20260925/s_61.mp3": "audio/teacher-20261018/L057.mp3",
   "audio/processed-20260925/s_62.mp3": "audio/teacher-20261018/L058.mp3",
-  "audio/processed-20260925/s_63.mp3": "audio/teacher-20261018/L059.mp3",
+  "audio/processed-20260925/s_63.mp3": "audio/teacher-20261212/L059.mp3",
   "audio/tutor-tones-20260928/2-0.mp3": "audio/teacher-20261018/s958.mp3",
   "audio/tutor-tones-20260928/3-1.mp3": "audio/teacher-20261018/s926.mp3",
   "audio/tutor-tones-20260928/3-2.mp3": "audio/teacher-20261018/s1013.mp3",
@@ -2666,7 +2669,7 @@ export const TEACHER_SYMBOLS=Object.freeze({
   "ㄩㄝ": "audio/teacher-20261018/L056.mp3",
   "ㄩㄢ": "audio/teacher-20261018/L057.mp3",
   "ㄩㄣ": "audio/teacher-20261018/L058.mp3",
-  "ㄩㄥ": "audio/teacher-20261018/L059.mp3"
+  "ㄩㄥ": "audio/teacher-20261212/L059.mp3"
 });
 export const TEACHER_TONES=Object.freeze({
   "ㄚ2": "audio/teacher-20261018/s947.mp3",

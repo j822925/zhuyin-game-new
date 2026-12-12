@@ -1,5 +1,5 @@
 import {encounterDeck,challengeChoices,expectedAnswer,TONES} from './adventure-encounters.js';
-import {studentAccess} from './adventure-island-study.js';
+import {studentAccess} from './adventure-island-study.js?v=20261212-retakes1';
 import {answer as mathAnswer,hint as mathHint} from './arithmetic-core.js';
 import {islandMathChoices} from './adventure-arithmetic-scope.js';
 import {QUESTS} from './adventure-chapter-model.js';

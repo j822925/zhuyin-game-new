@@ -3,7 +3,7 @@ import {neighborhoods,regionalBattleArt} from './data/island-neighborhoods.js';
 import {battleSnapshot} from './adventure-battle-presentation.js';
 import {studentAccess} from './adventure-learning-access.js';
 export {questionsFor,studentAccess} from './adventure-learning-access.js';
-import {mountLearningInput} from './adventure-battle-input.js';
+import {mountLearningInput} from './adventure-battle-input.js?v=20261212-retakes1';
 import {mixedSource} from './adventure-mixed-questions.js';
 import {battleRewardLimit} from './adventure-economy.js';
 import {canSpendEnergy,spendEnergy} from './adventure-food-model.js';

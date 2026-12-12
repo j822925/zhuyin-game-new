@@ -2,7 +2,7 @@ import {createHandwriting} from './hanzi-handwriting.js';
 import {gradeReading} from './hanzi-bank.js';
 import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
 import {answer as sumAnswer,hint as mathHint} from './arithmetic-core.js';
-import {audioSource} from './audio-source.js?v=20261102-a1';
+import {audioSource} from './audio-source.js?v=20261212-retakes1';
 import {appendToneTarget} from './adventure-tone-question.js';
 import {showNameWritingPrompt} from './hanzi-name-prompt.js';
 import {writingWordElement} from './adventure-writing-prompt.js';

@@ -1,5 +1,5 @@
 {
-  "version": "20261102-a1",
+  "version": "20261212-retakes1",
   "variant": "clean",
   "pitchShiftSemitones": 0,
   "gameSpelling": 1312,
@@ -425,9 +425,10 @@
     {
       "id": "L059",
       "label": "ㄩㄥ",
-      "path": "audio/teacher-20261018/L059.mp3",
-      "sha256": "23a7a98f170e24bf46c2d351f39435aa3208e3c6c0372cbec3c782e3c1278691",
-      "bytes": 19052
+      "path": "audio/teacher-20261212/L059.mp3",
+      "sha256": "ac022dc00b369e4e88a4e424e104ee3695e918b829f6ed00c28c3adbb9605135",
+      "bytes": 18764,
+      "revision": "Teacher supplied retake, 2026-12-12. Gentle noise reduction, peak control and level matching; original pitch and tempo."
     },
     {
       "id": "R001",
@@ -1034,9 +1035,10 @@
     {
       "id": "s57",
       "label": "ㄆㄡˇ",
-      "path": "audio/teacher-20261018/s57.mp3",
-      "sha256": "ac7fa68eb3328a7bd66276079da15d28efe82c10714273f381afe4e42765f28d",
-      "bytes": 16460
+      "path": "audio/teacher-20261212/s57.mp3",
+      "sha256": "5f4adfde92bd6149b4874931873052230372a938db77ff5b92a310dc9f6cc16c",
+      "bytes": 19052,
+      "revision": "Teacher supplied retake, 2026-12-12. Gentle noise reduction, peak control and level matching; original pitch and tempo."
     },
     {
       "id": "s58",
@@ -7194,9 +7196,10 @@
     {
       "id": "s938",
       "label": "ㄩㄥ",
-      "path": "audio/teacher-20261018/s938.mp3",
-      "sha256": "53fa925283891c1f662ec8a758242f8b0decdaf136283a5f1a51cb45b5e76171",
-      "bytes": 16748
+      "path": "audio/teacher-20261212/s938.mp3",
+      "sha256": "ac022dc00b369e4e88a4e424e104ee3695e918b829f6ed00c28c3adbb9605135",
+      "bytes": 18764,
+      "revision": "Teacher supplied retake, 2026-12-12. Gentle noise reduction, peak control and level matching; original pitch and tempo."
     },
     {
       "id": "s939",

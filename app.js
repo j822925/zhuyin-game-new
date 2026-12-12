@@ -1,15 +1,15 @@
 import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {showRoundOutcome} from './round-outcome.js?v=20261127-defeat1';
 import {addPreparationButton} from './preparation.js?v=20261123-starenvoys1';
-import {tutorClips} from './little-teacher.js?v=20261102-a1';
+import {tutorClips} from './little-teacher.js?v=20261212-retakes1';
 import {warmAudio} from './asset-cache.js?v=20260928-all1';
-import {playTutorOnce} from './exam-review.js?v=20261102-a1';
+import {playTutorOnce} from './exam-review.js?v=20261212-retakes1';
 import {classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
-import {audioSource} from './audio-source.js?v=20261102-a1';
-import {createLittleTeacher} from './little-teacher.js?v=20261102-a1';
+import {audioSource} from './audio-source.js?v=20261212-retakes1';
+import {createLittleTeacher} from './little-teacher.js?v=20261212-retakes1';
 import {setVerticalSymbols,showSpellingTone} from './spelling-layout.js?v=20260928-all1';
 import {BASE,COMPOUNDS,normalizeConfig,createCatalog,poolFor,optionsFor,shuffle,questionDeck,Round,spellingChoices,spellingParts} from './core.js?v=20261009-accounts1';
-import {createMultiplayer} from './multiplayer.js?v=20261127-defeat1';
+import {createMultiplayer} from './multiplayer.js?v=20261212-retakes1';
 import {createRewards} from './rewards.js?v=20261201-fragments1-glow1';
 import {dailyAwardMessage} from './learning-rewards.js?v=20261007-ipad1-glow1';
 import {createStudentProfile} from './student-profile.js?v=20261127-defeat1';
@@ -111,7 +111,7 @@ function refreshHome(){
 async function jsonGet(params=''){const p=new URLSearchParams(params);if(p.get('api')&&p.get('api')!=='config')return auth.request({kind:'query',api:p.get('api'),seat:p.get('seat')||$('seat').value,id:p.get('id')||''});return apiClient.get(Object.fromEntries(p));}
 async function load(){
  $('reload').disabled=true;$('home-message').textContent='';
- try{catalog=createCatalog(await fetch('data/syllables.json?v=20261128-pou3-off1').then(r=>{if(!r.ok)throw new Error();return r.json();}));
+ try{catalog=createCatalog(await fetch('data/syllables.json?v=20261212-retakes1').then(r=>{if(!r.ok)throw new Error();return r.json();}));
   config=normalizeConfig(demo?{version:2,symbols:({fo2:['ㄈ','ㄛ'],lve4:['ㄌ','ㄩㄝ']})[new URLSearchParams(location.search).get('lesson')]||['ㄅ','ㄆ','ㄇ','ㄉ','ㄧ','ㄠ'],compounds:[],seats:Array.from({length:15},(_,i)=>String(i+1)),questions:10,spellingApproved:true}:await jsonGet('?api=config'));
   refreshHome();if(config.legacy)$('home-message').textContent='老師提醒：目前連接舊版後台。正式記錄前，請先更新後台；現在仍可讀取已教注音。';
   const restored=auth.currentSeat();if(restored&&!config.seats.includes(restored))auth.forgetAll();

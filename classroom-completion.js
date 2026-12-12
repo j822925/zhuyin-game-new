@@ -2,7 +2,7 @@ import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {showRoundOutcome} from './round-outcome.js?v=20261127-defeat1';
 // Personal practice after server settlement. This module never grants rewards,
 // changes scores, or deletes the teacher's original mistake records.
-import {audioSource} from './audio-source.js?v=20261102-a1';
+import {audioSource} from './audio-source.js?v=20261212-retakes1';
 export function createCompletion({document,storage=globalThis.sessionStorage,rankTable}){
  const $=id=>document.getElementById(id),el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const audio=new Audio();let key='',progress=null,selected=null,correct=false,wrong=false,audioKey='',awaitingReward='';

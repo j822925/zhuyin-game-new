@@ -9,7 +9,7 @@ import {residentHomeFloors} from './data/resident-home-floors.js';
 import {onHomeFloor,homeRoute,homeConversationRoute,crossesHomeDoor} from './adventure-resident-floor.js';
 import {createJoystick} from './adventure-joystick.js';
 import {walkingGround,stairPace,ladderVelocityX} from './adventure-roaming-depth.js';
-import {mixedBattleWidget} from './adventure-mixed-widget.js';
+import {mixedBattleWidget} from './adventure-mixed-widget.js?v=20261212-retakes1';
 import {communityZoom} from './adventure-community-camera.js';
 import {roomPlayerContext} from './adventure-indoor-hero-art.js';
 import {battleSnapshot} from './adventure-battle-presentation.js';
@@ -34,7 +34,7 @@ import {ZONES,zoneById,MINIONS} from './data/adventure-zones.js';
 import {bossIsFriend,expeditionSupplyHint,expeditionZone,enterLocalEncounter,playerStats,nextXP,enemyStats,enterExpedition,leaveExpedition,startExpeditionBattle,currentEnemy,answerExpedition,acknowledgeTransform,expeditionFood} from './adventure-expedition-model.js';
 import {encounterDeck} from './adventure-encounters.js';
 import {spellingChoices,spellingParts} from './core.js';
-import {audioSource} from './audio-source.js?v=20261102-a1';
+import {audioSource} from './audio-source.js?v=20261212-retakes1';
 import {createMapBackpack} from './adventure-map-backpack.js';
 function experienceLabel(hero){
  const needed=nextXP(hero.level);

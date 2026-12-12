@@ -1,5 +1,5 @@
 import {mixedSource} from './adventure-mixed-questions.js';
-import {mountLearningInput} from './adventure-battle-input.js';
+import {mountLearningInput} from './adventure-battle-input.js?v=20261212-retakes1';
 
 export function mixedBattleWidget(sourceFactory=mixedSource){
  let source,key,question,abort,dispose;
