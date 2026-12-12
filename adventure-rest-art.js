@@ -1,8 +1,10 @@
+import {drawFurniture} from './adventure-room.js';
+import {furnitureVisualBounds} from './home-spatial-art.js';
 import {homeHeight} from './home-floor-space.js';
 import {furnitureFor} from './data/home-furniture.js';
 import {restFurniture} from './adventure-rest-model.js';
 export function drawHomeRest(c,scene,state,now){
- const e=scene.homeRest;if(!e||e.area!==scene.area)return;const f=restFurniture(e.item.id),t=(now-e.start)/1000,x=e.item.x,y=e.item.y-f.height*.52;
+ const e=scene.homeRest;if(!e||e.area!==scene.area)return;const f=restFurniture(e.item.id),t=(now-e.start)/1000,x=e.item.x,bounds=furnitureVisualBounds(scene.art,f,e.item),y=e.item.y-bounds.h*.52;
  c.save();
  if(e.kind==='toilet'){
   // A short privacy curtain, with the fully dressed character's head above it.
@@ -18,15 +20,22 @@ export function drawHomeRest(c,scene,state,now){
   for(let i=0;i<12;i++){const dx=px-36+(i%6)*14,dy=py-112+((t*55+i*21)%100);c.beginPath();c.moveTo(dx,dy);c.lineTo(dx-2,dy+9);c.stroke();}
   for(let i=0;i<5;i++){c.fillStyle='#f4fdffb8';c.strokeStyle='#a8d3d77a';c.beginPath();c.arc(px-30+i*15,py-8+Math.sin(t*3+i)*3,6+i%2*3,0,Math.PI*2);c.fill();c.stroke();}
  }else if(e.kind==='bath'){
-  // Keep the original dressed sprite; only the head peeks above the foam.
-  c.beginPath();c.rect(x-70,y-112,140,66);c.clip();scene.drawPlayer(c,scene.art,{x,y:y+12,height:125,outfit:state.outfit,direction:0,walking:false,phase:0,wand:false});c.restore();c.save();
-  for(let i=0;i<10;i++){const a=i*2.4+t,bx=x+Math.sin(a)*70,by=y-32+Math.cos(a*.7)*8-Math.sin(t+i)*4;c.fillStyle='#f4fdffee';c.strokeStyle='#9bc8cba0';c.lineWidth=1.5;c.beginPath();c.arc(bx,by,8+i%3*3,0,Math.PI*2);c.fill();c.stroke();}
+  // Anchor the foam to the painted inner rim. Keep the tray and taps clear.
+  const moon=f.id==='moon-complete-tub'&&!!scene.art.pieces?.bath&&bounds.sprite?.image===scene.art.pieces.bath;
+  const cx=x-(moon?bounds.w*.123:0),water=bounds.y+bounds.h*(moon?.515:.475);
+  const height=Math.min(160,homeHeight(e.item.y)*.9),span=Math.min(bounds.w*.255,moon?60:73);
+  c.beginPath();c.rect(cx-85,water-height,170,height+2);c.clip();
+  scene.drawPlayer(c,scene.art,{x:cx,y:water+height*.36,height,outfit:state.outfit,direction:0,walking:false,phase:0,wand:false});c.restore();c.save();
+  for(let i=0;i<13;i++){
+   const bx=cx+span*(i/6-1),by=water+2+Math.sin(t*2+i)*3;
+   c.fillStyle='#f4fdffee';c.strokeStyle='#9bc8cba0';c.lineWidth=1.5;c.beginPath();c.arc(bx,by,7+i%3*2,0,Math.PI*2);c.fill();c.stroke();
+  }
  }else{
-  scene.drawPlayer(c,scene.art,{x,y:e.item.y-f.height*.38,height:homeHeight(e.item.y)*.83,outfit:state.outfit,direction:0,walking:false,phase:0,wand:false});
+  scene.drawPlayer(c,scene.art,{x,y:e.item.y-bounds.h*.38,height:homeHeight(e.item.y)*.83,outfit:state.outfit,direction:0,walking:false,phase:0,wand:false});
   // Reuse this bed's own painted quilt to tuck the character in. No extra sprite.
-  const atlas=scene.art[f.atlas||'furniture'],cell=atlas?.cells[f.index];
-  if(cell){const width=cell.w/cell.h*f.height,quilt=.47;c.drawImage(atlas.image,cell.x,cell.y+cell.h*quilt,cell.w,cell.h*(1-quilt),x-width/2,e.item.y-f.height*(1-quilt),width,f.height*(1-quilt));}
-  c.restore();c.save();
+  const quilt=bounds.y+bounds.h*.47;
+  c.save();c.beginPath();c.rect(bounds.x,quilt,bounds.w,bounds.h);c.clip();
+  drawFurniture(c,scene.art,e.item);c.restore();
   c.fillStyle='#657b9b';c.font='bold 23px sans-serif';c.fillText('Z',x+45,y-60-Math.sin(t)*6);c.font='bold 15px sans-serif';c.fillText('z',x+68,y-78-Math.sin(t)*8);
  }
  c.restore();

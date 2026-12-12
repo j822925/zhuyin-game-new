@@ -27,15 +27,15 @@ test('all four shipped bundles carry the complete new crop, fish and food catalo
 test('home, farm, Safari and shortcut entry chains refresh the collection reading bundle',()=>{
  // Each chain advances independently; preserve newer annual, audio and reading releases.
  const refs=[
-  ['index.html','game-boot.js','20261202-annual2'],['grade2.html','game-boot.js','20261202-annual2'],
-  ['game-boot.js','app.js','20261201-fragments1'],['game-boot.js','reading-entry.js','20261025-homegallery1'],
+  ['index.html','game-boot.js','20261212-retakes1'],['grade2.html','game-boot.js','20261212-retakes1'],
+  ['game-boot.js','app.js','20261212-retakes1'],['game-boot.js','reading-entry.js','20261025-homegallery1'],
   ['reading-entry.js','reading-launch.js','20261025-homegallery1'],['reading-shortcut.html','reading-launch.js','20261025-homegallery1'],
   ['reading.html','reading-bootstrap.js','20261127-defeat1'],['reading-bootstrap.js','reading-launch.js','20261025-homegallery1'],
   ['reading-bootstrap.js','reading.js','20261127-defeat1'],['reading.js','farm-learning.bundle.js','20261122-farm6'],
   ['reading.js','reading-farm.bundle.js','20261122-farm6'],['app.js','farm-learning.bundle.js','20261122-farm6'],
   ['tone.js','farm-learning.bundle.js','20261122-farm6'],
   ['hanzi.html','hanzi.js','20261205-name1'],['hanzi-copy.html','hanzi-copy.js','20261129-galleryname1'],['arithmetic.html','arithmetic.js','20261127-defeat1'],
-  ['adventure-preview.html','adventure-entry.bundle.js','20261212-album1'],['adventure-entry.js','adventure-play.bundle.js','20261212-album1'],
+  ['adventure-preview.html','adventure-entry.bundle.js','20261212-suites3'],['adventure-entry.js','adventure-play.bundle.js','20261212-suites3'],
  ];
  for(const [file,name,expected]of refs){
   assert(source(file).includes(name+'?v='+expected),file+' -> '+name);
@@ -81,7 +81,7 @@ test('collection release retains the approved single bo audio and helper audio m
  const old='audio/processed-20260925/s_1.mp3',fresh='audio/teacher-20261020/L001.mp3';
  assert.equal(audioSource(old),fresh);assert(existsSync(new URL('../'+fresh,import.meta.url)));
  const clips=tutorClips({initial:'ㄅ',final:'ㄠ',tone:1,audio:'audio/syllable-clear/s1.wav'}).map(audioSource);assert.equal(clips[0],fresh);
- assert(source('app.js').includes("./audio-source.js?v=20261102-a1"));assert(source('app.js').includes("./little-teacher.js?v=20261102-a1"));
+ assert(source('app.js').includes("./audio-source.js?v=20261212-retakes1"));assert(source('app.js').includes("./little-teacher.js?v=20261212-retakes1"));
  assert.equal(audioSource('audio/teacher-20261018/L022.mp3'),'audio/teacher-20261102/L022.mp3','keep the later approved a retake alongside bo');
  assert(source('little-teacher.js').includes('voice.src=audioSource(clips[step])'));
 });

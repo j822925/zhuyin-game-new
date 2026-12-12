@@ -29,7 +29,7 @@ export function createShop(api){
   if(committing||!near())return false;committing=true;const before=structuredClone(s());
   try{const result=fn();if(!result?.ok){fail(result?.reason||'暫時無法交易');return false;}
    if(!api.save())throw new Error('save');
-  }catch{Object.assign(s(),before);fail('💾 尚未儲存，星幣和物品都沒有變動，請再試一次');return false;}finally{committing=false;}
+  }catch{if(!Object.hasOwn(before,'galleryStyles'))delete s().galleryStyles;Object.assign(s(),before);fail('💾 尚未儲存，星幣和物品都沒有變動，請再試一次');return false;}finally{committing=false;}
   api.changed();checkoutSound(true);return true;
  }
  function resetTrade(){baskets={buy:[],sell:[]};mode='buy';filter='all';goodsQuery='';goodsShow='all';notice='';}
@@ -38,6 +38,7 @@ export function createShop(api){
  function btn(text,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=text;b.className=cls;b.onclick=fn;return b;}
  function previewClothes(item,inventory,locked,roleLocked,count){
   if(preview.open)return;
+  preview.style.removeProperty('width');
   const name=document.createElement('h2');name.id='clothing-preview-title';name.textContent=item.name;
   const closePreview=btn('✕',()=>preview.close());closePreview.setAttribute('aria-label','關閉服飾大圖');
   const head=document.createElement('header');head.append(name,closePreview);
@@ -53,8 +54,23 @@ export function createShop(api){
   }
   preview.replaceChildren(head,createClothingPicture(item,api.art(),{large:true}),info,actions);preview.showModal();
  }
+ function previewGallery(item,locked,count){
+  if(preview.open)return;
+  const name=document.createElement('h2');name.id='clothing-preview-title';name.textContent=item.name+' · 展示室';
+  const closePreview=btn('✕',()=>preview.close());closePreview.setAttribute('aria-label','關閉展示室大圖');
+  const head=document.createElement('header');head.append(name,closePreview);
+  const picture=new Image();picture.alt=item.name+'展示室預覽';picture.style.cssText='width:100%;height:auto;max-height:52vh;object-fit:contain;border-radius:12px';
+  const info=document.createElement('p');info.textContent=count?'已擁有，從廚房進入展示室就能換風格。':'✦ '+item.price+' 星幣 · 一次購買，可隨時在展示室換回來。';
+  const actions=document.createElement('footer');
+  actions.append(btn('再看看',()=>preview.close()));
+  if(!locked)actions.append(btn('加入購物籃',()=>{preview.close();add(item);},'primary'));
+  picture.onerror=()=>{if(picture.isConnected){picture.remove();info.textContent='圖片載入失敗，請再試一次。';}};
+  picture.src=item.src;
+  preview.style.width='min(720px,94vw)';
+  preview.replaceChildren(head,picture,info,actions);preview.showModal();
+ }
  preview.addEventListener('keydown',e=>e.stopPropagation());
- function items(){if(category==='regional')return active.products.map(p=>cartItem(p.kind,p.id)).filter(Boolean);if(category==='furniture')return FURNITURE.filter(f=>!f.starter&&!f.zoneShop&&!f.giftOnly&&f.style===style).map(f=>({...f,kind:'furniture'}));if(category==='wallpaper')return WALLPAPERS.filter(w=>w.price>0).map(w=>({...w,kind:'wallpaper'}));if(category==='clothes')return OUTFITS.filter(o=>o.price>0&&o.character).map(o=>({...o,kind:'clothes'}));return [...Object.entries(SEEDS).map(([id,item])=>({...item,id,kind:'seeds'})),...Object.entries(BAITS).map(([id,item])=>({...item,id,kind:'bait'}))];}
+ function items(){if(category==='regional')return active.products.map(p=>cartItem(p.kind,p.id)).filter(Boolean).sort((a,b)=>Number(b.kind==='gallery')-Number(a.kind==='gallery'));if(category==='furniture')return FURNITURE.filter(f=>!f.starter&&!f.zoneShop&&!f.giftOnly&&f.style===style).map(f=>({...f,kind:'furniture'}));if(category==='wallpaper')return WALLPAPERS.filter(w=>w.price>0).map(w=>({...w,kind:'wallpaper'}));if(category==='clothes')return OUTFITS.filter(o=>o.price>0&&o.character).map(o=>({...o,kind:'clothes'}));return [...Object.entries(SEEDS).map(([id,item])=>({...item,id,kind:'seeds'})),...Object.entries(BAITS).map(([id,item])=>({...item,id,kind:'bait'}))];}
  function lineItem(line){return mode==='sell'?inventoryItems(s(),active.id).find(v=>v.kind===line.kind&&v.id===line.id):cartItem(line.kind,line.id);}
  const price=item=>mode==='sell'?item?.sellPrice||0:item?.price||0;
  function add(item){
@@ -102,11 +118,12 @@ export function createShop(api){
    const count=ownedQuantity(s(),item.kind,item.id),selected=mode===(inventory?'sell':'buy')?(baskets[mode].find(l=>l.kind===item.kind&&l.id===item.id)?.quantity||0):0;
    const roleLocked=item.kind==='clothes'&&eligibility(s(),item.id)==='role-locked';
    const locked=inventory?mode!=='sell'||!!item.sellReason:mode==='sell'||roleLocked||(count>0&&!['seeds','meal','bait','furniture'].includes(item.kind));
-   const clothing=item.kind==='clothes';
-   const b=btn('',clothing?()=>previewClothes(item,inventory,locked,roleLocked,count):()=>add(item),'trade-slot'+(selected?' selected':''));b.dataset.index=i;b.dataset[inventory?'inventoryItem':'shopItem']=item.id;b.disabled=locked&&!clothing;
-   if(clothing){b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-label','查看'+item.name+'大圖');}
+   const clothing=item.kind==='clothes',gallery=item.kind==='gallery';
+   const b=btn('',gallery?()=>previewGallery(item,locked,count):clothing?()=>previewClothes(item,inventory,locked,roleLocked,count):()=>add(item),'trade-slot'+(selected?' selected':''));b.dataset.index=i;b.dataset[inventory?'inventoryItem':'shopItem']=item.id;b.disabled=locked&&!clothing&&!gallery;
+   if(clothing||gallery){b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-label','查看'+item.name+'大圖');}
    const icon=item.kind==='seeds'?'🌱':item.icon||'🐟';
    b.innerHTML=`<div class="trade-picture">${item.kind==='bait'?'<span class="trade-icon">'+(item.icon||icon)+'</span>':'<canvas width="200" height="170" aria-hidden="true"></canvas>'}<b class="trade-count">${inventory?'× '+count:'持有 '+count}</b></div><span class="trade-name">${item.name}${item.kind==='seeds'?'種子':''}</span><small>${inventory?(item.sellReason||(item.sellableQuantity<count?'可賣 '+item.sellableQuantity+' 件 · ':'')+'賣出 ✦ '+item.sellPrice):'✦ '+item.price}</small>${selected?'<em>籃內 '+selected+'</em>':''}`;
+   if(gallery)b.querySelector('small').textContent=count?'展示室 · 已擁有':'展示室 · ✦ '+item.price;
    if(!inventory&&roleLocked)b.querySelector('small').textContent='🔒 先解鎖'+(islandRole(item.character)?.name||'夥伴')+' · ✦ '+item.price;
    if(item.kind==='seeds'){const lesson=CROP_LESSONS[CROPS[item.id]?.lesson];if(lesson){const note=document.createElement('small');note.className='seed-lesson';note.textContent=lesson.name;b.querySelector('.trade-name').after(note);}}
    b.title=item.name+' · 持有 '+count+(inventory?' · '+(item.sellReason||'賣出單價 '+item.sellPrice):' · 單價 '+item.price);grid.append(b);observer.observe(b);
@@ -136,6 +153,7 @@ export function createShop(api){
   body.innerHTML='<section class="trade-panel merchant-panel"><h3>🏪 商店貨品 <small>點選加入購物籃</small></h3><nav class="trade-filters" data-scroll="goods-tabs"></nav></section><section class="trade-panel inventory-panel"><h3>🎒 我的持有物 <small></small></h3><nav class="trade-filters" data-scroll="inventory-tabs"></nav></section>';
   const merchant=body.children[0],owned=body.children[1],tabs=merchant.querySelector('nav'),invTabs=owned.querySelector('nav');
   merchant.querySelector('h3 small').textContent=mode==='sell'?'切換「買入」即可選購':'點選加入購物籃';owned.querySelector('h3 small').textContent=mode==='sell'?'點選加入賣出籃':'買好後會出現在這裡';
+  if(active.zone==='watch'&&mode==='buy')merchant.querySelector('h3 small').textContent='點展示室看大圖';
   if(active.id==='clothes'){
    merchant.querySelector('h3 small').textContent='點服裝看大圖';
    owned.querySelector('h3 small').textContent=mode==='sell'?'看大圖後可加入賣出籃':'點服裝看大圖';

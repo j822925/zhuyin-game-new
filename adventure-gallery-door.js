@@ -26,7 +26,7 @@ async function enterGallery() {
   if (door.disabled || world.dataset.area !== 'kitchen') return;
   door.disabled = true;
   try {
-    const {openGallery} = await import('./adventure-gallery.bundle.js?v=20261212-islandhome1');
+    const {openGallery} = await import('./adventure-gallery.bundle.js?v=20261212-suites3');
     await openGallery(globalThis.ForestStudent);
     const gallery=document.querySelector('dialog.gallery-room[open]');
     if(!gallery)return;

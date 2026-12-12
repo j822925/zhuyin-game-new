@@ -1,3 +1,4 @@
+import {mergeGalleryStyles} from './data/gallery-styles.js';
 import {rebaseChapter,sameForestOutsideChapter} from './adventure-chapter-sync.js';
 export const forestSaveKey=(classId,seat)=>'zhuyin.forest.student.v1:'+classId+':'+seat;
 export const FOREST_SYNC_INTERVAL=60000;
@@ -63,7 +64,14 @@ export async function openForestSync({send,storage,key,fresh,onStatus=()=>{},onB
     const elsewhere=new Set(['layout','kitchenLayout','bedroomLayout','bathroomLayout'].flatMap(key=>(next[key]||[]).map(p=>p.id)));
     next={...next,gallery:{v:1,items:(current.gallery.items||[]).filter(p=>!elsewhere.has(p.id))}};
    }
+   if(current.galleryStyles||next.galleryStyles)next={...next,galleryStyles:mergeGalleryStyles(current,next)};
    if(JSON.stringify(next)===JSON.stringify(current))return true;
+   // Only here do we have both the full exhibit list and a shop's purchase.
+   // Refuse oversized data before charging or committing a local receipt.
+   if(next.galleryStyles){
+    const {stars,localTesterGrant,...payload}=next;
+    if(new TextEncoder().encode(JSON.stringify(payload)).length>48000)return false;
+   }
    const before=current,oldJournal=journal,oldOnly=chapterOnly,oldBase=chapterBase;
    if(!journal){chapterBase=current.chapter||null;chapterOnly=!!next.chapter&&sameForestOutsideChapter(current,next);}else chapterOnly=chapterOnly&&sameForestOutsideChapter(current,next);
    current=copy(next);journal=true;

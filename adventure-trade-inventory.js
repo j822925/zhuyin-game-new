@@ -1,3 +1,4 @@
+import {ownedGalleryStyles,paidGalleryStyles} from './data/gallery-styles.js';
 import {furnitureProductId} from './furniture-instance.js';
 import {BAITS,FISH_SALE_PRICE} from './adventure-bait.js';
 import {FURNITURE,OUTFITS,outfitIsWorn} from './adventure-model.js';
@@ -9,10 +10,10 @@ import {CROPS,FISH} from './adventure-life-model.js';
 import {RECIPES,hasEnergy} from './adventure-food-model.js';
 import {shopIsOpen} from './adventure-cart-model.js';
 
-export const TRADE_KINDS={all:'全部',furniture:'家具',wallpaper:'風格',clothes:'服飾',bait:'魚餌',seeds:'種子',meal:'料理',harvest:'收穫',fish:'魚'};
+export const TRADE_KINDS={all:'全部',furniture:'家具',wallpaper:'風格',gallery:'展示室',clothes:'服飾',bait:'魚餌',seeds:'種子',meal:'料理',harvest:'收穫',fish:'魚'};
 const UNIQUE={wallpaper:'wallpaperOwned',clothes:'owned'};
 const stack=(s,kind)=>({bait:s.life?.bait,seeds:s.life?.seeds,meal:s.life?.nutrition?.meals,harvest:s.life?.harvest,fish:s.life?.fish})[kind];
-export function ownedQuantity(s,kind,id){if(kind==='furniture')return (s.furnitureOwned||[]).filter(key=>furnitureProductId(key)===id).length;return UNIQUE[kind]?(s[UNIQUE[kind]]||[]).includes(id)?1:0:stack(s,kind)?.[id]||0;}
+export function ownedQuantity(s,kind,id){if(kind==='gallery')return ownedGalleryStyles(s).includes(id)?1:0;if(kind==='furniture')return (s.furnitureOwned||[]).filter(key=>furnitureProductId(key)===id).length;return UNIQUE[kind]?(s[UNIQUE[kind]]||[]).includes(id)?1:0:stack(s,kind)?.[id]||0;}
 // These are local display filters; checkout remains responsible for validation.
 export function filterShopItems(state,items,{query='',show='all'}={}){
  const words=String(query).normalize('NFKC').toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -43,7 +44,7 @@ function furnitureStock(state){
 }
 export function inventoryItems(s,shop=null){
  const furniture=furnitureStock(s);
- const catalogs={bait:Object.entries(BAITS).map(([id,v])=>({...v,id})),furniture:FURNITURE,wallpaper:WALLPAPERS,clothes:OUTFITS,seeds:Object.entries(SEEDS).map(([id,v])=>({...v,id})),meal:Object.entries(RECIPES).map(([id,v])=>({...v,id})),harvest:Object.entries(CROPS).map(([id,v])=>({...v,id})),fish:Object.entries(FISH).map(([id,v])=>({...v,id,icon:'🐟'}))};
+ const catalogs={gallery:paidGalleryStyles,bait:Object.entries(BAITS).map(([id,v])=>({...v,id})),furniture:FURNITURE,wallpaper:WALLPAPERS,clothes:OUTFITS,seeds:Object.entries(SEEDS).map(([id,v])=>({...v,id})),meal:Object.entries(RECIPES).map(([id,v])=>({...v,id})),harvest:Object.entries(CROPS).map(([id,v])=>({...v,id})),fish:Object.entries(FISH).map(([id,v])=>({...v,id,icon:'🐟'}))};
  return Object.entries(catalogs).flatMap(([kind,items])=>items.map(item=>{
   const group=kind==='furniture'?furniture.get(item.id):null;
   const quantity=kind==='furniture'?(group?.quantity||0):ownedQuantity(s,kind,item.id);let sellPrice=Math.floor((item.resaleBase??item.price??0)/2),reason='';
@@ -52,6 +53,7 @@ export function inventoryItems(s,shop=null){
   else if(kind==='meal'&&!item.buyOnly)sellPrice={soup:2,tomatoFish:3,cornCup:3,pumpkinPlate:3}[item.id]||1;
   else if(!item.price||item.starter||STARTER_FURNITURE.includes(item.id))reason='初始贈品';
   else if(sellPrice===0)reason='半價不足 1 星幣，保留使用';
+  if(kind==='gallery')reason='永久擁有';
   if(item.giftOnly)reason=item.rewardOnly?'課堂練習獎品':'好友紀念品';
   const sellableQuantity=group?group.stored.length:quantity;
   if(kind==='furniture'&&quantity&&!sellableQuantity)reason=reason||'擺放中，先收納';

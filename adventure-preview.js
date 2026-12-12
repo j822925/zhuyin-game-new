@@ -67,7 +67,7 @@ import {canUseCompanion,forestPreviewCards} from './adventure-companions-model.j
 import './child-picture-ui.js';
 import {ensureWallpapers} from './adventure-wallpaper.js';
 import {createHomeDecor} from './adventure-home-decor.js?v=20261010-light2';
-import {layoutFor,isInterior,ROOM_KITCHEN_DOOR,ROOM_KITCHEN_APPROACH,ROOM_BEDROOM_DOOR,ROOM_BEDROOM_APPROACH,KITCHEN_ENTRY,stoveApproach} from './adventure-model.js';
+import {layoutFor,visibleHomeLayout,isInterior,ROOM_KITCHEN_DOOR,ROOM_KITCHEN_APPROACH,ROOM_BEDROOM_DOOR,ROOM_BEDROOM_APPROACH,KITCHEN_ENTRY,stoveApproach} from './adventure-model.js';
 import './asset-cache.js?v=20260927-1';
 import {withEnergyMood} from './adventure-energy-art.js';
 import {createKitchen} from './adventure-kitchen.js';
@@ -278,7 +278,7 @@ function positionHotspots(){
   const label=scene.toScreen(230,361);$('home-label').style.left=label.x+'px';$('home-label').style.top=label.y+'px';$('home-label').hidden=scene.area!=='forest'||home.x<-40||home.x>scene.width+40;
   const gate=scene.toScreen(scene.area==='grove'?470:990,scene.area==='grove'?710:368),sign=$('trail-sign');sign.style.left=gate.x+'px';sign.style.top=gate.y+'px';sign.hidden=scene.area!=='forest'||indoors||scene.area==='farm'||!!round||scene.editing||gate.x<60||gate.x>scene.width-60||gate.y<150||gate.y>scene.height-170;
   const returnDoor=scene.area==='kitchen'?ROOM_BEDROOM_DOOR:ROOM_KITCHEN_DOOR;
-  $('room-wardrobe').style.width=Math.max(64,145*s)+'px';$('room-wardrobe').style.height=Math.max(70,205*s)+'px';
+  $('room-wardrobe').style.width=Math.max(64,170*s)+'px';$('room-wardrobe').style.height=Math.max(70,315*s)+'px';
   for(const [id,x,y] of [['room-wardrobe',ROOM_WARDROBE.x,ROOM_WARDROBE.y],['room-exit',scene.area==='room'?640:returnDoor.x,scene.area==='room'?746:returnDoor.y]]){const at=scene.toScreen(x,y),el=$(id);el.style.left=at.x+'px';el.style.top=at.y+'px';el.hidden=(id==='room-wardrobe'?scene.area!=='bedroom':!indoors)||scene.editing;}
   function wallDoorTarget(id,point){const shell=roomShell(art,scene.wallpaperPreview||state.wallpaper,scene.area),p=(shell?roomShellDoorGeometry(scene.area,point.x<640?-1:1):null)||(art.spatial?.doors?paintedDoorGeometry:interiorDoorGeometry)(scene.area,point.x<640?-1:1),door=p,topRise=door.rise-door.flare;const at=scene.toScreen(p.x,p.y+door.rise/2),el=$(id);el.style.left=at.x+'px';el.style.top=at.y+'px';el.style.width=Math.max(48,(door.width+12)*s)+'px';el.style.height=(door.height+door.rise)*s+'px';el.style.setProperty('--door-sign-inset',(p.x<640?-8:8)*s+'px');el.style.setProperty('--door-sign-top',(shell?14:door.rise/2-40+8*topRise/door.width)*s+'px');el.style.setProperty('--door-sign-width',72*s+'px');el.style.setProperty('--door-sign-height',56*s+'px');el.style.setProperty('--door-sign-shear',String((p.x<640?-1:1)*.55*topRise/door.width));}
   wallDoorTarget('room-bathroom',ROOM_BEDROOM_DOOR);$('room-bathroom').hidden=scene.area!=='bedroom'||scene.editing;
@@ -351,7 +351,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(scene.area==='island'){tapIsland(at);return;}
   if(scene.area==='grove'){const hit=[...(scene.encounters||[])].reverse().find(m=>m.visible&&Math.abs(at.x-m.x)<48&&at.y<m.y+12&&at.y>m.y-(m.level===2?120:100));if(hit){if(!PAINTED_ISLAND||Math.hypot(hit.x-scene.player.x,hit.y-scene.player.y)<=145)startBattle(hit);else walkTo({x:hit.x,y:hit.y+25});return;}}
   if(scene.editing){
-    if(!scene.placement){const hit=[...layoutFor(state,scene.area)].sort((a,b)=>Number(!!b.on)-Number(!!a.on)||Number(!!furnitureFor(a.id).flat)-Number(!!furnitureFor(b.id).flat)||b.y-a.y).find(item=>hasPaint(furnitureVisualBounds(art,furnitureFor(item.id),item),at));if(hit)selectFurniture(hit.id);return;}
+    if(!scene.placement){const hit=visibleHomeLayout(state,null,scene.area).sort((a,b)=>Number(!!b.on)-Number(!!a.on)||Number(!!furnitureFor(a.id).flat)-Number(!!furnitureFor(b.id).flat)||b.y-a.y).find(item=>hasPaint(furnitureVisualBounds(art,furnitureFor(item.id),item),at));if(hit)selectFurniture(hit.id);return;}
     decorPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);moveFurniture(at);return;
   }
   walkTo(at);
@@ -484,7 +484,7 @@ $('grove-unlock').addEventListener('click',()=>{
   trail.close();switchArea('grove');
 });
 
-rest=createHomeRest({dine:id=>kitchen.eatAtHome(id),state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,walkTo,toast,blocked:()=>!scene||switching||scene.editing||!!round||wardrobe.open||trail.open||life.busy||kitchen.busy||shop?.busy||expedition?.busy||companions?.busy});
+rest=createHomeRest({clearFeedback:()=>actionFeedback.clear(),dine:id=>kitchen.eatAtHome(id),state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,walkTo,toast,blocked:()=>!scene||switching||scene.editing||!!round||wardrobe.open||trail.open||life.busy||kitchen.busy||shop?.busy||expedition?.busy||companions?.busy});
 const decor=createHomeDecor({switchArea,useInventory:(kind)=>{if(kind==='clothes')openWardrobe(true);else if(kind==='seeds')life.visit('farm');else if(kind==='fish')kitchen.cookAtHome();else kitchen.eatAtHome();},state:()=>state,scene:()=>scene,art:()=>art,stopMoving,save,renderState,toast,changed:()=>renderArea(),blocked:()=>!scene||studyBattle.busy||chapter?.busy||!!round||switching||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
 expedition=createExpedition({travel,chapter,presentation,groundCoins,party:travelParty,profile:playerProfile,openShop:(id,onReturn)=>shop.openRegion(id,onReturn),state:()=>state,scene:()=>scene,art:()=>art,save,flush:()=>globalThis.ForestStudent?.flush()??true,changed:renderState,stop:stopMoving,toast,defeated:()=>switchArea('forest',()=>completeAction('lose',{detail:'🥄 吃點東西，補充體力'})),blocked:()=>!scene||!!round||switching||wardrobe.open||shop?.busy||companions?.busy||life.busy||(kitchen.busy||rest?.busy)});
 const guardianCardsButton=document.createElement('button');guardianCardsButton.id='guardian-cards-open';guardianCardsButton.className='adventure-control';guardianCardsButton.dataset.uiIcon='🃏';guardianCardsButton.dataset.uiLabel='好友卡';guardianCardsButton.textContent='守護者好友卡';guardianCardsButton.setAttribute('aria-label','守護者好友卡');guardianCardsButton.onclick=()=>expedition.openCards();document.querySelector('.world-actions').append(guardianCardsButton);

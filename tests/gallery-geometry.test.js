@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {galleryWalkable,galleryExit} from '../adventure-gallery.js';
+import {cabinets,fits} from '../adventure-gallery-model.js';
+import {galleryGeometry,cabinetTarget,exhibitBox,exhibitRect} from '../adventure-gallery-art.js';
+import {floorRoute} from '../adventure-floor-route.js';
+import {GALLERY_STYLES} from '../data/gallery-styles.js';
+
+const spawn={x:503,y:627};
+const near=(a,b,label)=>assert(Math.abs(a-b)<1e-6,label+' ('+a+' vs '+b+')');
+const silhouettes=[[0,0,128,128],[3,19,200,36],[52,7,21,185],[7,33,93,101]];
+for(const {id:style} of GALLERY_STYLES){
+ test(style+' – walk to each of nine showcases and return safely to the kitchen',()=>{
+  const walkable=(x,y)=>galleryWalkable(x,y,style);
+  function checkRoute(from,to,label){
+   assert(walkable(from.x,from.y),label+' start');
+   assert(walkable(to.x,to.y),label+' destination');
+   const route=floorRoute(from,to,1024,682,8,walkable);
+   assert(route.length>0,label+' no route');
+   assert.deepEqual(route.at(-1),to,label+' incorrect destination');
+   // The character interpolates between grid centers. Check the legs as
+   // well as their endpoints to catch diagonals cutting into the glass.
+   let prev=from;
+   for(const point of route){
+    const dx=point.x-prev.x,dy=point.y-prev.y,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)));
+    for(let i=1;i<=steps;i++){
+     const x=prev.x+dx*i/steps,y=prev.y+dy*i/steps;
+     assert(walkable(x,y),label+' blocked at '+x+','+y);
+    }
+    prev=point;
+   }
+  }
+  assert.equal(cabinets.length,9);
+  checkRoute(spawn,galleryExit,'direct exit');
+  for(const cabinet of cabinets){
+   const at=cabinetTarget(style,cabinet);
+   checkRoute(spawn,at,'to '+cabinet.id);
+   checkRoute(at,galleryExit,'from '+cabinet.id);
+   checkRoute(galleryExit,at,'return to '+cabinet.id);
+  }
+ });
+ test(style+' – every legal exhibit stays inside its glass bay, centered and resting on the shelf',()=>{
+  let combinations=0;
+  for(const k of cabinets){
+   const [[left,top,right,bottom],,...shelves]=galleryGeometry(style,k.id);
+   assert.equal(shelves.length,k.rows,k.id);
+   assert(left>=0&&right<=1536&&top>=0&&bottom<=1024,k.id);
+   for(let row=0;row<k.rows;row++){
+    const [a,b,base,clearance,slope=0]=shelves[row];
+    const pitch=(b-a)/k.size;
+    for(let size=1;size<=3;size++)for(let slot=0;slot<k.size;slot++){
+     if(!fits(k,slot,row,size,[]))continue;
+     combinations++;
+     const label=[k.id,row,slot,size].join('/');
+     const box=exhibitBox(style,k,{row,slot,size});
+     const x0=a+slot*pitch,x1=x0+size*pitch;
+     near(box.cx,(x0+x1)/2,label);
+     near(box.bottom,base+slope*(box.cx-a)/(b-a),label);
+     assert(box.width>0&&box.width<x1-x0&&box.height>0&&box.height<=clearance,label);
+     assert(box.bottom<=bottom&&box.bottom-clearance>=top,label);
+     if(row>0)assert(box.bottom<shelves[row-1][2]-shelves[row-1][3],label+' row overlap');
+     for(const source of silhouettes){
+      const {x,y,w,h}=exhibitRect(box,source);
+      assert(w>0&&h>0&&x>=left&&x+w<=right&&y>=top&&y+h<=bottom,label);
+      assert(x>x0&&x+w<x1&&y>=box.bottom-clearance-1e-6,label);
+      near(x+w/2,box.cx,label);
+      near(y+h,box.bottom,label);
+      near(w/h,source[2]/source[3],label);
+     }
+    }
+   }
+  }
+  assert.equal(combinations,131);
+ });
+}

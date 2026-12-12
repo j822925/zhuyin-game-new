@@ -77,30 +77,30 @@ export function referenceRoom(style,room){
    top('collection-shell-4',stock+'dining-table',0,0);
  }
  if(room==='bedroom'){
-   section('bedroomRug');ground(rug,690,700);
+   section('bedroomRug');ground(rug,680,702);
    section('bedShelf');wall(shelfPlants,405,215);
    section('wallArt');wall(picture,260,220);
-   section('night');ground(stock+'nightstand',230,460);top('collection-port-11',stock+'nightstand',0,0);
-   section('bed');ground(bed,385,585);
-   section('side');ground('collection-watch-9',565,450);
-   section('mirror');ground('album-looking-glass',695,450);
-   section('library');ground(stock+'bookcase',840,475,7);
-   section('chest');ground('album-trunk',415,680);
-   section('toy');ground('collection-bridge-8',510,675);
-   section('study');ground(desk,925,580,7);ground(seat,795,620,3);top('collection-deep-10',desk,0,-10);
+   section('night');ground(stock+'nightstand',225,460);top('collection-port-11',stock+'nightstand',0,0);
+   section('bed');ground(bed,385,588);
+   section('side');ground('collection-watch-9',567,450);
+   section('mirror');ground('album-looking-glass',705,450);
+   section('library');ground(stock+'bookcase',843,460,7);
+   section('chest');ground('album-trunk',412,678);
+   section('toy');ground('collection-bridge-8',512,692);
+   section('study');ground(desk,986,580,7);ground(seat,895,602,3);if(style!=='moon')top('collection-deep-10',desk,0,-10);
  }
  if(room==='bathroom'){
-   section('bathRug');ground('collection-watch-12',500,700);
+   section('bathRug');ground('collection-watch-12',552,712);
    section('bathArt');wall(picture,320,205);
-   section('bathMirror');wall(mirror,95,300);
-   section('bathLight');wall('wall-sconce',240,235);
-   section('wash');ground(sink,240,565,1);
-   section('toilet');ground(toilet,365,455);
+   section('bathMirror');wall(mirror,95,310);
+   section('bathLight');if(style!=='moon')wall('wall-sconce',240,235);
+   section('wash');ground(sink,240,614,1);
+   section('toilet');ground(toilet,365,465);
    section('bath');ground(tub,625,475);
-   section('bathShelf');wall('wall-towel-shelf',975,250);
-   section('shower');wall(stock+'shower',935,320);ground(stock+'glass-door',965,555,7);
-   section('slats');ground('album-slats',935,690);
-   section('linen');ground('ocean-laundry',880,685);
+   section('bathShelf');wall('wall-towel-shelf',779,221);
+   section('shower');wall(stock+'shower',965,325);ground(stock+'glass-door',975,578,7);
+   section('slats');ground('album-slats',1020,697);
+   section('linen');ground('ocean-laundry',880,673);
    section('towel');wall(({daisy:'wall-towel',ocean:'ocean-towel-bar'})[style]||family+'towel',85,407);
  }
  if(problems.length)throw Error('無法布置 '+style+'/'+room+' '+problems.join(','));

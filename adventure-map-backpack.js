@@ -10,7 +10,7 @@ import {ZONES} from './data/adventure-zones.js';
 import {mediaUrl} from './media-url.js';
 import {relics} from './adventure-gallery-model.js';
 
-const icons={all:'🎒',furniture:'🪑',wallpaper:'🏠',clothes:'👕',bait:'🪱',seeds:'🌱',meal:'🍲',harvest:'🥕',fish:'🐟',card:'🃏',tool:'🪄',relic:'💎'};
+const icons={all:'🎒',furniture:'🪑',wallpaper:'🏠',gallery:'🏛️',clothes:'👕',bait:'🪱',seeds:'🌱',meal:'🍲',harvest:'🥕',fish:'🐟',card:'🃏',tool:'🪄',relic:'💎'};
 const kinds={...TRADE_KINDS,card:'收藏卡',tool:'道具',relic:'展示寶物'};
 const foodFor=i=>i.kind==='meal'?RECIPES[i.id]:i.kind==='harvest'?RAW_FOOD[i.id]:null;
 export function backpackItems(state,{home=false,foodOnly=false}={}){
@@ -87,6 +87,8 @@ export function createMapBackpack({state,art,stop,save,changed,roomChanged,decor
     b.setAttribute('aria-label','吃一份'+name);b.disabled=!!reason;
     tile.append(b);
     if(reason&&!foodIsFull(vitals))tile.querySelector('.food-details').append(element('small',reason));
+   }else if(item.kind==='gallery'){
+    tile.append(element('small','到展示室換風格'));
    }else if(options.home&&!options.browseOnly&&['furniture','wallpaper'].includes(item.kind)&&decorate){
     tile.append(button(item.kind==='furniture'?'布置':'換風格',()=>leaveFor(decorate,item)));
    }else if(options.home&&!options.browseOnly&&wardrobe&&((item.kind==='clothes'&&item.roles?.includes(state().companions.active))||item.kind==='tool'&&state().companions.active==='rabbit')){

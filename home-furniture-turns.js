@@ -58,14 +58,15 @@ function flatView(atlas, cell, turn) {
 export function turnedBounds(art, f, item) {
   if(f.displayModel)return displayBounds(art,f,item);
   const turn = item.turn;
-  if (f.corner || !Number.isInteger(turn) || turn < 0 || turn > 7) return null;
+  if (turn===0 || f.corner || !Number.isInteger(turn) || turn < 0 || turn > 7) return null;
   const atlas = art[f.atlas || 'furniture'];
   const cell = atlas?.cells[f.index];
   if (!cell) return null;
-  const sprite = turn === 0 ? { image: atlas.image, ...cell, ratio: 1 }
-    : f.flat || f.ceiling ? flatView(atlas, cell, turn) : paintedView(f, turn);
+  const sprite = f.flat || f.ceiling ? flatView(atlas, cell, turn) : paintedView(f, turn);
   if (!sprite) return null;
-  const h = f.height / sprite.ratio, w = h * sprite.w / sprite.h;
+  const bed = f.id==='bed'||f.id.endsWith('-bed');
+  const h = Math.min(f.height / sprite.ratio, bed ? 360*sprite.h/sprite.w : Infinity);
+  const w = h * sprite.w / sprite.h;
   const top = f.flat || f.ceiling ? item.y - (f.height + h) / 2 : item.y - h;
   return { x: item.x - w / 2, y: top, w, h, sprite };
 }

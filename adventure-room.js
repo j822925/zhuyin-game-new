@@ -1,4 +1,5 @@
-import {pieceBounds,paintPiece} from './home-piece-art.js';
+import {furnitureAtScale} from './home-spatial-art.js';
+import {pieceBounds,paintPiece,drawMoonWardrobe} from './home-piece-art.js';
 import {furnitureFor} from './data/home-furniture.js';
 import {ROOM_WARDROBE,ROOM_KITCHEN_DOOR,ROOM_BEDROOM_DOOR,WALL_DOOR,furnitureRect} from './adventure-model.js';
 import {wallSide} from './data/home-wall-furniture.js';
@@ -55,13 +56,14 @@ export function drawPaintedRoomShell(c,image,area){
  c.drawImage(rail,610/1586*1280,839/992*800,370/1586*1280,112/992*800);
 }
 export function drawRoomWardrobe(c,style='original',art){
+  if(style==='moon'&&drawMoonWardrobe(c,art,ROOM_WARDROBE.x,ROOM_WARDROBE.y))return;
   const image=art?.wardrobes?.[style];if(!image)return;
-  const {x,y}=ROOM_WARDROBE,height=205,width=image.width/image.height*height;
+  const {x,y}=ROOM_WARDROBE,height=280,width=image.width/image.height*height;
   ellipse(c,x,y+2,width*.45,10,'#59492d24');
   c.drawImage(image,x-width/2,y-height,width,height);
 }
 export function drawFurniture(c,art,item,{alpha=1,outline=null}={}){
-  const f=furnitureFor(item.id),atlas=art[f.atlas||'furniture'];if(!atlas)return;const s=atlas.cells[f.index],height=f.height,width=s.w/s.h*height;
+  const f=furnitureAtScale(furnitureFor(item.id),item),atlas=art[f.atlas||'furniture'];if(!atlas)return;const s=atlas.cells[f.index],height=f.height,width=s.w/s.h*height;
   c.save();c.globalAlpha=alpha;
   if(drawSpatialFurniture(c,art,f,item)){if(outline){const r=furnitureVisualBounds(art,f,item);c.strokeStyle=outline;c.lineWidth=3;c.setLineDash([7,5]);c.strokeRect(r.x,r.y,r.w,r.h);}c.restore();return;}
   if(f.wall){const side=f.ceiling?0:wallSide(item);c.translate(item.x,item.y);if(side)c.transform(.42,side,0,1,0,0);c.drawImage(atlas.image,s.x,s.y,s.w,s.h,-width/2,-height,width,height);if(outline){c.strokeStyle=outline;c.lineWidth=3;c.setLineDash([7,5]);c.strokeRect(-width/2,-height,width,height);}c.restore();return;}

@@ -13,6 +13,7 @@ import {checkoutCart} from '../adventure-cart-model.js';
 import {alignNeighbor} from '../home-neighbor-alignment.js';
 import {cabinets,moveExhibit,galleryLayout} from '../adventure-gallery-model.js';
 import {floorRoute} from '../adventure-floor-route.js';
+import {cabinetTarget} from '../adventure-gallery-art.js';
 import {galleryWalkable,galleryExit} from '../adventure-gallery.js';
 
 function start(){
@@ -53,12 +54,12 @@ test('all cases and the kitchen door are reachable, each wall case stores three 
  assert.equal(cabinets.length,9);assert.equal(cabinets.reduce((n,k)=>n+k.size*k.rows,0),68);
  const start={x:123,y:582};
  for(const k of cabinets){
-   const at=k.approach||{x:k.x,y:k.y+32};
+   const at=cabinetTarget('jade',k);
    for(const [from,to] of [[start,at],[at,galleryExit]]){
      assert(galleryWalkable(to.x,to.y),k.id);
      assert(floorRoute(from,to,1024,682,8,galleryWalkable).length,k.id);
    }
-   if(k.approach){
+   if(k.rows===3){
      const s={furnitureOwned:['workshop-puffin','workshop-clay-vase','workshop-moss-cloche']};
      s.furnitureOwned.forEach((id,row)=>{s.gallery=moveExhibit(s,id,k.id,row,1);assert(s.gallery,id);});
      assert.equal(galleryLayout(JSON.parse(JSON.stringify(s))).length,3);

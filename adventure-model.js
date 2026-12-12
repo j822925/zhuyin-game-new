@@ -1,3 +1,4 @@
+import {mergeGalleryStyles} from './data/gallery-styles.js';
 import {blockedByFurniture} from './home-floor-space.js';
 import {nextFurnitureId} from './furniture-instance.js';
 import {freshRest,sanitizeRest} from './adventure-rest-model.js';
@@ -106,6 +107,7 @@ export function sanitizeState(raw){
   s.groveUnlocked=raw.groveUnlocked===true;
   s.life=sanitizeLife(raw.life);
   s.wallpaperOwned=[...new Set(['original',...(Array.isArray(raw.wallpaperOwned)?raw.wallpaperOwned.filter(id=>WALLPAPERS.some(w=>w.id===id)):[])])];
+  if(raw.galleryStyles)s.galleryStyles=mergeGalleryStyles(raw,raw);
   s.wallpaper=s.wallpaperOwned.includes(raw.wallpaper)?raw.wallpaper:'original';
   s.furnitureOwned=[...new Set([...STARTER_FURNITURE,...(Array.isArray(raw.furnitureOwned)?raw.furnitureOwned.filter(id=>furnitureFor(id)):[])])];
   // Only explicitly wall-snapped furniture moves with the new room shell.
@@ -320,6 +322,17 @@ export function furniturePreviewLayout(state,placement,area='room'){
  const next=plan&&!plan.ok?state:placementState(state,placement.id,placement,area);
  const layout=layoutFor(next,area).filter(p=>p.id!==placement.id).map(p=>({...p}));
  layout.push({...placement,...(plan?.ok?plan.position:{})});return layout;
+}
+// Keep the painted position and the interactive hit box in the same room
+// coordinates. Nothing from this transient projection reaches saved layouts.
+export function visibleHomeLayout(state,placement,area){
+ const visible=furniturePreviewLayout(state,placement,area);
+ for(const item of visible)item.area=area;
+ for(const item of visible)if(item.on){
+  const pos=attachedPosition(item,visible,FURNITURE);
+  if(pos)Object.assign(item,pos);
+ }
+ return visible;
 }
 export function canReachInterior(state,player,area='room'){
  const checker=(x,y)=>roomWalkable(x,y,state,area);

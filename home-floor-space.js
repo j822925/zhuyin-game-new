@@ -43,6 +43,11 @@ export function footprint(f,p){
    const depth=Math.max(40,f.fh);
    return [rect(p.x-width/2,p.y-depth,width,depth)];
  }
+ if(f.id==='bed'||f.id.endsWith('-bed')){
+   const t=effectiveTurn(p),half=t%2?134:120,depth=t%4===0?171:145;
+   return [rect(p.x-half,p.y-depth,2*half,depth-3)];
+ }
+ if(f.id.endsWith('-tub')&&effectiveTurn(p)===0)return [rect(p.x-144,p.y-91,288,90)];
  if(f.small&&f.height<25)return [];
  if(f.id==='moon-table')return [rect(p.x-91,p.y-64,182,62)];
  if(f.id==='collection-moon-display-cabinet'&&p.mount==='back')return [rect(p.x-113,p.y-62,226,62)];

@@ -13,14 +13,30 @@ export function scaleHomeFurniture(f){
  if(f.id==='lamp'||f.role==='lamp'||f.id==='fox-lamp')height=206;
  // The illustration covers the seating area. The floor anchor stays unchanged
  // so an older rug placed close to a wall is still a valid placement.
- if(f.flat&&/(^|-)rug$/.test(f.id))height=Math.max(248,height);
+ if(f.flat&&f.fw>=200&&/(^|-)rug$/.test(f.id))height=Math.max(248,height);
  if(f.id.startsWith('plush-')){height=48;small=true;}
  const sizes={'moon-lamp':62,'ocean-play':56,'honey-play':50,'deep-lamp':64,'port-radio':54,'port-toaster':45,'gift-port':65,'gift-sand':48,'gift-stone':45,'gift-bud':58,'gift-shell':46,'gift-deep':62,'bud-daisies':62};
  if(sizes[f.id]){height=sizes[f.id];small=true;}
- if(!small&&!f.wall){if(f.id==='plant'||f.id.endsWith('-plant'))height=139;if(f.id.endsWith('-bed')||f.id==='bed')height=Math.min(height,185);}
+ if(!small&&!f.wall){if(f.id==='plant'||f.id.endsWith('-plant'))height=139;if(f.id.endsWith('-bed')||f.id==='bed')height=f.id==='moon-bed'?356:303;}
+ if(f.id.endsWith('-tub'))height=f.style==='moon'?241:203;
+ if(f.id.endsWith('-toilet'))height=f.style==='moon'?186:162;
+ if(f.id.endsWith('-glass-door'))height=314;
+ if(f.id.endsWith('-shower'))height=222;
+ if(f.id.endsWith('-sink')||f.id==='ocean-vanity')height=186;
+ if(f.id==='moon-complete-fridge')height=279;
+ if(f.id==='collection-moon-display-cabinet')height=350;
+ if(f.id==='album-trunk')height=112;
+ if(f.id==='collection-watch-12')height=195;
  const ratio=height/f.height;
  return {...f,height,...(small?{small:true,fw:Math.max(20,Math.round(f.fw*ratio)),fh:Math.max(12,Math.round(f.fh*ratio))}:{})};
 }
+// Top lip measured in room units from the painted cabinet's upper edge.
+// Fixed books, flowers and the carved pediment extend above the usable deck.
+const counterLip={
+ 'honey-cabinet':45,'ocean-cabinet':51,'berry-cabinet':49,
+ 'daisy-complete-cabinet':17,'moon-complete-cabinet':17,'fox-complete-cabinet':54,
+ 'display-honey-low-cabinet':43,'honey-pantry':18
+};
 export function furnitureSurfaces(f,host){
  if(!f||f.small||f.flat||f.cooking)return [];
  if(f.displayModel)return DISPLAY_TYPES[f.displayModel].levels.map((level,index)=>({
@@ -35,12 +51,21 @@ export function furnitureSurfaces(f,host){
  const levels=f.surfaceLevels||(kind==='shelf'?[.72,.45,.18]:kind==='cabinet'?[.82]:kind==='sofa'?[.27]:[.6]);
  return levels.map((level,i)=>{
   const surface={name:kind==='shelf'?['上層','中層','下層'][i]:kind==='sofa'?'座墊':'檯面',dy:-Math.round(f.height*level),width:f.surfaceWidth??Math.max(40,f.fw*(kind==='sofa'?.6:.72)),kind,depth:kind==='cabinet'?furnitureWallDepth(f):0};
+  // These fronts are still painted horizontally against either side wall.
+  // Their tops are centered; retreating half a cabinet depth puts the first
+  // ornament beyond the lip on the narrower units.
+  if(['tv-stand','nightstand','bath-cabinet'].includes(f.role)||f.id==='honey-pantry')surface.depth=0;
+  const lip=f.role==='bath-cabinet'?13:counterLip[f.id];
+  if(lip){surface.turnDy=surface.dy;surface.dy=-f.height+lip;}
   if(spatialRole(f)==='base'){const scale=f.height/125,length=f.surfaceWidth||f.fw;surface.nativeSide={dx:-HOME_FLOOR.sideSlope*length/2+12.2*scale,dy:length/2-171.1*scale,width:80*scale,axis:{x:.914,y:-1}};if(NATIVE_CABINET_LANDMARKS_BY_STYLE[f.style])surface.nativeCabinet=f;}
   if(spatialRole(f)==='bookcase')surface.nativeShelf={f,index:i};
   return host?surfaceForHost(host,surface):surface;
  });
 }
 export function surfaceForHost(host,surface){
+ if(host?.area==='bedroom'&&surface.nativeShelf?.f.id==='collection-moon-bookcase'&&[1,7].includes(host.turn)){
+  return {...surface,dy:[-162,-112,-63][surface.nativeShelf.index],levelShelf:true};
+ }
  if(Number.isInteger(host?.turn))return surface;
  const shelf=surface?.nativeShelf&&nativeBookcaseGeometry(surface.nativeShelf.f,host)?.shelves[surface.nativeShelf.index];
  if(shelf)return {...surface,dx:shelf.x-host.x,dy:shelf.y-host.y,width:shelf.physicalWidth,physicalWidth:shelf.physicalWidth,projectedSpan:shelf.projectedSpan,axis:shelf.axis,nativeCabinetProjection:true,nativeSideSurface:true,depth:0};
@@ -57,12 +82,36 @@ export function surfaceForHost(host,surface){
  return {...surface,...surface.nativeSide,dx:surface.nativeSide.dx*sign,physicalWidth:surface.physicalWidth||surface.width,projectedSpan:surface.nativeSide.width,depth:0,nativeSideSurface:true};
 }
 export function surfaceItemWidth(f,item,host,surface){const effective=surfaceForHost(host,surface),facing=item?.facing??host.facing;if(effective.nativeCabinetProjection)return f?.fw||20;return (f?.fw||20)*(effective.nativeSideSurface&&['left','right'].includes(facing)?.45:1);}
+// The end-on view shows a shallow horizontal strip of worktop. Project the
+// available length across that strip rather than stacking all props on one x.
+function endOnCounter(host,surface){
+ return (host.turn===2||host.turn===6)&&surface.kind==='cabinet'&&surface.width>=160&&!surface.displayPiece;
+}
 export function surfaceAnchor(host,surface){
+ if(endOnCounter(host,surface))return {x:host.x,y:host.y+surface.dy-10};
  if(surface.displayPiece){const {halfY}=displayProjection(surface.displayPiece,host);return {x:host.x,y:host.y-halfY+surface.dy};}
- if(Number.isInteger(host.turn)){const a=host.turn*Math.PI/4,x=surface.dx||0,z=surface.wing?14:0;return {x:host.x+x*Math.cos(a)+z*Math.sin(a),y:host.y+surface.dy-.34*x*Math.sin(a)+.34*z*Math.cos(a)};}surface=surfaceForHost(host,surface);const mirror=host.mount==='corner-right'?-1:1,sign=host.mount==='left'||(surface.wing&&host.mount==='corner-left')?1:host.mount==='right'||(surface.wing&&host.mount==='corner-right')?-1:0;return {x:host.x+(surface.dx||0)*mirror-sign*(surface.depth||0)/2,y:host.y+surface.dy};}
+ if(Number.isInteger(host.turn)){const a=host.turn*Math.PI/4,x=surface.dx||0,z=surface.wing?14:0;return {x:host.x+x*Math.cos(a)+z*Math.sin(a),y:host.y+(host.turn&&surface.turnDy!=null?surface.turnDy:surface.dy)-.34*x*Math.sin(a)+.34*z*Math.cos(a)};}surface=surfaceForHost(host,surface);const mirror=host.mount==='corner-right'?-1:1,sign=host.mount==='left'||(surface.wing&&host.mount==='corner-left')?1:host.mount==='right'||(surface.wing&&host.mount==='corner-right')?-1:0;return {x:host.x+(surface.dx||0)*mirror-sign*(surface.depth||0)/2,y:host.y+surface.dy};}
 function surfaceAxis(host,surface){
+ if(surface.levelShelf)return {x:.8,y:0};
  if(surface.displayPiece)return displayProjection(surface.displayPiece,host).axis;
- if(Number.isInteger(host.turn)){const a=host.turn*Math.PI/4+(surface.wing?Math.PI/2:0);return {x:Math.cos(a),y:-.34*Math.sin(a)};}surface=surfaceForHost(host,surface);if(surface.axis)return {x:surface.axis.x*((surface.nativeCabinetProjection?host.facing==='right':['right','corner-right'].includes(host.mount))?-1:1),y:surface.axis.y};if(surface.wing)return {x:host.mount==='corner-right'?-HOME_FLOOR.sideSlope:HOME_FLOOR.sideSlope,y:-1};if(host.mount==='corner-left')return {x:1,y:0};if(host.mount==='corner-right')return {x:-1,y:0};return surfaceVector(host);}
+ if(Number.isInteger(host.turn)){
+  const a=host.turn*Math.PI/4+(surface.wing?Math.PI/2:0);
+  if(endOnCounter(host,surface)){
+   const sign=host.turn===2?1:-1;
+   return {x:.42*sign,y:-.045*sign};
+  }
+  return {x:Math.cos(a),y:-.34*Math.sin(a)};
+ }
+ surface=surfaceForHost(host,surface);
+ if(surface.axis)return {x:surface.axis.x*((surface.nativeCabinetProjection?host.facing==='right':['right','corner-right'].includes(host.mount))?-1:1),y:surface.axis.y};
+ if(surface.wing)return {x:host.mount==='corner-right'?-HOME_FLOOR.sideSlope:HOME_FLOOR.sideSlope,y:-1};
+ if(host.mount==='corner-left')return {x:1,y:0};
+ if(host.mount==='corner-right')return {x:-1,y:0};
+ // No calibrated side painting: the visible counter still runs horizontally.
+ // Preserve the left/right order of old placements as seen on screen.
+ if(surface.kind==='cabinet'&&['left','right'].includes(host.mount))return {x:host.mount==='right'?-1:1,y:0};
+ return surfaceVector(host);
+}
 export function surfaceOffsetAt(host,surface,point){const v=surfaceAxis(host,surface),a=surfaceAnchor(host,surface);return ((point.x-a.x)*v.x+(point.y-a.y)*v.y)/(v.x*v.x+v.y*v.y);}
 export function surfaceDistance(host,surface,point){surface=surfaceForHost(host,surface);const v=surfaceAxis(host,surface),a=surfaceAnchor(host,surface),offset=Math.max(-surface.width/2,Math.min(surface.width/2,surfaceOffsetAt(host,surface,point)));return Math.hypot(point.x-a.x-offset*v.x,point.y-a.y-offset*v.y);}
 export function attachedPosition(item,layout,catalog){

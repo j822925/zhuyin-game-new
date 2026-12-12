@@ -1,67 +1,103 @@
-import {DISPLAY_TYPES,DISPLAY_PITCH,DISPLAY_FRAME} from './data/home-displays.js';
-import {DISPLAY_ATLASES} from './data/home-display-atlases.js';
-import {cabinets} from './adventure-gallery-model.js';
-
-export async function loadCasePictures(){
- const pictures=new Map();
- await Promise.allSettled([...new Set(cabinets.map(k=>k.art))].map(async id=>{
-   for(let attempt=0;attempt<2;attempt++){
-     const img=new Image();img.src=DISPLAY_ATLASES[id].src;
-     try{await img.decode();pictures.set(id,img);break;}catch{/* Use the shelf outline if offline. */}
-   }
- }));
- return pictures;
+// Source images share a 1536 x 1024 camera, but NOT a common shelf grid.
+// Each row is measured on the glass interior [left,right,base,clear height,slope].
+// Cabinet IDs stay fixed so switching styles never changes the saved collection.
+const rooms={
+ jade:{
+  main:[[614,405,937,554],[774,598],[660,894,477,43]],
+  rack:[[213,405,567,537],[428,585],[308,532,491,29],[257,530,453,25]],
+  window:[[980,405,1335,537],[1110,585],[1019,1255,491,29],[1019,1292,453,25]],
+  left:[[157,475,307,670],[350,617],[185,292,592,41,-38]],
+  right:[[1256,475,1416,670],[1205,618],[1278,1390,555,41,37]],
+  acorn:[[252,638,646,869],[440,916],[300,592,783,42],[300,592,727,35]],
+  berry:[[908,638,1317,869],[1110,916],[960,1256,783,42],[960,1256,727,35]],
+  'wall-left':[[238,132,540,392],[417,582],[275,497,352,51],[275,497,290,49],[275,497,232,44]],
+  'wall-right':[[1014,132,1311,392],[1120,582],[1055,1274,352,51],[1055,1274,290,49],[1055,1274,232,44]]
+ },
+ lavender:{
+  main:[[614,430,927,581],[772,617],[662,882,517,50]],
+  rack:[[235,430,594,570],[415,615],[273,557,524,30],[278,557,485,30]],
+  window:[[943,430,1296,570],[1125,615],[978,1255,524,30],[981,1257,485,30]],
+  left:[[108,483,271,696],[320,626],[173,255,628,39,-48]],
+  right:[[1269,483,1459,716],[1205,629],[1282,1377,578,40,55]],
+  acorn:[[171,679,620,915],[410,958],[224,563,837,39],[224,563,786,37]],
+  berry:[[922,679,1372,915],[1130,958],[977,1312,837,39],[977,1312,786,37]],
+  'wall-left':[[220,128,548,411],[413,612],[270,502,391,55],[270,502,320,57],[270,502,253,49]],
+  'wall-right':[[992,128,1314,411],[1117,612],[1041,1268,391,55],[1041,1268,320,57],[1041,1268,253,49]]
+ },
+ pearl:{
+  main:[[594,426,953,573],[771,608],[644,898,502,32]],
+  rack:[[269,420,570,547],[433,593],[309,537,505,28],[309,537,467,26]],
+  window:[[971,420,1278,547],[1104,593],[1007,1245,505,28],[1007,1245,467,26]],
+  left:[[171,523,327,693],[374,621],[195,305,630,33,-35]],
+  right:[[1225,523,1404,693],[1178,621],[1250,1370,595,33,35]],
+  acorn:[[308,639,666,850],[482,899],[340,624,771,28],[340,624,731,30]],
+  berry:[[889,639,1253,850],[1068,899],[935,1215,771,28],[935,1215,731,30]],
+  'wall-left':[[249,110,552,398],[425,599],[295,507,372,47],[295,507,316,44],[295,507,259,44]],
+  'wall-right':[[989,110,1294,398],[1108,599],[1037,1248,372,47],[1037,1248,316,44],[1037,1248,259,44]]
+ }
+};
+export const galleryGeometry=(style,id)=>(rooms[style]||rooms.jade)[id];
+export function exhibitBox(style,k,p){
+ const [a,b,y,height,slope=0]=galleryGeometry(style,k.id)[p.row+2];
+ const pitch=(b-a)/k.size,t=(p.slot+p.size/2)/k.size;
+ return {cx:a+t*(b-a),bottom:y+slope*t,width:pitch*p.size-5,height};
 }
-const shape=k=>DISPLAY_TYPES[k.art.split('-').at(-1)];
-export function caseHeight(k){
- const f=shape(k),scale=k.w/f.width;
- return (f.height+DISPLAY_PITCH*f.depth+(k.rows===1?67:0))*scale;
+export function cabinetTarget(style,k){
+ const [x,y]=galleryGeometry(style,k.id)[1];
+ return {x:x/1.5,y:Math.max(600,y)/1.5};
 }
-export function drawCase(c,k,placements,images,ghost,cases){
- const f=shape(k),scale=k.w/f.width,back=k.y-DISPLAY_PITCH*f.depth*scale/2;
- const image=cases?.get(k.art),cell=DISPLAY_ATLASES[k.art].cells[0];
- const glass=k.rows===1,left=k.x-k.w/2,usable=k.w-18*scale;
- c.save();
- if(!k.approach){
-   const shadow=c.createRadialGradient(0,0,0,0,0,1);
-   shadow.addColorStop(0,'rgba(83,47,21,.36)');shadow.addColorStop(1,'rgba(83,47,21,0)');
-   c.save();c.translate(k.x,k.y-3);c.scale(k.w*.68,15*scale);
-   c.fillStyle=shadow;c.fillRect(-1,-1,2,2);c.restore();
+export function cabinetAt(style,k,x,y){
+ const [l,t,r,b]=galleryGeometry(style,k.id)[0];
+ return x*1.5>=l&&x*1.5<=r&&y*1.5>=t&&y*1.5<=b;
+}
+// Cache actual opaque bounds. Many thumbnails contain padding, long tails or
+// handles. Fit to glass on both axes, align the bottom pixel with the shelf.
+const bounds=new WeakMap();
+export function imageContent(image){
+ if(bounds.has(image))return bounds.get(image);
+ const w=image.naturalWidth||image.width,h=image.naturalHeight||image.height;
+ let box=[0,0,w,h];
+ try{
+  const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;
+  const c=tmp.getContext('2d',{willReadFrequently:true});c.drawImage(image,0,0);
+  const pixels=c.getImageData(0,0,w,h).data;
+  let x0=w,x1=-1,y0=h,y1=-1;
+  for(let i=0;i<w*h;i++)if(pixels[i*4+3]>48){
+   const x=i%w,y=Math.floor(i/w);
+   x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+  }
+  if(x1>=x0)box=[x0,y0,x1-x0+1,y1-y0+1];
+ }catch{/* Browser cross-origin restrictions: the complete sprite still fits. */}
+ bounds.set(image,box);return box;
+}
+export function exhibitRect(box,source){
+ const [, ,sw,sh]=source,scale=Math.min(box.width/sw,box.height/sh);
+ const w=sw*scale,h=sh*scale;
+ return {x:box.cx-w/2,y:box.bottom-h,w,h};
+}
+export function drawCase(ctx,k,placed,images,preview,style,selected){
+ const [l,t,r,b]=galleryGeometry(style,k.id)[0];
+ if(selected===k.id){
+   ctx.save();ctx.lineWidth=4;ctx.strokeStyle='#ffefae';ctx.shadowBlur=8;ctx.shadowColor='#76521a';
+   ctx.beginPath();ctx.roundRect(l-2,t-2,r-l+4,b-t+4,18);ctx.stroke();ctx.restore();
  }
- if(k.approach){c.shadowColor='#48301e70';c.shadowOffsetY=5;c.shadowBlur=8;}
- if(image)c.drawImage(image,cell.x,cell.y,cell.w,cell.h,k.x-DISPLAY_FRAME.w*scale/2,k.y-(DISPLAY_FRAME.h-5)*scale,DISPLAY_FRAME.w*scale,DISPLAY_FRAME.h*scale);
- else{
-   c.fillStyle='#98704d';c.fillRect(left,back-f.height*scale,k.w,f.height*scale);
-   c.fillStyle='#f4d7a7';
-   for(let row=0;row<=k.rows;row++)c.fillRect(left,back-f.height*scale*row/k.rows,k.w,4);
+ for(const p of placed)if(p.caseId===k.id){
+   const box=exhibitBox(style,k,p),image=images.get(p.id);if(!image)continue;
+   const source=imageContent(image),{x,y,w,h}=exhibitRect(box,source);
+   ctx.save();
+   ctx.fillStyle='rgba(85,43,18,.29)';ctx.beginPath();ctx.ellipse(box.cx,box.bottom,w*.46,1.9,0,0,2*Math.PI);ctx.fill();
+   if(p===preview){ctx.shadowBlur=9;ctx.shadowColor='#ffffa3';ctx.strokeStyle='#f9ffad';ctx.lineWidth=2;ctx.strokeRect(x-2,y-2,w+4,h+4);}
+   ctx.drawImage(image,...source,x,y,w,h);
+   ctx.restore();
  }
- c.shadowColor='transparent';c.shadowOffsetY=0;c.shadowBlur=0;
- if(glass){
-   const bottom=back-f.height*scale,top=bottom-60*scale;
-   const glaze=c.createLinearGradient(left,top,left+k.w,bottom);
-   for(const [pos,col] of [[0,'#72afb747'],[.13,'#fffef7a5'],[.22,'#b8e1e72a'],[.79,'#cff2ef3a'],[1,'#7fa4a54a']])glaze.addColorStop(pos,col);
-   c.fillStyle=glaze;c.strokeStyle='rgba(124,148,133,.76)';c.lineWidth=1.2;
-   c.fillRect(left+4*scale,top,k.w-8*scale,bottom-top);c.strokeRect(left+4*scale,top,k.w-8*scale,bottom-top);
-   c.strokeStyle='rgba(255,249,224,.9)';c.beginPath();c.moveTo(left+8*scale,top+3);c.lineTo(left+19*scale,top+3);c.lineTo(left+8*scale,top+24*scale);c.stroke();
-   c.fillStyle='#956a42';c.fillRect(left+2*scale,top-2*scale,k.w-4*scale,5*scale);
-   c.fillStyle='#f8d592';c.fillRect(left+3*scale,top-scale,k.w-6*scale,2*scale);
-   for(const x of [left+4*scale,left+k.w-4*scale]){
-     c.fillStyle='#a97342';c.beginPath();c.arc(x,top,4*scale,0,Math.PI*2);c.fill();
-     c.fillStyle='#ffe3a9';c.beginPath();c.arc(x-scale,top-scale,2*scale,0,Math.PI*2);c.fill();
-   }
- }else if(image){
-   for(const level of f.levels){
-     const y=k.y-level*scale;
-     c.fillStyle='#73451f88';c.fillRect(left,y+4*scale,k.w,1.6*scale);
-     c.fillStyle='#fff0cdba';c.fillRect(left+scale,y,k.w-2*scale,1.4*scale);
-   }
- }
- for(const p of placements.filter(p=>p.caseId===k.id)){
-   const im=images.get(p.id);if(!im)continue;
-   const y=back-(glass?f.height:f.levels[f.levels.length-1-p.row])*scale;
-   const width=Math.min(p.size*usable/k.size-2,scale*(glass?64:57));
-   const cx=k.x-usable/2+(p.slot+p.size/2)*usable/k.size;
-   c.globalAlpha=p===ghost?.72:1;c.drawImage(im,cx-width/2,y-width+1,width,width);
- }
- c.restore();
+}
+// Front showcases occlude a player walking behind them. Retrace their counter
+// and feet rather than clipping the entire lower half of the screen.
+export function maskCounter(ctx,style,k,bg){
+ const [l,t,r,b]=galleryGeometry(style,k.id)[0],inset=(r-l)*.13;
+ ctx.save();ctx.beginPath();ctx.moveTo(l+inset,t+2);ctx.lineTo(r-inset,t+2);
+ ctx.quadraticCurveTo(r-11,t+2,r-7,t+40);
+ ctx.lineTo(r-7,b-27);ctx.lineTo(r-inset,b-5);ctx.lineTo(l+inset,b-5);
+ ctx.lineTo(l+7,b-27);ctx.lineTo(l+7,t+40);ctx.quadraticCurveTo(l+11,t+2,l+inset,t+2);ctx.clip();
+ ctx.drawImage(bg,0,0,1536,1024);ctx.restore();
 }
