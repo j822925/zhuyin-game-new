@@ -23,7 +23,7 @@ function start(){
 test('every guide uses real available items and positions retained by a reload',()=>{
  for(const {id:style} of HOME_STYLES)for(const room of Object.keys(REFERENCE_ROOMS)){
    const p=referenceRoom(style,room),s=start();
-   assert(existsSync(new URL('../assets/home-guides-20261212/'+style+'-'+room+'.webp',import.meta.url)));
+   assert(existsSync(new URL(room==='corner'?'../assets/home-guides-20261212/'+style+'-corner.webp':'../assets/home-album-v1/'+style+'.webp',import.meta.url)));
    for(const id of p.items){
      if(s.furnitureOwned.includes(id))continue;
      const shop=ZONE_SHOPS.find(z=>z.products.some(i=>i.kind==='furniture'&&i.id===id))?.id||'furniture';

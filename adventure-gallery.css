@@ -28,3 +28,22 @@
 .reference-layout>img{width:100%;border-radius:12px;aspect-ratio:8/5;object-fit:contain;background:#eae2d3}.reference-layout ul{list-style:none;padding:0;margin:0}
 .reference-layout li{padding:6px 0;border-bottom:1px solid #ddd3c0}.reference-layout small{display:block}
 @media(max-width:680px){.reference-layout{display:block}.reference-layout section{margin-top:10px}.reference-layout ul{display:grid;grid-template-columns:1fr 1fr;gap:6px}}
+
+.home-reference{width:min(1240px,96vw);max-height:95dvh;padding:clamp(10px,1.4vw,20px);overscroll-behavior:contain}
+.home-reference header{position:sticky;top:0;z-index:1;background:#fff8e9}
+.home-reference nav,.home-reference footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.home-reference footer{justify-content:center;margin:8px 0 0}
+.home-reference p{margin:6px 0;line-height:1.5;font-size:15px;text-align:center}
+.home-reference .album-primary{color:white;background:#305846;font-weight:bold}
+.reference-layout{grid-template-columns:minmax(0,1fr) clamp(218px,26vw,320px);gap:12px}
+.reference-layout>canvas{display:block;width:100%;height:auto;max-height:clamp(155px,calc(94dvh - 228px),760px);object-fit:contain;border-radius:10px}
+.reference-layout section{min-width:0}
+.reference-layout ul{display:block;max-height:calc(92dvh - 260px);min-height:150px;overflow:auto;overscroll-behavior:contain}
+.reference-layout li{display:flex;gap:8px;align-items:center;font-size:16px}
+.reference-layout li canvas{width:62px;height:auto;flex:none}
+.reference-layout small{font-size:13px;color:#675539;line-height:1.6}
+.album-overview,.album-zoom .reference-layout{display:block}
+.album-overview section,.album-zoom .reference-layout section,.album-zoom nav,.album-zoom p{display:none}
+.album-overview>canvas{max-height:calc(95dvh - 214px);width:auto;max-width:100%;margin:auto;cursor:zoom-in}
+.album-zoom .reference-layout>canvas{max-height:calc(95dvh - 150px)}
+@media(max-width:680px){.reference-layout{display:block}.reference-layout ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));max-height:27dvh}.reference-layout li canvas{width:46px}.home-reference footer{position:sticky;bottom:0;background:#fff8e9;padding:4px 0}.home-reference h2{font-size:17px}.home-reference label{font-size:14px}.home-reference button,.home-reference select{padding:4px 8px}.album-overview>canvas{width:100%;max-height:none}}

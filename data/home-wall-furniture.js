@@ -14,14 +14,14 @@ export function wallPosition(p,f=null,area='room'){
 }
 function wallAnchor(p,f,area){
  const side=wallSide(p),x=Math.round(p.x/5)*5,y=Math.round(p.y/5)*5;
- if(f?.ceiling)return {x:Math.max(220+f.fw/2,Math.min(1060-f.fw/2,x)),y:Math.max(f.height+30,Math.min(200,y)),...(p.facing?{facing:p.facing}:{})};
+ if(f?.ceiling)return {x:Math.max(220+f.fw/2,Math.min(1060-f.fw/2,x)),y:Math.max(f.height+(f.id==='collection-port-6'?0:30),Math.min(200,y)),...(p.facing?{facing:p.facing}:{})};
  if(side){const limits=sideLimits(f,side<0?'left':'right',area),bottom=Math.max(limits.min,Math.min(limits.max,y)),center=side<0?floorWallX(bottom+WALL_HANG_HEIGHT)+wallMountDepth(f):floorWallRightX(bottom+WALL_HANG_HEIGHT)-wallMountDepth(f);return {x:Math.round(center/5)*5,y:bottom,mount:side<0?'left':'right',facing:side<0?'left':'right'};}
  const half=(f?.fw||60)/2,minX=Math.ceil((HOME_FLOOR.left+half)/5)*5,maxX=Math.floor((HOME_FLOOR.right-half)/5)*5,minY=Math.ceil(((f?.height||60)+45)/5)*5;
  return {x:Math.max(minX,Math.min(maxX,x)),y:Math.max(minY,Math.min(HOME_FLOOR.back-10,y)),mount:'back',facing:'front'};
 }
 export function wallPlacementValid(f,p,area){
  if(!Number.isFinite(p?.x)||!Number.isFinite(p?.y))return false;
- if(f.ceiling)return p.x-f.fw/2>=220&&p.x+f.fw/2<=1060&&p.y-f.height>=30&&p.y<=200;
+ if(f.ceiling)return p.x-f.fw/2>=220&&p.x+f.fw/2<=1060&&p.y-f.height>=(f.id==='collection-port-6'?0:30)&&p.y<=200;
  const side=wallSide(p);
  if(side){
   const legacy=p.x>=(side<0?140:1100)&&p.x<=(side<0?180:1140)&&p.y>=220&&p.y<=470;

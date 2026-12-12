@@ -1,3 +1,4 @@
+import {ALBUM_ART,ALBUM_FURNITURE} from './home-album-products.js';
 import {furnitureProductId} from '../furniture-instance.js';
 import {FARM_CROP_ART} from './farm-crop-art.js';
 import {priceFurniture} from '../adventure-economy.js';
@@ -29,7 +30,7 @@ export const HOME_STYLES=[...EXTRA_STYLES,
 ];
 import {CLASS_FURNITURE} from './guided-rewards.js';
 import {CLASS_ART} from './guided-prize-art.js';
-export const HOME_ATLASES={...Object.fromEntries(Object.entries(DISPLAY_ATLASES).map(([key,v])=>[key,v.src])),...Object.fromEntries(Object.entries(CLASS_ART).map(([key,v])=>[key,v.src])),...EXTRA_ATLASES,extraCrops:FARM_CROP_ART.extraCrops.src,
+export const HOME_ATLASES={albumFurniture:ALBUM_ART.albumFurniture.src,...Object.fromEntries(Object.entries(DISPLAY_ATLASES).map(([key,v])=>[key,v.src])),...Object.fromEntries(Object.entries(CLASS_ART).map(([key,v])=>[key,v.src])),...EXTRA_ATLASES,extraCrops:FARM_CROP_ART.extraCrops.src,
  ...Object.fromEntries(Object.entries(HOME_COLLECTION_ART).map(([key,v])=>[key,v.src])),
  ...Object.fromEntries(Object.entries(COLLECTION_ZONE_ART).map(([key,v])=>[key,v.src])),
  ...Object.fromEntries(Object.entries(COLLECTION_FOOD_ART).map(([key,v])=>[key,v.src])),
@@ -75,6 +76,7 @@ export const FURNITURE=[
  ...SPATIAL_FURNITURE,
  ...COLLECTION_ZONE_FURNITURE,
  ...WORKSHOP_FURNITURE,
+ ...ALBUM_FURNITURE,
  ...DISPLAY_CASES,
 ]).map(priceFurniture).map(f=>f.id==='daisy-complete-toilet'?{...f,starter:true,price:0}:f).map(scaleHomeFurniture);
 export const STARTER_FURNITURE=FURNITURE.filter(f=>f.starter).map(f=>f.id);

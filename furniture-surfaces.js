@@ -5,10 +5,19 @@ import {nativeCabinetGeometry,nativeBookcaseGeometry,NATIVE_CABINET_LANDMARKS_BY
 // Coordinates are room units, shared by drawing, hit testing and durable saves.
 export function scaleHomeFurniture(f){
  let height=f.height,small=false;
+ if(f.id==='collection-port-1')height=122;
+ // Keep reachability and the footprint of purchased pieces. These are visual
+ // heights for stand-alone objects, without the catalogue's attached cushions.
+ if(f.role==='display-cabinet')height=258;
+ if(f.id==='sofa'||f.id.endsWith('-sofa'))height=Math.max(height,198);
+ if(f.id==='lamp'||f.role==='lamp'||f.id==='fox-lamp')height=206;
+ // The illustration covers the seating area. The floor anchor stays unchanged
+ // so an older rug placed close to a wall is still a valid placement.
+ if(f.flat&&/(^|-)rug$/.test(f.id))height=Math.max(248,height);
  if(f.id.startsWith('plush-')){height=48;small=true;}
  const sizes={'moon-lamp':62,'ocean-play':56,'honey-play':50,'deep-lamp':64,'port-radio':54,'port-toaster':45,'gift-port':65,'gift-sand':48,'gift-stone':45,'gift-bud':58,'gift-shell':46,'gift-deep':62,'bud-daisies':62};
  if(sizes[f.id]){height=sizes[f.id];small=true;}
- if(!small&&!f.wall){if(f.id==='plant'||f.id.endsWith('-plant'))height=90;if(f.id.endsWith('-bed')||f.id==='bed')height=Math.min(height,185);}
+ if(!small&&!f.wall){if(f.id==='plant'||f.id.endsWith('-plant'))height=139;if(f.id.endsWith('-bed')||f.id==='bed')height=Math.min(height,185);}
  const ratio=height/f.height;
  return {...f,height,...(small?{small:true,fw:Math.max(20,Math.round(f.fw*ratio)),fh:Math.max(12,Math.round(f.fh*ratio))}:{})};
 }

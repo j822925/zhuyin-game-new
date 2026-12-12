@@ -1,3 +1,4 @@
+import {albumHit} from './home-album-art.js';
 import {createTravelParty,createFootTrail} from './adventure-travel-party.js';
 import {loadDialogueStyle} from './adventure-dialogue.js';
 import {farewellParty} from './adventure-party-art.js';
@@ -335,7 +336,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(scene.area==='island'){tapIsland(at);return;}
   if(scene.area==='grove'){const hit=[...(scene.encounters||[])].reverse().find(m=>m.visible&&Math.abs(at.x-m.x)<48&&at.y<m.y+12&&at.y>m.y-(m.level===2?120:100));if(hit){if(!PAINTED_ISLAND||Math.hypot(hit.x-scene.player.x,hit.y-scene.player.y)<=145)startBattle(hit);else walkTo({x:hit.x,y:hit.y+25});return;}}
   if(scene.editing){
-    if(!scene.placement){const hit=[...layoutFor(state,scene.area)].sort((a,b)=>b.y-a.y).find(item=>{const f=furnitureFor(item.id),r=furnitureVisualBounds(art,f,item);return at.x>=r.x&&at.x<=r.x+r.w&&at.y>=r.y&&at.y<=r.y+r.h;});if(hit)selectFurniture(hit.id);return;}
+    if(!scene.placement){const selected=albumHit(art,scene.area,at);if(selected){selectFurniture(selected);return;}const hit=[...layoutFor(state,scene.area)].sort((a,b)=>b.y-a.y).find(item=>{const f=furnitureFor(item.id),r=furnitureVisualBounds(art,f,item);return at.x>=r.x&&at.x<=r.x+r.w&&at.y>=r.y&&at.y<=r.y+r.h;});if(hit)selectFurniture(hit.id);return;}
     decorPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);moveFurniture(at);return;
   }
   walkTo(at);
@@ -373,7 +374,7 @@ document.querySelector('.world-actions').prepend(bag);
 function openEmbeddedBag(options){openBackpack('',options);}
 function openBackpack(notice='',options={}){
   if(!scene||switching||scene.editing||visitedMap?.busy||(shop?.busy&&!options.embedded))return;
-  backpack??=createMapBackpack({state:()=>state,art:()=>art,stop:stopMoving,save,changed:renderState,
+  backpack??=createMapBackpack({state:()=>state,art:()=>art,stop:stopMoving,save,changed:renderState,roomChanged:renderArea,
     decorate:item=>decor.openItem(item),wardrobe:()=>openWardrobe(true),cards:item=>expedition.openCards(item.id)});
   backpack.open({home:isInterior(scene.area),room:scene.area,...options,notice});
 }

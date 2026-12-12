@@ -2,7 +2,7 @@
 // their original IDs; these are new sizes/shapes with dedicated transparent art.
 const themes={daisy:'雛菊',fox:'橡果',moon:'月光',honey:'蜂蜜',ocean:'貝殼',berry:'草莓'};
 const specs=[
- ['tv-stand','電視矮櫃',45,105,240,52,{surfaceKind:'cabinet',surfaceLevels:[.82],surfaceWidth:205}],
+ ['tv-stand','電視矮櫃',45,130,240,52,{surfaceKind:'cabinet',surfaceLevels:[.82],surfaceWidth:222}],
  ['display-cabinet','展示高櫃',60,210,128,58,{surfaceKind:'shelf',surfaceLevels:[.66,.47,.28],surfaceWidth:104}],
  ['kitchen-base','廚具地櫃',50,125,215,65,{areas:['kitchen'],surfaceKind:'cabinet',surfaceLevels:[.84],surfaceWidth:180}],
  ['kitchen-wall','壁掛廚櫃',30,118,135,12,{areas:['kitchen'],wall:true}],

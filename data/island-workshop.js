@@ -1,3 +1,4 @@
+import {ALBUM_FURNITURE} from './home-album-products.js';
 import {DISPLAY_CASES} from './home-displays.js';
 // New decorations are stocked by the shop that matches their use.
 const goods = [
@@ -18,4 +19,4 @@ export const WORKSHOP_FURNITURE=goods.map(([atlas,key,name,shopZone,style,price,
   id:'workshop-'+key, name, shopZone, style, price, height, fw, fh, small,
   zoneShop:true, priceVersion:'20261212', atlas, index:i%6
 }));
-export const workshopProducts=zone=>[...WORKSHOP_FURNITURE,...DISPLAY_CASES].filter(f=>f.shopZone===zone).map(({id})=>({id,kind:'furniture'}));
+export const workshopProducts=zone=>[...WORKSHOP_FURNITURE,...DISPLAY_CASES,...ALBUM_FURNITURE].filter(f=>f.shopZone===zone).map(({id})=>({id,kind:'furniture'}));

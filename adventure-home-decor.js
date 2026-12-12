@@ -19,7 +19,7 @@ export function createHomeDecor(api){
  const $=id=>document.getElementById(id);let style='all',version=0,wallpaperChoice=0,loading=false,category='furniture',wallpaper=null,autoOrient=true,autoSurfaceFacing=true,placementSnapshot=null;
  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href=new URL('./home-spatial.css?v=20261129-hometurn1',import.meta.url).href;document.head.append(stylesheet);
  const exit=$('decor-close');exit.textContent='完成布置';exit.setAttribute('aria-label','完成布置，回到房間');
- const reference=document.createElement('button');reference.type='button';reference.id='decor-reference';reference.textContent='🖼 布置參考';reference.onclick=()=>openHomeReference(api.state(),api.scene().area);exit.before(reference);
+ const reference=document.createElement('button');reference.type='button';reference.id='decor-reference';reference.textContent='🖼 布置參考';reference.onclick=()=>openHomeReference(api.state(),api.scene().area,{art:api.art(),save:api.save,player:api.scene().player,done:()=>{close();api.changed();completeAction("place");}});exit.before(reference);
  const resetView=document.createElement('button');resetView.type='button';resetView.id='decor-reset-view';resetView.textContent='↺ 重整畫面';resetView.onclick=()=>{api.stopMoving();inputGuard.reset();scene().marker=null;scene().resize();resize();window.scrollTo(0,0);};exit.before(resetView);
  const controls=document.createElement('div');controls.id='decor-position-tools';$('decor-hint').before(controls);
  const rooms=document.createElement('nav');rooms.id='decor-rooms';rooms.setAttribute('aria-label','選擇房間');

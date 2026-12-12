@@ -34,7 +34,7 @@ export function eatFromBackpack(state,item,save){
 }
 function element(tag,text){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;}
 function button(text,action){const b=element('button',text);b.type='button';b.onclick=action;return b;}
-export function createMapBackpack({state,art,stop,save,changed,decorate,wardrobe,cards,id='island-backpack'}){
+export function createMapBackpack({state,art,stop,save,changed,roomChanged,decorate,wardrobe,cards,id='island-backpack'}){
  const bag=element('dialog');bag.className='island-backpack unified-backpack';bag.id=id;
  const header=element('header'),title=element('h2');title.id=id+'-title';bag.setAttribute('aria-labelledby',title.id);
  const close=button('✕',()=>bag.close());close.setAttribute('aria-label','關閉物品欄');header.append(title,close);
@@ -52,7 +52,7 @@ export function createMapBackpack({state,art,stop,save,changed,decorate,wardrobe
    b.dataset.kind=kind;b.setAttribute('aria-pressed',String(kind===category));return b;
   }));
   if(options.home){
-   const guide=button('🖼 布置參考',()=>openHomeReference(state(),options.room||'room'));
+   const guide=button('🖼 布置參考',()=>openHomeReference(state(),options.room||'room',{art:art(),save:options.browseOnly||options.embedded?null:save,done:()=>{bag.close();roomChanged?.();changed?.();}}));
    guide.setAttribute('aria-label','布置參考圖');tabs.prepend(guide);
   }
   status.textContent=[note||options.note,'體力 '+vitals.energy+'／100　生命 '+vitals.hp+'／'+vitals.maxHP].filter(Boolean).join('　');status.hidden=false;
