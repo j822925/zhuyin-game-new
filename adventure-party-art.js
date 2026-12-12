@@ -1,3 +1,4 @@
+import {residentWalkImage,setResidentWalkBackground} from './data/walk-assets.js';
 import {residentRole,outfitAsset} from './data/island-wardrobe.js';
 import {paintResidentCell,drawIslandSheet} from './adventure-island-walk-sheet.js';
 import {walkFrame} from './adventure-animation.js';
@@ -9,7 +10,7 @@ import {walkingGround,roamingHeight} from './adventure-roaming-depth.js';
 const imageFor=id=>outfitAsset(residentRole(neighborhoods[id].sprite).id,'resident');
 const images=new Map();
 function atlas(id){
- if(!images.has(id)){const image=new Image();image.src=imageFor(id);images.set(id,image);}
+ if(!images.has(id)){images.set(id,residentWalkImage(imageFor(id)));}
  return images.get(id);
 }
 export function partyWalkFrame(p,reduced,ground){
@@ -19,7 +20,7 @@ export function partyWalkFrame(p,reduced,ground){
 }
 export function partyFigure(id,side=false){
  const e=document.createElement('span');e.className='party-figure';e.dataset.ally=id;e.setAttribute('role','img');e.ariaLabel=neighborhoods[id].resident;
- const body=document.createElement('span');body.style.backgroundImage='url("'+imageFor(id)+'")';e.append(body);
+ const body=document.createElement('span');setResidentWalkBackground(body,imageFor(id));e.append(body);
  paint(body,{row:side?1:0,col:0,flip:side});return e;
 }
 function paint(e,{row,col,flip}){

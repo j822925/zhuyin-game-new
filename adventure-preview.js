@@ -22,7 +22,7 @@ import {furnitureVisualBounds} from './home-spatial-art.js';
 import {equippedOutfit,outfitCharacter,defaultOutfit} from './adventure-model.js';
 import {islandRole,outfitAsset} from './data/island-wardrobe.js';
 import {walkOutfit} from './data/walk-outfits.js';
-import {clothingCharacter,ensureClothingArt,drawClothing} from './adventure-clothing.js';
+import {clothingCharacter,ensureClothingArt,drawClothing,setPlayerOutfit} from './adventure-clothing.js';
 import {ensureBathroom} from './adventure-bathroom.js';
 import {ensureRoomShell,roomShell,roomShellDoorGeometry} from './home-room-shells.js';
 import {createActionFeedback,completeAction} from './adventure-action-feedback.js';
@@ -110,13 +110,25 @@ const joystick=createJoystick($('joystick'),{isEnabled:()=>!!scene&&!round&&!com
 const life=createLife({travel,openBag:openEmbeddedBag,state:()=>state,scene:()=>scene,art:()=>art,walkTo,stopMoving,save,renderState,toast,switchArea,arrived:()=>exitProximity.reset(scene.area,scene.player),food:()=>kitchen.eatAtHome(),cook:()=>kitchen.cookAtHome(),blocked:()=>!scene||!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||switching||scene.editing||(life.busy||(kitchen.busy||rest?.busy))});
 const kitchen=createKitchen({openBag:notice=>openBackpack(notice),state:()=>state,scene:()=>scene,art:()=>art,stopMoving,save,renderState,toast,switchArea,decorate:()=>openDecor(),blocked:()=>!scene||!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||switching||scene.editing||life.busy||(kitchen.busy||rest?.busy)});
 const mapZoom=installMapZoom({stage:$('map-stage'),canvas,scene:()=>scene,enabled:()=>scene?.area==='island'&&!round&&!wardrobe.open&&!companions?.busy&&!expedition?.busy&&!shop?.busy&&!visits?.busy&&!exploration?.busy&&!trail.open&&!switching&&!scene.editing&&!life.busy&&!kitchen.busy&&!rest?.busy&&!joystick.input.active,stop:()=>{stopMoving();keys.clear();},tap:(x,y)=>PAINTED_ISLAND?tapIsland(scene.toWorld(x,y)):walkTo(scene.toWorld(x,y)),hideOffer:()=>exploration?.hideOffer()});
-companions=createCompanions({state:()=>state,cards:companionCards,trial:companionCards().length>1,prepare:loadWalker,apply:setCompanion,save,changed:()=>{renderState();renderArea();},stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||scene.editing||wardrobe.open||companions?.busy||(expedition?.busy&&!playerProfile.open)||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
+companions=createCompanions({state:()=>state,cards:companionCards,trial:companionCards().length>1,prepare:prepareCompanion,apply:setCompanion,save,changed:()=>{renderState();renderArea();},stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||scene.editing||wardrobe.open||companions?.busy||(expedition?.busy&&!playerProfile.open)||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
+const stableWalking=typeof __BAISHA_BUILD__==='undefined'||!__BAISHA_BUILD__;
+async function prepareCompanion(id,restoring=false){
+  const walker=await loadWalker(id);
+  const outfit=equippedOutfit(state,id);
+  if(stableWalking && outfit!==defaultOutfit(id)){
+    // Keep showing the current companion until the next one's clothes are ready.
+    // On initial entry the original walker remains a usable offline fallback.
+    try{await ensureClothingArt(outfit);}
+    catch(error){if(!restoring)throw error;}
+  }
+  return walker;
+}
 function setCompanion(id,walker){activeWalker=walker;canvas.dataset.character=id;void ensureClothingArt(equippedOutfit(state,id)).then(()=>renderState()).catch(()=>toast('衣服圖片暫時沒載入，重新開啟可再試。'));}
 async function restoreCompanion(requested=null){
  const token=++walkerGeneration;
  const desired=requested&&hasEnergy(state)&&canUseCompanion(state,requested,companionCards())?requested:state.companions.active;
  const id=canUseCompanion(state,desired,companionCards())?desired:'rabbit';
- try{const walker=await loadWalker(id);if(token!==walkerGeneration)return;setCompanion(id,walker);state.companions.active=id;}
+ try{const walker=await prepareCompanion(id,true);if(token!==walkerGeneration)return;setCompanion(id,walker);state.companions.active=id;}
  catch{if(token!==walkerGeneration)return;setCompanion('rabbit',null);state.companions.active='rabbit';toast('夥伴圖片暫時沒載入，先和棉花兔出發；已解鎖的資格仍保留。');}
 }
 
@@ -126,6 +138,7 @@ function save(){const stored=encodeHomeSurfaceState(state,FURNITURE);if(globalTh
 function toast(text){clearTimeout(toastTimer);$('map-toast').textContent=text;$('map-toast').hidden=false;toastTimer=setTimeout(()=>$('map-toast').hidden=true,3200);}
 function journal(id,done){$(id).classList.toggle('done',done);$(id).querySelector('i').textContent=done?'✓':'○';}
 function renderState(){
+  if(stableWalking)setPlayerOutfit(equippedOutfit(state));
   kitchen.update();
   playerProfile.refresh();
   syncEnergyAccess();

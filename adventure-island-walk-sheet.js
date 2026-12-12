@@ -1,8 +1,13 @@
+import {walkAssetUrl,strideScale} from './data/walk-assets.js';
 import {walkFrame} from './adventure-animation.js';
 
 // All published sheets use the same four rows and eight columns. Measurements
 // are relative to a 400 × 500 art cell and apply at any export resolution.
 export function walkSheetRequestUrl(url){
+  const trial=walkAssetUrl(url);
+  return trial===url?publishedWalkUrl(url):trial;
+}
+function publishedWalkUrl(url){
   const m=/^([^?#]*\/island-wardrobe-v81\/[\w-]+\/(?:base|a|b)\.webp)(?:\?([^#]*))?(#.*)?$/.exec(url);
   if(!m)return url;
   const query=new URLSearchParams(m[2]);query.set('v','20261210-fullwalk1');
@@ -16,7 +21,7 @@ async function decode(url){
 // together in 100 MiB, so drawing the fourth guest cannot evict the first.
 export function createWalkSheetCache(read=decode,maxBytes=100*1024*1024){
   const ready=new Map(),pending=new Map(),queue=[];
-  let bytes=0,active=0,last=null;
+  let bytes=0,active=0,last=null,playerUrl=null;
   function peek(url){
     if(last?.url===url)return last.image;
     const image=ready.get(url);
@@ -34,13 +39,22 @@ export function createWalkSheetCache(read=decode,maxBytes=100*1024*1024){
             // A device going offline during an update may still have the
             // previous unversioned sheet in its media cache.
             if(source===url)throw error;
-            im=await read(url);
+            const previous=publishedWalkUrl(url);
+            if(previous!==source && previous!==url){
+              try{im=await read(previous);}catch{im=await read(url);}
+            }else im=await read(url);
           }
           const {naturalWidth:w,naturalHeight:h}=im;
           if(!w||!h||w%8||h%4||5*w!==8*h)throw Error('角色動圖尺寸錯誤');
           bytes+=w*h*4;ready.set(url,im);last={url,image:im};
           while(ready.size>1&&(bytes>maxBytes||ready.size>8)){
-            const oldest=ready.keys().next().value,old=ready.get(oldest);bytes-=old.naturalWidth*old.naturalHeight*4;ready.delete(oldest);
+            const entries=ready.keys();
+            let oldest=entries.next().value;
+            if(oldest===playerUrl)oldest=entries.next().value;
+            const old=ready.get(oldest);
+            bytes-=old.naturalWidth*old.naturalHeight*4;
+            ready.delete(oldest);
+            if(last?.url===oldest)last=null;
           }
           job.resolve(im);
         }catch(error){job.reject(error);}
@@ -48,7 +62,7 @@ export function createWalkSheetCache(read=decode,maxBytes=100*1024*1024){
       })();
     }
   }
-  return {peek,load(url){
+  return {peek,setPlayer(url){playerUrl=url;},load(url){
     const current=peek(url);if(current)return Promise.resolve(current);
     if(pending.has(url))return pending.get(url);
     const work=new Promise((resolve,reject)=>queue.push({url,resolve,reject}));
@@ -56,6 +70,7 @@ export function createWalkSheetCache(read=decode,maxBytes=100*1024*1024){
   }};
 }
 const sheets=createWalkSheetCache();
+export const setPlayerSheet=sheets.setPlayer;
 export const loadIslandSheet=sheets.load;
 export const findIslandSheet=sheets.peek;
 export function sheetColumn(walking,phase) {
@@ -64,7 +79,7 @@ export function sheetColumn(walking,phase) {
 export function drawIslandSheet(ctx,image,pose) {
   const {x,y,height=116,direction=0,walking=false,phase=0,shadow=true,frame}=pose;
   const col=frame??sheetColumn(walking,phase),sw=image.naturalWidth/8,sh=image.naturalHeight/4;
-  const h=height/.91,w=h*sw/sh;
+  const h=height/.91*strideScale(image,direction,col),w=h*sw/sh;
   ctx.save();
   if (shadow) {
     ctx.fillStyle='#3b4c2e36';ctx.beginPath();ctx.ellipse(x,y+1,height*.19,height*.04,0,0,Math.PI*2);ctx.fill();
@@ -74,6 +89,11 @@ export function drawIslandSheet(ctx,image,pose) {
   return col;
 }
 export function paintResidentCell(node,row,col) {
+  const k=strideScale(node,row,col);
+  if(k!==1||node.style.scale){
+    node.style.transformOrigin='50% 94.5%';
+    node.style.scale=String(k);
+  }
   node.style.backgroundSize='800% 400%';
   node.style.backgroundPosition=(col*100/7)+'% '+(row*100/3)+'%';
 }

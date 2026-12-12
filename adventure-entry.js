@@ -25,7 +25,7 @@ if(await gate.check()){
    loadCandidate:url=>student.trialGrant==='baisha-v1:journey'
     ?import('./adventure-candidate-baisha-journey.bundle.js?v=20261212-islandhome1')
     :import(url+'?v=20261212-islandhome1'),
-   loadStable:()=>import('./adventure-play.bundle.js?v=20261212-islandhome1')
+   loadStable:()=>import('./adventure-play.bundle.js?v=20261212-walk4')
   });
  }catch(e){blocked(e.message==='forest_closed'?'closed':e.message==='authentication_required'?'login':'offline');}
 }

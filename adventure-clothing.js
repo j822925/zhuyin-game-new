@@ -3,7 +3,7 @@ import {loadOutfitArt,drawOutfit} from './adventure-outfits-art.js';
 import {loadWalker,drawWalker} from './adventure-characters.js';
 
 import {islandRole,outfitAsset} from './data/island-wardrobe.js';
-import {findIslandSheet,loadIslandSheet,drawIslandSheet} from './adventure-island-walk-sheet.js';
+import {findIslandSheet,loadIslandSheet,drawIslandSheet,setPlayerSheet} from './adventure-island-walk-sheet.js';
 const ready=new Map(),pending=new Map();
 const appearances=new Map(),previouslyLoaded=new Set(),rewarming=new Map();
 function sheetAppearance(id){
@@ -15,6 +15,12 @@ function sheetAppearance(id){
 }
 export function clothingCharacter(id){if(id==='daisy')return 'rabbit';
   return walkOutfit(id)?.character||(id?.endsWith('-original')?islandRole(id.slice(0,-9))?.id:undefined);}
+let playerOutfit;
+export function setPlayerOutfit(id){
+  if(playerOutfit===id)return;
+  playerOutfit=id;
+  setPlayerSheet(sheetAppearance(id)?.url??null);
+}
 export function ensureClothingArt(id){
   if(!clothingCharacter(id))return Promise.resolve(null);
   const sheet=sheetAppearance(id);
@@ -24,7 +30,15 @@ export function ensureClothingArt(id){
   if(ready.has(id))return Promise.resolve(ready.get(id));
   if(pending.has(id))return pending.get(id);
   const item=walkOutfit(id);
-  const job=(item?loadOutfitArt(id):loadWalker(clothingCharacter(id))).then(value=>{ready.set(id,value);if(ready.size>8)ready.delete(ready.keys().next().value);return value;}).finally(()=>pending.delete(id));
+  const job=(item?loadOutfitArt(id):loadWalker(clothingCharacter(id))).then(value=>{
+    ready.set(id,value);
+    if(ready.size>8){
+      const entries=ready.keys();
+      const first=entries.next().value;
+      ready.delete(first===playerOutfit?entries.next().value:first);
+    }
+    return value;
+  }).finally(()=>pending.delete(id));
   pending.set(id,job);return job;
 }
 export function drawClothing(c,art,options){

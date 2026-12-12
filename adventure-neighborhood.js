@@ -1,3 +1,4 @@
+import {setResidentWalkBackground} from './data/walk-assets.js';
 import {residentRole,outfitAsset} from './data/island-wardrobe.js';
 import {paintResidentCell} from './adventure-island-walk-sheet.js';
 import {advanceWalkPhase,groundDistance,walkFrame} from './adventure-animation.js';
@@ -97,7 +98,8 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  const actor=document.createElement('button');
  actor.type='button';actor.className='district-resident';actor.ariaLabel='和'+resident+'說話';
  const figure=document.createElement('span');
- Object.assign(figure.style,{display:'block',height:'100%',aspectRatio:'120 / 144',backgroundImage:'url("'+(costume?outfitAsset(costume.id,'resident'):'assets/resident-homes/walk-'+sprite+'.webp')+'")',backgroundSize:'500% 300%',backgroundRepeat:'no-repeat',position:'relative',pointerEvents:'none'});
+ Object.assign(figure.style,{display:'block',height:'100%',aspectRatio:'120 / 144',backgroundSize:'500% 300%',backgroundRepeat:'no-repeat',position:'relative',pointerEvents:'none'});
+ setResidentWalkBackground(figure,costume?outfitAsset(costume.id,'resident'):'assets/resident-homes/walk-'+sprite+'.webp');
  const shadow=document.createElement('span');
  Object.assign(shadow.style,{position:'absolute',width:'43%',height:'7%',bottom:'-2%',borderRadius:'50%',background:'#403b4638',pointerEvents:'none'});
  const name=document.createElement('small');name.textContent='💬 '+resident;
