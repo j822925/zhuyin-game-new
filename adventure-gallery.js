@@ -89,9 +89,16 @@ export async function openGallery(student){
    const outfit=equippedOutfit(state);await Promise.allSettled([ensureClothingArt(outfit),loadWalker(state.companions?.active||'rabbit').then(w=>walker=w)]);
    const keys=[...new Set(owned.filter(i=>i.f).map(i=>i.f.atlas||'furniture'))];
    await Promise.allSettled([preparePieces(art,owned),...keys.map(key=>ensureHomeArt(art,[key],{spatial:false}))]);
+   // Each physical copy has a separate slot but shares the same product art.
+   const products=new Map();
    await Promise.allSettled(owned.map(async item=>{
     if(item.relic){images.set(item.id,await bitmap('assets/baisha-relics/'+item.relic+'.webp'));return;}
-    const thumb=make('canvas');thumb.width=thumb.height=160;drawFurnitureThumb(thumb,art,item.id);images.set(item.id,thumb);
+    let thumb=products.get(item.f.id);
+    if(!thumb){
+     thumb=make('canvas');thumb.width=thumb.height=160;drawFurnitureThumb(thumb,art,item.id);
+     products.set(item.f.id,thumb);
+    }
+    images.set(item.id,thumb);
    }));
    dialog.dataset.loaded=String(images.size);
    for(const b of panel.querySelectorAll('[data-exhibit]'))addThumbnail(b,b.dataset.exhibit);

@@ -1,13 +1,13 @@
 // Source images share a 1536 x 1024 camera, but NOT a common shelf grid.
-// Each row is measured on the glass interior [left,right,base,clear height,slope].
+// Each row is measured on the glass interior [left,right,base,clear height,slope,front post x].
 // Cabinet IDs stay fixed so switching styles never changes the saved collection.
 const rooms={
  jade:{
   main:[[614,405,937,554],[774,598],[660,894,477,43]],
   rack:[[213,405,567,537],[428,585],[308,532,491,29],[257,530,453,25]],
   window:[[980,405,1335,537],[1110,585],[1019,1255,491,29],[1019,1292,453,25]],
-  left:[[157,475,307,670],[350,617],[185,292,592,41,-38]],
-  right:[[1256,475,1416,670],[1205,618],[1278,1390,555,41,37]],
+  left:[[157,475,307,670],[350,617],[174,294,601,27,-39,239]],
+  right:[[1256,475,1416,670],[1205,618],[1272,1401,562,27,39,1333]],
   acorn:[[252,638,646,869],[440,916],[300,592,783,42],[300,592,727,35]],
   berry:[[908,638,1317,869],[1110,916],[960,1256,783,42],[960,1256,727,35]],
   'wall-left':[[238,132,540,392],[417,582],[275,497,352,51],[275,497,290,49],[275,497,232,44]],
@@ -17,8 +17,8 @@ const rooms={
   main:[[614,430,927,581],[772,617],[662,882,517,50]],
   rack:[[235,430,594,570],[415,615],[273,557,524,30],[278,557,485,30]],
   window:[[943,430,1296,570],[1125,615],[978,1255,524,30],[981,1257,485,30]],
-  left:[[108,483,271,696],[320,626],[173,255,628,39,-48]],
-  right:[[1269,483,1459,716],[1205,629],[1282,1377,578,40,55]],
+  left:[[108,483,271,696],[320,626],[173,255,631,32,-44]],
+  right:[[1269,483,1459,716],[1205,629],[1282,1377,589,32,56]],
   acorn:[[171,679,620,915],[410,958],[224,563,837,39],[224,563,786,37]],
   berry:[[922,679,1372,915],[1130,958],[977,1312,837,39],[977,1312,786,37]],
   'wall-left':[[220,128,548,411],[413,612],[270,502,391,55],[270,502,320,57],[270,502,253,49]],
@@ -28,8 +28,8 @@ const rooms={
   main:[[594,426,953,573],[771,608],[644,898,502,32]],
   rack:[[269,420,570,547],[433,593],[309,537,505,28],[309,537,467,26]],
   window:[[971,420,1278,547],[1104,593],[1007,1245,505,28],[1007,1245,467,26]],
-  left:[[171,523,327,693],[374,621],[195,305,630,33,-35]],
-  right:[[1225,523,1404,693],[1178,621],[1250,1370,595,33,35]],
+  left:[[171,523,327,693],[374,621],[197,315,640,27,-36,264]],
+  right:[[1225,523,1404,693],[1178,621],[1240,1378,604,27,36,1305]],
   acorn:[[308,639,666,850],[482,899],[340,624,771,28],[340,624,731,30]],
   berry:[[889,639,1253,850],[1068,899],[935,1215,771,28],[935,1215,731,30]],
   'wall-left':[[249,110,552,398],[425,599],[295,507,372,47],[295,507,316,44],[295,507,259,44]],
@@ -53,13 +53,32 @@ export function exhibitAt(style,k,items,x,y){
   return Math.abs(x-box.cx)<=box.width/2+2 && y>=box.bottom-box.height-3 && y<=box.bottom+3;
  });
 }
+// A corner post splits the two visible panes. Keep the saved slot order,
+// but fit the silhouette inside a single pane, even for a two-slot exhibit.
+function shelfSpan(k,shelf,slot,size){
+ const [a,b,,,,post]=shelf;
+ if(!post){
+   const pitch=(b-a)/k.size;
+   return [a+slot*pitch,a+(slot+size)*pitch];
+ }
+ const split=k.id==='left'?2:1;
+ const panes=[[0,split,a,post-7],[split,k.size,post+7,b]];
+ let best;
+ for(const [start,end,l,r] of panes){
+   const lo=Math.max(start,slot),hi=Math.min(end,slot+size);
+   if(hi<=lo)continue;
+   const pitch=(r-l)/(end-start);
+   const span=[l+(lo-start)*pitch,l+(hi-start)*pitch];
+   if(!best||span[1]-span[0]>best[1]-best[0])best=span;
+ }
+ return best;
+}
 export function exhibitBox(style,k,p){
- const [a,b,y,height,slope=0]=galleryGeometry(style,k.id)[p.row+2];
- const pitch=(b-a)/k.size,t=(p.slot+p.size/2)/k.size;
- // Cap the footprint on a receding shelf, without skewing the collectible.
+ const shelf=galleryGeometry(style,k.id)[p.row+2], [a,b,y,height,slope=0]=shelf;
+ const [left,right]=shelfSpan(k,shelf,p.slot,p.size),cx=(left+right)/2;
  const tilt=slope/(b-a);
- const width=Math.min(pitch*p.size-5,tilt?14/Math.abs(tilt):Infinity);
- return {cx:a+t*(b-a),bottom:y+slope*t,width,height,tilt};
+ const width=Math.min(right-left-5,tilt?14/Math.abs(tilt):Infinity);
+ return {cx,bottom:y+tilt*(cx-a),width,height,tilt};
 }
 export function cabinetTarget(style,k){
  const [x,y]=galleryGeometry(style,k.id)[1];

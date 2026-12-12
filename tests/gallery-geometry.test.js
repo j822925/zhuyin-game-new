@@ -46,15 +46,16 @@ for(const {id:style} of GALLERY_STYLES){
    assert.equal(shelves.length,k.rows,k.id);
    assert(left>=0&&right<=1536&&top>=0&&bottom<=1024,k.id);
    for(let row=0;row<k.rows;row++){
-    const [a,b,base,clearance,slope=0]=shelves[row];
+    const [a,b,base,clearance,slope=0,post]=shelves[row];
     const pitch=(b-a)/k.size;
     for(let size=1;size<=3;size++)for(let slot=0;slot<k.size;slot++){
      if(!fits(k,slot,row,size,[]))continue;
      combinations++;
      const label=[k.id,row,slot,size].join('/');
      const box=exhibitBox(style,k,{row,slot,size});
-     const x0=a+slot*pitch,x1=x0+size*pitch;
-     near(box.cx,(x0+x1)/2,label);
+     const x0=post?a:a+slot*pitch,x1=post?b:x0+size*pitch;
+     if(!post)near(box.cx,(x0+x1)/2,label);
+     else assert(box.cx+box.width/2<post-7||box.cx-box.width/2>post+7,label+' crosses post');
      near(box.bottom,base+slope*(box.cx-a)/(b-a),label);
      assert(box.width>0&&box.width<x1-x0&&box.height>0&&box.height<=clearance,label);
      assert(box.bottom<=bottom&&box.bottom-clearance>=top,label);
@@ -73,6 +74,27 @@ for(const {id:style} of GALLERY_STYLES){
   assert.equal(combinations,131);
  });
 }
+
+test('side glass cases keep full shelves in order, selectable, and clear of painted posts',()=>{
+ const rails={jade:[239,1333],pearl:[264,1305],lavender:[165,1388]};
+ for(const {id:style} of GALLERY_STYLES)for(const side of ['left','right']){
+  const cabinet=cabinets.find(c=>c.id===side),rail=rails[style][side==='left'?0:1];
+  for(const sizes of [[1,1,1],[1,2],[2,1]]){
+   let slot=0,lastEdge=0;
+   const items=sizes.map(size=>{
+    const p={caseId:side,row:0,size,slot};slot+=size;return p;
+   });
+   for(const p of items){
+    const label=[style,side,p.slot,p.size].join('/');
+    const box=exhibitBox(style,cabinet,p),l=box.cx-box.width/2,r=l+box.width;
+    assert(l-2>lastEdge,label+' overlaps adjacent exhibit or highlight');
+    assert(r+2<rail-7||l-2>rail+7,label+' intersects metal trim');
+    assert.equal(exhibitAt(style,cabinet,items,box.cx,box.bottom-5),p,label);
+    lastEdge=r+2;
+   }
+  }
+ }
+});
 
 test('all 27 cabinet zoom views keep the full cabinet visible and share shelf hit coordinates',()=>{
  assert.deepEqual(caseCamera('jade',null),{x:0,y:0,w:1536,h:1024});
