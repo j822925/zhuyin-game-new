@@ -1,4 +1,5 @@
 import {cabinets,galleryCollection,galleryLayout,moveExhibit,fits} from './adventure-gallery-model.js';
+import {makeCaseLayers} from './adventure-gallery-cases.js';
 import {caseCamera,exhibitAt,imageContent,drawCase,maskCounter,cabinetTarget,cabinetAt,galleryGeometry} from './adventure-gallery-art.js';
 import {GALLERY_STYLES,ownedGalleryStyles,activeGalleryStyle,selectGalleryStyle} from './data/gallery-styles.js';
 import {preparePieces} from './home-piece-art.js';
@@ -54,7 +55,7 @@ export async function openGallery(student){
  panel.hidden=true;dialog.showModal();canvas.focus();msg.textContent='點展櫃擺收藏，點地板走動';
  const ctx=canvas.getContext('2d'),images=new Map(),held=new Set(),hero={x:503,y:627,direction:0,phase:0,moving:false};
  let focused=false,filter='free';
- let state,owned,placed,art,walker,bg,style,dead=false,frame=0,last=0,route=[],arrive=null,selected,choice,preview=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let state,owned,placed,art,walker,bg,paintCases,style,dead=false,frame=0,last=0,route=[],arrive=null,selected,choice,preview=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  dialog.addEventListener('gallery-pause',()=>{held.clear();route=[];arrive=null;hero.moving=false;});
  function refresh(){state=student.currentState;owned=galleryCollection(state);placed=galleryLayout(state);}
  refresh();
@@ -67,6 +68,7 @@ export async function openGallery(student){
   styles.disabled=true;
   try{
    const image=await bitmap(adventureMediaUrl(spec.src));if(dead)return;
+   const layers=makeCaseLayers(id,galleryGeometry,image);
    if(id!==style){
      const next=selectGalleryStyle(student.currentState,id);
      if(!next||!student.save(next)){msg.textContent='風格尚未更換，請稍後再試。';return;}
@@ -74,7 +76,7 @@ export async function openGallery(student){
      if(!walkable(hero.x,hero.y))Object.assign(hero,{x:503,y:627});
      refresh();msg.textContent='已換成'+spec.name+'，收藏都在原來的展櫃。';
    }
-   bg=image;dialog.dataset.style=style;
+   paintCases=layers;bg=image;dialog.dataset.style=style;
   }catch{msg.textContent='風格圖片暫時無法載入。';}
   finally{styles.value=style;styles.disabled=styles.length===1;}
  }
@@ -110,6 +112,7 @@ export async function openGallery(student){
   const view=caseCamera(style,focused&&selected,canvas.width/canvas.height);
   ctx.save();ctx.scale(1024/view.w,682/view.h);ctx.translate(-view.x,-view.y);
   ctx.drawImage(bg,0,0,1536,1024);
+  paintCases(ctx);
   for(const k of cabinets)drawCase(ctx,k,exhibits,images,preview,style,focused?null:selected?.id);
   ctx.restore();
   if(art&&panel.hidden){
@@ -246,10 +249,18 @@ export async function openGallery(student){
   const observe=button('近看',()=>showItem(item,title+' · '+where));
   const info=make('div','gallery-info');info.append(summary,observe);detail.append(info);
   const positions=make('div','gallery-slots');let count=0;
+  const side=k.id==='left'||k.id==='right';
+  if(side)positions.classList.add('gallery-side-slots');
   const actions=make('div','gallery-actions');
   const confirm=button('確定擺放',()=>{if(preview)save(k.id,preview.row,preview.slot);});confirm.disabled=true;
   for(let row=k.rows-1;row>=0;row--)for(let slot=0;slot<k.size;slot++){
-   if(!fits(k,slot,row,item.size,available))continue;
+   if(!fits(k,slot,row,item.size,available)){
+    if(side&&item.size<=k.tall){
+     const blocked=button(slotLabel(k,row,slot),()=>{});blocked.disabled=true;
+     blocked.title=slot+item.size>k.size?'剩下的空間不夠':'這格已有收藏';positions.append(blocked);
+    }
+    continue;
+   }
    const b=button(slotLabel(k,row,slot),()=>{
     preview={id:item.id,caseId:k.id,row,slot,size:item.size};
     msg.textContent=title+' · '+slotLabel(k,row,slot)+'（試放）';

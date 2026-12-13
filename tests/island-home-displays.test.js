@@ -51,7 +51,7 @@ test('wall cases hold their exhibits on all three walls, wide case edges snap fl
  assert.equal(snap.x,620);assert.equal(snap.y,500);
 });
 test('all cases and the kitchen door are reachable, each wall case stores three rows',()=>{
- assert.equal(cabinets.length,9);assert.equal(cabinets.reduce((n,k)=>n+k.size*k.rows,0),68);
+ assert.equal(cabinets.length,9);assert.equal(cabinets.reduce((n,k)=>n+k.size*k.rows,0),74);
  const start={x:123,y:582};
  for(const k of cabinets){
    const at=cabinetTarget('jade',k);

@@ -35,6 +35,8 @@
 .gallery-summary strong{font-size:16px}
 .gallery-summary small{font-size:14px}
 .gallery-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:4px}
+.gallery-slots.gallery-side-slots{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.gallery-side-slots button{white-space:nowrap}
 .gallery-room .gallery-slots button{padding:2px;font-size:14px}
 .gallery-room .gallery-loupe{margin:auto;border:2px solid #d5b87a;box-sizing:border-box;padding:18px;border-radius:18px;color:#fff9e3;background:radial-gradient(ellipse at center,#567c75,#173938);text-align:center;font:600 16px/1.5 system-ui;width:min(420px,94vw);max-height:94dvh;overflow:auto}
 .gallery-loupe::backdrop{background:#0b2026aa}
@@ -56,8 +58,8 @@
  .gallery-room header .gallery-styles{font-size:14px;padding:4px}
  .gallery-room .gallery-zoom{font-size:13px;padding:3px 6px;top:4px;left:4px;min-height:38px}
 }
-.gallery-room .gallery-exit-point{position:absolute;left:5.8%;top:52%;transform:translate(-50%,-50%);z-index:1;min-height:44px;min-width:44px;padding:4px 7px;border:1px solid #f9e1a6;border-radius:14px;background:#284d41e8;color:#fffbed;font-weight:700;box-shadow:0 2px 5px #61422455}
-@media(max-width:700px){.gallery-room .gallery-exit-point{left:8%;font-size:13px}.gallery-room header{padding:6px;gap:4px}.gallery-room h2{font-size:17px}.gallery-room header button{padding:4px;font-size:14px}}
+.gallery-room .gallery-exit-point{position:absolute;left:5.1%;top:35%;transform:translate(-50%,-50%);z-index:1;min-height:44px;min-width:44px;padding:4px 7px;border:1px solid #f9e1a6;border-radius:14px;background:#284d41e8;color:#fffbed;font-weight:700;box-shadow:0 2px 5px #61422455}
+@media(max-width:700px){.gallery-room .gallery-exit-point{left:8%;top:35%;font-size:13px}.gallery-room header{padding:6px;gap:4px}.gallery-room h2{font-size:17px}.gallery-room header button{padding:4px;font-size:14px}}
 .gallery-room:has(.gallery-panel:not([hidden])) .gallery-exit-point{visibility:hidden}
 
 .home-reference{width:min(1050px,95vw);max-height:92dvh;overflow:auto;box-sizing:border-box;margin:auto;padding:clamp(12px,2vw,24px);border:1px solid #b99f76;border-radius:18px;background:#fff8e9;color:#2d493c}

@@ -1,11 +1,11 @@
 import {furnitureFor} from './data/home-furniture.js';
 
-// Keep the original nine keys and capacities; physical shelf alignment is
+// Shelf zero always holds the original collection. Physical alignment is
 // defined per illustration in adventure-gallery-art.js.
 export const cabinets=[
  ['main','中央玻璃櫃',4,1,3],
- ['left','左側玻璃櫃',3,1,2],
- ['right','右側玻璃櫃',3,1,2],
+ ['left','左側玻璃櫃',3,2,2],
+ ['right','右側玻璃櫃',3,2,2],
  ['rack','後排左櫃',5,2,2],
  ['window','後排右櫃',7,2,3],
  ['acorn','前排左櫃',4,2,2],

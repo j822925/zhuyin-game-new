@@ -58,7 +58,7 @@ for(const {id:style} of GALLERY_STYLES){
      const x0=post?a:a+slot*pitch,x1=post?b:x0+size*pitch;
      if(!post)near(box.cx,(x0+x1)/2,label);
      else assert(box.cx+box.width/2<post-7||box.cx-box.width/2>post+7,label+' crosses post');
-     near(box.bottom,base+slope*(box.cx-a)/(b-a),label);
+     if(!post)near(box.bottom,base+slope*(box.cx-a)/(b-a),label);
      assert(box.width>0&&box.width<x1-x0&&box.height>0&&box.height<=clearance,label);
      assert(box.bottom<=bottom&&box.bottom-clearance>=top,label);
      if(row>0)assert(box.bottom<shelves[row-1][2]-shelves[row-1][3],label+' row overlap');
@@ -73,7 +73,7 @@ for(const {id:style} of GALLERY_STYLES){
     }
    }
   }
-  assert.equal(combinations,131);
+  assert.equal(combinations,141);
  });
 }
 
@@ -81,10 +81,10 @@ test('side glass cases keep full shelves in order, selectable, and clear of pain
  const rails={jade:[239,1333],pearl:[264,1305],lavender:[165,1388]};
  for(const {id:style} of GALLERY_STYLES)for(const side of ['left','right']){
   const cabinet=cabinets.find(c=>c.id===side),rail=rails[style][side==='left'?0:1];
-  for(const sizes of [[1,1,1],[1,2],[2,1]]){
+  for(const row of [0,1])for(const sizes of [[1,1,1],[1,2],[2,1]]){
    let slot=0,lastEdge=0;
    const items=sizes.map(size=>{
-    const p={caseId:side,row:0,size,slot};slot+=size;return p;
+    const p={caseId:side,row,size,slot};slot+=size;return p;
    });
    for(const p of items){
     const label=[style,side,p.slot,p.size].join('/');
@@ -112,7 +112,7 @@ test('all 27 cabinet zoom views keep the full cabinet visible and share shelf hi
   for(let row=0;row<k.rows;row++)for(let slot=0;slot<k.size;slot++)full.push({caseId:k.id,row,slot,size:1});
   for(const p of full){
    const box=exhibitBox(style,k,p);
-   assert(Math.abs(box.tilt*box.width)<=14.001);
+   assert(Math.abs(box.tilt*box.width)<=(k.id==='left'||k.id==='right'?24.001:14.001));
    assert.equal(exhibitAt(style,k,full,box.cx,box.bottom-box.height/2),p);
   }
   assert.equal(exhibitAt(style,k,full,l,t),undefined);
@@ -131,5 +131,34 @@ test('the gallery train rests on the wheels, excluding the next ornament in the 
   const rect=exhibitRect(box,[0,0,cell.w,185]);
   near(rect.y+rect.h,box.bottom,id);
   near(rect.w/rect.h,cell.w/185,id);
+ }
+});
+
+// Front edge of each physical shelf, in room coordinates, from the
+// illuminated corner around the receding pane. Check both ends of an item.
+test('the side shelves clear the glass, the lid and the neighbouring rear exhibits',()=>{
+ const measured={
+  jade:[[239,303,605,48,74],[1333,1258,605,48,74]],
+  lavender:[[165,265,642,55,78],[1388,1272,657,65,80]],
+  pearl:[[264,323,644,45,77],[1305,1232,644,45,77]]
+ };
+ for(const {id:style} of GALLERY_STYLES)for(const [i,id] of ['left','right'].entries()){
+  const [post,inner,y,fall,rise]=measured[style][i],k=cabinets.find(c=>c.id===id);
+  const edge=x=>y-fall*Math.max(0,(x-post)/(inner-post));
+  assert.equal(k.rows,2);
+  for(const row of [0,1])for(const size of [1,2])for(let slot=0;slot+size<=3;slot++){
+   const box=exhibitBox(style,k,{row,size,slot});
+   for(const x of [box.cx-box.width/2,box.cx+box.width/2]){
+    const rail=edge(x)-row*rise;
+    assert(box.bottom<rail-3,'foot outside shelf');
+    assert(box.bottom-box.height>rail-rise+4,'exhibit intersects divider or lid');
+   }
+  }
+  const rear=cabinets.find(c=>c.id===(i?'window':'rack'));
+  for(const row of [0,1])for(let slot=0;slot<rear.size;slot++){
+   const box=exhibitBox(style,rear,{row,slot,size:1});
+   assert(i?box.cx+box.width/2<inner-3:box.cx-box.width/2>inner+3);
+  }
+  assert.equal(galleryGeometry(style,'main').length,3);
  }
 });

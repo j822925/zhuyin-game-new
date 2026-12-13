@@ -36,3 +36,28 @@ test('the same product has separate case, spare and room labels and keeps the co
  const next=moveExhibit(state,labels[1].item.id,'main',0,0);
  assert.deepEqual(next.items.map(p=>p.id),['plush-0','plush-0__2']);
 });
+
+test('side cabinets retain old positions below and independently store the new upper row',()=>{
+ const sides=['left','right'],makeId=i=>'collection-shell-2'+(i?'__'+(i+1):'');
+ const s={furnitureOwned:Array.from({length:12},(_,i)=>makeId(i))};
+ const originals=sides.flatMap((caseId,i)=>[0,1,2].map(slot=>({caseId,id:makeId(i*3+slot),row:0,slot})));
+ s.gallery={v:1,items:structuredClone(originals)};
+ for(let n=0;n<6;n++){
+  const itemId=makeId(6+n),id=sides[Math.floor(n/3)];
+  assert.equal(moveExhibit(s,itemId,id,0,n%3),null);
+  s.gallery=moveExhibit(s,itemId,id,1,n%3);assert(s.gallery);
+ }
+ const restored=JSON.parse(JSON.stringify(s));
+ assert.deepEqual(restored.gallery.items.slice(0,6),originals);
+ assert.equal(galleryLayout(restored).length,12);
+ const labels=exhibitLabels(galleryCollection(restored),new Map(galleryLayout(restored).map(i=>[i.id,i])));
+ assert.equal(labels[0].where,'左側玻璃櫃 · 下層 1');
+ assert.equal(labels[11].where,'右側玻璃櫃 · 上層 3');
+ assert.equal(moveExhibit(restored,makeId(11),'main',1,0),null);
+ assert.equal(moveExhibit(restored,makeId(11),'right',2,2),null);
+ assert.equal(moveExhibit(restored,makeId(11),'left',1,0),null);
+ restored.gallery=moveExhibit(restored,makeId(11),null);
+ restored.gallery=moveExhibit(restored,makeId(5),'right',1,2);
+ assert.equal(galleryLayout(restored).length,11);
+ assert.equal(restored.furnitureOwned.length,12);
+});

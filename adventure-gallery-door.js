@@ -28,8 +28,8 @@ async function enterGallery() {
   try {
     const trial = document.querySelector('link[href*="adventure-candidate-baisha-v1.css"]');
     const {openGallery} = trial
-      ? await import('./adventure-gallery.bundle.js?v=20261213-casebase1')
-      : await import('./adventure-gallery-stride.bundle.js?v=20261213-casebase1');
+      ? await import('./adventure-gallery.bundle.js?v=20261213-shelves1')
+      : await import('./adventure-gallery-stride.bundle.js?v=20261213-shelves1');
     await openGallery(globalThis.ForestStudent);
     const gallery=document.querySelector('dialog.gallery-room[open]');
     if(!gallery)return;
