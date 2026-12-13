@@ -4,6 +4,8 @@ import {galleryWalkable,galleryExit} from '../adventure-gallery.js';
 import {cabinets,fits} from '../adventure-gallery-model.js';
 import {exhibitAt,caseCamera,galleryGeometry,cabinetTarget,exhibitBox,exhibitRect} from '../adventure-gallery-art.js';
 import {floorRoute} from '../adventure-floor-route.js';
+import {furnitureFor} from '../data/home-furniture.js';
+import {ZONE_SHOP_ART} from '../data/zone-shop-art.js';
 import {GALLERY_STYLES} from '../data/gallery-styles.js';
 
 const spawn={x:503,y:627};
@@ -114,5 +116,20 @@ test('all 27 cabinet zoom views keep the full cabinet visible and share shelf hi
    assert.equal(exhibitAt(style,k,full,box.cx,box.bottom-box.height/2),p);
   }
   assert.equal(exhibitAt(style,k,full,l,t),undefined);
+ }
+});
+
+test('the gallery train rests on the wheels, excluding the next ornament in the shared sheet',()=>{
+ const train=furnitureFor('gift-stone'),cell=ZONE_SHOP_ART[train.atlas].cells[train.index];
+ // Measured in zoneDecor-dc7aba406c17.webp: wheels end on y=304, stray pixels start at 338.
+ assert.equal(cell.x,380);
+ assert.equal(cell.w,420);
+ assert(cell.y<=120&&cell.y+cell.h>304&&cell.y+cell.h<=337);
+ const cabinet=cabinets.find(k=>k.id==='acorn');
+ for(const {id} of GALLERY_STYLES){
+  const box=exhibitBox(id,cabinet,{row:1,slot:1,size:2});
+  const rect=exhibitRect(box,[0,0,cell.w,185]);
+  near(rect.y+rect.h,box.bottom,id);
+  near(rect.w/rect.h,cell.w/185,id);
  }
 });
