@@ -1,6 +1,5 @@
 import {homeHeight} from './home-floor-space.js';
 import {drawSeatedPlayer} from './home-seats.js';
-import {furnitureFor} from './data/home-furniture.js';
 import {drawHomeRest,drawHomePlay} from './adventure-rest-art.js';
 import {clothingCharacter,ensureClothingArt,drawClothing} from './adventure-clothing.js';
 import {GROVE_WORLD,ISLAND_WORLD} from './adventure-exploration-model.js';
@@ -8,7 +7,7 @@ import {drawExploration} from './adventure-exploration-art.js';
 import {drawFishing} from './adventure-fishing-feedback.js';
 import {drawDining,diningFrame} from './adventure-dining.js';
 import {HOME_CELLS} from './data/home-atlas-cells.js';
-import {isInterior,layoutFor,visibleHomeLayout} from './adventure-model.js';
+import {isInterior,visibleHomeGroups} from './adventure-model.js';
 import {adventureMediaUrl as mediaUrl} from './adventure-media.js';
 import {WORLD,TREES,GROVE_TREES,SPAWN,MONSTER_HOME,ROOM_WARDROBE} from './adventure-model.js';
 import {createRoomGround,drawPaintedRoomShell,drawRoomWardrobe,drawFurniture,drawInteriorDoors} from './adventure-room.js';
@@ -263,17 +262,25 @@ export class ForestScene{
     else if(this.area!=='room'){if(!this.sideRoomGround)this.sideRoomGround=createRoomGround(null,false);c.drawImage(this.sideRoomGround,0,0);}
     else{if(!this.originalRoomGround)this.originalRoomGround=createRoomGround();c.drawImage(this.originalRoomGround,0,0);}
     const p=this.player;
-    const visible=visibleHomeLayout(state,this.placement,this.area);
-    const paintItem=item=>drawFurniture(c,this.art,item,item.id===this.placement?.id?{alpha:.9,outline:item.valid?'#658a50':'#bd795e'}:{});
-    for(const item of visible.filter(item=>furnitureFor(item.id).wall))paintItem(item);
+    const groups=visibleHomeGroups(state,this.placement,this.area);
+    const paintItem=item=>drawFurniture(c,this.art,{...item,roomStyle:wall},item.id===this.placement?.id?{alpha:.9,outline:item.valid?'#658a50':'#bd795e'}:{});
+    for(const group of groups)if(group.band===0)group.items.forEach(paintItem);
     if(!integratedShell)drawInteriorDoors(c,this.art,this.area,wall);
-    for(const item of visible.filter(item=>furnitureFor(item.id).flat))paintItem(item);
-    const things=[...(this.area==='bedroom'?[{y:ROOM_WARDROBE.y,paint:()=>drawRoomWardrobe(c,wall,this.art)}]:[]),...visible.filter(item=>!furnitureFor(item.id).flat&&!furnitureFor(item.id).wall).map(item=>({y:item.on?(visible.find(p=>p.id===item.on)?.y??item.y)+.1:item.y,paint:()=>paintItem(item)})),{y:this.seated?.depth??p.y,paint:()=>{
+    for(const group of groups)if(group.band===1)group.items.forEach(paintItem);
+    const paintPlayer=()=>{
       if(this.homeRest||this.editing)return;
       if(this.seated&&drawSeatedPlayer(c,this,state,now))return;
       c.save();if(this.dining){c.translate(p.x,p.y);c.rotate(diningFrame(this.dining,now,this.reduced.matches).lean);c.translate(-p.x,-p.y);}
       this.drawPlayer(c,this.art,{x:p.x,y:p.y,height:homeHeight(p.y),outfit:state.outfit,direction:p.direction,walking:p.moving&&!this.reduced.matches,phase:p.phase,wand:state.wand&&!this.dining});c.restore();
-    }}];
+    };
+    const things=this.area==='bedroom'?[{y:ROOM_WARDROBE.y,paint:()=>drawRoomWardrobe(c,wall,this.art)}]:[];
+    const seat=this.seated&&groups.find(g=>g.id===this.seated.id&&g.band===2);
+    for(const group of groups)if(group.band===2)things.push({y:group.depth,paint:()=>{
+      group.items.forEach(paintItem);
+      // The sitter belongs in the same layer as the seat, behind a raised table.
+      if(group===seat)paintPlayer();
+    }});
+    if(!seat)things.push({y:p.y,paint:paintPlayer});
     things.push(...(this.extraPlayers||[]));things.sort((a,b)=>a.y-b.y).forEach(x=>x.paint());
     drawDining(c,this.art,this,now);drawHomeRest(c,this,state,now);drawHomePlay(c,this,state,now);
     if(this.marker&&!this.editing){c.strokeStyle='#fff8e2';c.lineWidth=2;c.beginPath();c.ellipse(this.marker.x,this.marker.y,13,6,0,0,TAU);c.stroke();}

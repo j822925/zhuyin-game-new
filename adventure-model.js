@@ -1,3 +1,4 @@
+import {homeGroups,insertAtLayer,layerFields,onlyLayerChanged} from './home-layers.js';
 import {mergeGalleryStyles} from './data/gallery-styles.js';
 import {blockedByFurniture} from './home-floor-space.js';
 import {nextFurnitureId} from './furniture-instance.js';
@@ -79,6 +80,9 @@ export const KITCHEN_ENTRY={x:640,y:684};
 export const INTERIOR_AREAS=['room','kitchen','bedroom','bathroom'];
 export const layoutKeyFor=(area='room')=>({room:'layout',kitchen:'kitchenLayout',bedroom:'bedroomLayout',bathroom:'bathroomLayout'})[area];
 export const layoutFor=(state,area='room')=>state[layoutKeyFor(area)]||[];
+// Shelf heights can differ between the bedroom and the lounge. Supply the
+// area to the projection only, without changing the saved furniture format.
+export const surfaceLayoutFor=(state,area='room')=>layoutFor(state,area).map(item=>item.on?item:{...item,area});
 export const isInterior=area=>INTERIOR_AREAS.includes(area);
 export const DEFAULT_LAYOUT=[{id:'sofa',x:830,y:450},{id:'rug',x:610,y:558},{id:'table',x:610,y:492},{id:'plant',x:996,y:596}];
 export const DEFAULT_BEDROOM_LAYOUT=[{id:'bed',x:320,y:434},{id:'lamp',x:234,y:612}];
@@ -117,7 +121,7 @@ export function sanitizeState(raw){
     if(!item||item.on||!Number.isFinite(item.x)||!Number.isFinite(item.y))return null;
     const f=furnitureFor(item.id);if(!f)return null;
     const legacy={allowDoorOverlap:true},aligned=f.wall&&!f.ceiling&&wallSide(item)!==0?wallPosition(item,f,area):canonicalMountedPosition(item,f,area),pos=aligned&&canPlaceFurniture(s,item.id,aligned,area)?aligned:item;
-    return canPlaceFurniture(s,item.id,pos,area,legacy)?{id:item.id,x:pos.x,y:pos.y,...spatialFields(f.corner?{facing:pos.facing,mount:pos.mount}:pos),...(f.corner?{}:turnFields(item))}:null;
+    return canPlaceFurniture(s,item.id,pos,area,legacy)?{id:item.id,x:pos.x,y:pos.y,...layerFields(item),...spatialFields(f.corner?{facing:pos.facing,mount:pos.mount}:pos),...(f.corner?{}:turnFields(item))}:null;
   };
   if(Array.isArray(raw.layout)){
     s.layout=[];
@@ -131,22 +135,22 @@ export function sanitizeState(raw){
   // Reflow a complete legacy row together so an unchanged middle appliance
   // cannot strand its neighbours. Already-valid native rows never move again.
   const adjustedAttachments=new Map();
-  for(const area of INTERIOR_AREAS)for(const host of layoutFor(s,area)){
+  for(const area of INTERIOR_AREAS)for(const host of surfaceLayoutFor(s,area)){
     const base=furnitureFor(host.id),surfaces=furnitureSurfaces(base,host);
     surfaces.forEach((surface,index)=>{
       if(!surface.nativeSideSurface)return;
       const oldWidth=furnitureSurfaces(base)[index].width,items=(Array.isArray(raw[layoutKeyFor(area)])?raw[layoutKeyFor(area)]:[]).filter(p=>p?.on===host.id&&p.surface===index&&Number.isFinite(p.offsetX)&&s.furnitureOwned.includes(p.id)&&furnitureFor(p.id)?.small&&Math.abs(p.offsetX)+furnitureFor(p.id).fw/2<=oldWidth/2+1);
       items.sort((a,b)=>a.offsetX-b.offsetX);const widths=items.map(p=>surfaceItemWidth(furnitureFor(p.id),p,host,surface)),total=widths.reduce((sum,n)=>sum+n,0)+3*(items.length-1);
       const overlap=surface.nativeCabinetProjection&&items.some((p,i)=>i&&p.offsetX-widths[i]/2<items[i-1].offsetX+widths[i-1]/2+3-1e-7);
-      if(!overlap&&!items.some(p=>!attachedPosition(p,layoutFor(s,area),FURNITURE)))return;
+      if(!overlap&&!items.some(p=>!attachedPosition(p,surfaceLayoutFor(s,area),FURNITURE)))return;
       if(total>surface.width)return;
-      let edge=-total/2;items.forEach((item,i)=>{const pos=attachedPosition({...item,offsetX:edge+widths[i]/2},layoutFor(s,area),FURNITURE);if(pos)adjustedAttachments.set(area+':'+item.id,pos);edge+=widths[i]+3;});
+      let edge=-total/2;items.forEach((item,i)=>{const pos=attachedPosition({...item,offsetX:edge+widths[i]/2},surfaceLayoutFor(s,area),FURNITURE);if(pos)adjustedAttachments.set(area+':'+item.id,pos);edge+=widths[i]+3;});
     });
   }
   // Hosts first, then their small objects, independent of save array ordering.
   for(const area of INTERIOR_AREAS)for(const item of Array.isArray(raw[layoutKeyFor(area)])?raw[layoutKeyFor(area)]:[]){
     if(!item?.on||INTERIOR_AREAS.some(a=>layoutFor(s,a).some(p=>p.id===item.id)))continue;
-    const pos=adjustedAttachments.get(area+':'+item.id)||attachedPosition(item,layoutFor(s,area),FURNITURE);if(pos&&canPlaceFurniture(s,item.id,pos,area))s[layoutKeyFor(area)].push({id:item.id,...pos});
+    const pos=adjustedAttachments.get(area+':'+item.id)||attachedPosition(item,surfaceLayoutFor(s,area),FURNITURE);if(pos&&canPlaceFurniture(s,item.id,pos,area))s[layoutKeyFor(area)].push({id:item.id,...pos});
   }
   // The compact L has three separate usable spans around its sink. Restore
   // valid placements first, then allocate former 210/120-unit overflows largest
@@ -154,12 +158,12 @@ export function sanitizeState(raw){
   // No purchases are removed and no sink is counted as a usable countertop.
   for(const area of INTERIOR_AREAS)for(const item of (Array.isArray(raw[layoutKeyFor(area)])?[...raw[layoutKeyFor(area)]]:[]).sort((a,b)=>(furnitureFor(b?.id)?.fw||0)-(furnitureFor(a?.id)?.fw||0))){
     if(!item?.on||!Number.isFinite(item.offsetX)||INTERIOR_AREAS.some(a=>layoutFor(s,a).some(p=>p.id===item.id)))continue;
-    const f=furnitureFor(item.id),host=layoutFor(s,area).find(p=>p.id===item.on),base=furnitureFor(host?.id);
+    const f=furnitureFor(item.id),projected=surfaceLayoutFor(s,area),host=projected.find(p=>p.id===item.on),base=furnitureFor(host?.id);
     const effective=host&&furnitureSurfaces(base,host)[item.surface],oldWidth=base?.corner?({0:210,1:120,2:78})[item.surface]||0:effective?.nativeSideSurface?furnitureSurfaces(base)[item.surface].width:0;
     if(!f?.small||!oldWidth||!s.furnitureOwned.includes(item.id)||Math.abs(item.offsetX)+f.fw/2>oldWidth/2+1)continue;
     let pos=null;
     for(const index of base.corner?[...new Set([item.surface,2,0,1])]:[item.surface]){
-      const plan=planSurfacePlacement(item.id,host,index,layoutFor(s,area),FURNITURE,undefined,{facing:item.facing});
+      const plan=planSurfacePlacement(item.id,host,index,projected,FURNITURE,undefined,{facing:item.facing});
       if(plan.ok&&canPlaceFurniture(s,item.id,plan.position,area)){for(const change of plan.changes){const peer=layoutFor(s,area).find(p=>p.id===change.id);if(peer)Object.assign(peer,change);}pos=plan.position;break;}
     }
     if(!pos)for(let y=550;y<=700&&!pos;y+=50)for(let x=400;x<=900;x+=70){const candidate={x,y};if(canPlaceFurniture(s,item.id,candidate,area)&&!hasFurnitureOverlap(s,item.id,candidate,area)){pos=candidate;break;}}
@@ -272,7 +276,7 @@ export function canPlaceFurniture(state,id,pos,area='room',{allowDoorOverlap=fal
  const f=furnitureFor(id);if(!f||!isInterior(area)||!state.furnitureOwned?.includes(id)||(f.areas&&!f.areas.includes(area))||!pos||!Number.isFinite(pos.x)||!Number.isFinite(pos.y))return false;
  if(!allowDoorOverlap&&placementBlocksDoor(f,pos,area))return false;
  if(f.wall)return wallPlacementValid(f,pos,area);
- if(pos.on){const p=attachedPosition({id,...pos},layoutFor(state,area),FURNITURE);return !!p&&p.x>=60&&p.x<=1220&&p.y>=50&&p.y<=728;}
+ if(pos.on){const p=attachedPosition({id,...pos},surfaceLayoutFor(state,area),FURNITURE);return !!p&&p.x>=60&&p.x<=1220&&p.y>=50&&p.y<=728;}
  return spatialFloorValid(f,pos);
 }
 export function hasFurnitureOverlap(state,id,pos,area='room'){
@@ -290,6 +294,13 @@ export function stoveApproach(state,item){
 }
 export function canUseStove(state,id,area){return area==='kitchen'&&state.furnitureOwned?.includes(id)&&furnitureFor(id)?.cooking&&state.kitchenLayout?.some(f=>f.id===id);}
 export function placementState(state,id,pos,area='room'){
+ const key=layoutKeyFor(area),previous=layoutFor(state,area).findIndex(p=>p.id===id);
+ const existing=layoutFor(state,area)[previous];
+ if(onlyLayerChanged(existing,pos)){
+  const row=state[key].filter(p=>p.id!==id);
+  insertAtLayer(row,{...existing,...layerFields(pos)},pos,previous);
+  return {...state,[key]:row};
+ }
  if(furnitureFor(id)?.corner && Number.isInteger(pos.turn)){pos={...pos};delete pos.turn;}
  const plan=furnitureSurfacePlan(state,id,pos,area);
  // A failed proposal never partially removes an item or shifts its neighbours.
@@ -298,20 +309,21 @@ export function placementState(state,id,pos,area='room'){
  if(plan)for(const change of plan.changes){const peer=next[layoutKeyFor(area)].find(p=>p.id===change.id);if(peer)Object.assign(peer,change);}
  const attached=plan?.position;
  const base=furnitureFor(id),mounted=base?.displayModel&&pos.mount&&canonicalMountedPosition(pos,base,area);
- next[layoutKeyFor(area)].push({id,...(attached||mounted||{x:Math.round(pos.x/5)*5,y:Math.round(pos.y/5)*5}),...spatialFields(pos)});
+ const placed={id,...(attached||mounted||{x:Math.round(pos.x/5)*5,y:Math.round(pos.y/5)*5}),...spatialFields(pos),...layerFields(pos)};
+ insertAtLayer(next[key],placed,pos,previous);
  for(const item of children){
   const childFurniture=furnitureFor(item.id);
   // Keep the established room restriction: kitchen-only appliances return to
   // owned storage when their table is moved into a different kind of room.
   if(childFurniture?.areas&&!childFurniture.areas.includes(area))continue;
-  const row=next[layoutKeyFor(area)],host=row.find(p=>p.id===id),childPlan=planSurfacePlacement(item.id,host,item.surface,row,FURNITURE,undefined,{facing:item.facing,offsetX:item.offsetX});
+  const row=next[layoutKeyFor(area)],projected=surfaceLayoutFor(next,area),host=projected.find(p=>p.id===id),childPlan=planSurfacePlacement(item.id,host,item.surface,projected,FURNITURE,undefined,{facing:item.facing,offsetX:item.offsetX});
   if(!childPlan.ok||!canPlaceFurniture(next,item.id,childPlan.position,area))return state;
   for(const change of childPlan.changes){const peer=row.find(p=>p.id===change.id);if(peer)Object.assign(peer,change);}
   row.push({id:item.id,...childPlan.position,...turnFields(item)});
  }return next;
 }
 export function furnitureSurfacePlan(state,id,pos,area='room'){
- if(!pos?.on)return null;const layout=layoutFor(state,area),host=layout.find(p=>p.id===pos.on);
+ if(!pos?.on)return null;const layout=surfaceLayoutFor(state,area),host=layout.find(p=>p.id===pos.on);
  if(!Number.isFinite(pos.offsetX))return {ok:false,reason:'invalid-surface',changes:[]};
  return planSurfacePlacement(id,host,pos.surface,layout,FURNITURE,pos,{facing:pos.facing,offsetX:pos.offsetX});
 }
@@ -320,19 +332,24 @@ export function furniturePreviewLayout(state,placement,area='room'){
  if(!placement)return layoutFor(state,area).map(p=>({...p}));
  const plan=furnitureSurfacePlan(state,placement.id,placement,area);
  const next=plan&&!plan.ok?state:placementState(state,placement.id,placement,area);
- const layout=layoutFor(next,area).filter(p=>p.id!==placement.id).map(p=>({...p}));
- layout.push({...placement,...(plan?.ok?plan.position:{})});return layout;
+ const layout=layoutFor(next,area).map(p=>({...p})),index=layout.findIndex(p=>p.id===placement.id);
+ const selected={...placement,...(plan?.ok?plan.position:{})};
+ if(index<0)layout.push(selected);else layout[index]=selected;
+ return layout;
 }
 // Keep the painted position and the interactive hit box in the same room
 // coordinates. Nothing from this transient projection reaches saved layouts.
 export function visibleHomeLayout(state,placement,area){
+ return visibleHomeGroups(state,placement,area).flatMap(group=>group.items);
+}
+export function visibleHomeGroups(state,placement,area){
  const visible=furniturePreviewLayout(state,placement,area);
- for(const item of visible)item.area=area;
+ for(const item of visible){item.area=area;item.roomStyle=state.wallpaper;}
  for(const item of visible)if(item.on){
   const pos=attachedPosition(item,visible,FURNITURE);
   if(pos)Object.assign(item,pos);
  }
- return visible;
+ return homeGroups(visible,furnitureFor);
 }
 export function canReachInterior(state,player,area='room'){
  const checker=(x,y)=>roomWalkable(x,y,state,area);
@@ -350,7 +367,9 @@ export function placeFurniture(state,id,pos,player=ROOM_ENTRY,area='room'){if(!h
  const plan=furnitureSurfacePlan(state,id,pos,area);if(pos.on&&!plan?.ok)return false;
  const snapped=plan?.position|| (furniture?.wall?wallPosition(pos,furniture,area):floorPosition(pos,furniture,{auto:false,area}));
  if(!canPlaceFurniture(state,id,snapped,area))return false;
- const next=placementState(state,id,pos.on?pos:snapped,area);if(next===state)return false;
+ const original=layoutFor(state,area).find(item=>item.id===id);
+ const proposed=pos.on||onlyLayerChanged(original,pos)?pos:{...snapped,...layerFields(pos),layerMove:pos.layerMove};
+ const next=placementState(state,id,proposed,area);if(next===state)return false;
  if(!canReachInterior(next,player,area))return false;
  for(const a of INTERIOR_AREAS)state[layoutKeyFor(a)]=next[layoutKeyFor(a)];return true;
 }

@@ -10,7 +10,7 @@ import {ensureHomeArt,furnitureArtKeys} from './adventure-home-art.js';
 import {ensureRoomShell} from './home-room-shells.js';
 import {ensureWardrobeArt} from './adventure-wardrobe-art.js';
 import {ForestScene} from './adventure-art.js';
-import {ROOM_ENTRY} from './adventure-model.js';
+import {ROOM_ENTRY,layoutKeyFor} from './adventure-model.js';
 import {hasEnergy} from './adventure-food-model.js';
 const node=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text||''});
 const undo=new WeakMap();
@@ -40,6 +40,7 @@ export function openHomeReference(state,area,options={}){
    photo.width=box[2];photo.height=box[3];photo.getContext('2d').drawImage(img,...box,0,0,box[2],box[3]);
  }
  async function show(preview=false){
+   const sample=preview==='sample';
    const current=++serial,style=theme.value,room=rooms.value,overview=room==='album';
    dialog.scrollTop=0;list.scrollTop=0;list.replaceChildren();actions.replaceChildren();message.textContent='';
    stage.classList.toggle('album-overview',overview);photo.width=1280;photo.height=800;photo.onclick=null;
@@ -66,13 +67,16 @@ export function openHomeReference(state,area,options={}){
        const extra=names[section]&&plan.sections[section][0]===id?names[section]+' · ':'';
        const note=({elsewhere:f.starter?'已擺在別處，請先收回':('已擺在別處，可收回或再買一件 · '+where),surface:'先準備檯面',blocked:'暫時無法放置'})[status];
        const name=node('strong',f.name+(status==='ready'?' ✓':''));
-       text.append(name,node('small',extra+(note||where)));row.append(thumb,text);list.append(row);
-       void drawItemPicture(thumb,art,{kind:'furniture',id:selectedId}).catch(()=>thumb.remove());
+       const position=plan.layout.find(p=>p.id===id);
+       const support=position?.on?'擺在'+furnitureFor(position.on).name+' · ':'';
+       text.append(name,node('small',support+extra+(note||where)));row.append(thumb,text);list.append(row);
+       void drawItemPicture(thumb,art,{kind:'furniture',id:selectedId,area:room,roomStyle:style}).catch(()=>thumb.remove());
      }
      caption.textContent=plan.title+'　'+owned.layout.length+'／'+plan.items.length;
      action('全屋圖鑑',()=>enter('album'));action('放大',e=>{
        e.currentTarget.textContent=dialog.classList.toggle('album-zoom')?'縮小':'放大';
      });
+     if(room!=='corner'&&preview!==true)action(sample?'看原圖鑑':'看實際擺放',()=>show(sample?false:'sample'),!sample);
      if(!preview){
        if(canUse){
          const last=undo.get(state);
@@ -82,7 +86,7 @@ export function openHomeReference(state,area,options={}){
            if(save()!==true){state[last.key]=now;message.textContent='沒有存好，保留目前的布置。';return;}
            undo.delete(state);dialog.close();done?.();
          });
-         if(owned.ok)action('預覽我的布置',()=>show(true),true);
+         if(owned.ok&&save)action('預覽我的布置',()=>show(true),true);
          const cost=[missing?'缺少的家具 ✦ '+missing:'',extra?'另買同款 ✦ '+extra+'（也可以先收回）':'',move?'初始家具需先收回 '+move+' 件':''].filter(Boolean).join('，');
          message.textContent=!hasEnergy(state)?'先吃點東西再布置。':cost?cost+'。'+(owned.ok?'可先擺已有的家具。':''):!owned.ok?'請先準備這間房的家具。':'圖鑑是設計原畫。預覽會顯示實際家具，每件都能獨立移動。';
        }else if(room!=='corner'&&save)message.textContent=room!==area?'到'+REFERENCE_ROOMS[room]+'就能照圖擺放。':'先在物品裡換上'+label+'風格。';
@@ -90,15 +94,21 @@ export function openHomeReference(state,area,options={}){
      if(room==='corner'){
        const image=new Image();image.src='assets/home-guides-20261212/'+style+'-corner.webp';await image.decode();if(current===serial)paint(image);return;
      }
-     const img=await albumImage(style);if(current!==serial)return;
-     if(!preview){paint(img,frameFor(style,room));return;}
-     action('返回圖鑑',()=>show());
-     const draft={...state,[owned.key]:owned.layout};
-     await Promise.all([ensureRoomShell(art,style,room),ensureHomeArt(art,['furniture',...furnitureArtKeys(owned.layout)]),room==='bedroom'?ensureWardrobeArt(art,style):null]);
+     if(!preview){const img=await albumImage(style);if(current===serial)paint(img,frameFor(style,room));return;}
+     if(!sample)action('返回圖鑑',()=>show());
+     const display=sample?plan.layout:owned.layout;
+     const draft={...state,wallpaper:style,[layoutKeyFor(room)]:display};
+     await Promise.all([ensureRoomShell(art,style,room),ensureHomeArt(art,['furniture',...furnitureArtKeys(display)]),room==='bedroom'?ensureWardrobeArt(art,style):null,
+       preparePieces(art,display),prepareTurns(display)]);
      if(current!==serial)return;
-     await Promise.all([preparePieces(art,owned.layout),prepareTurns(owned.layout)]);if(current!==serial)return;
      const renderer={area:room,editing:true,player:ROOM_ENTRY,reduced:{matches:true},art};
      ForestScene.prototype.renderRoom.call(renderer,photo.getContext('2d'),0,draft);
+     if(sample){
+       caption.textContent=plan.title+' · '+display.length+' 件';
+       message.textContent='完整示範，不會購買或更動你的小屋。';
+       if(canUse&&owned.ok)action('預覽我的布置',()=>show(true),true);
+       return;
+     }
      caption.textContent='我的'+REFERENCE_ROOMS[room]+'　'+owned.layout.length+' 件';
      message.textContent='只擺這間，花費 0 星幣。'+(owned.stored.length?'原有 '+owned.stored.length+' 件會收回物品欄。':'')+'其他房間不變。';
      action('確認布置',e=>{

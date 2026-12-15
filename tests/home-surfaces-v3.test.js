@@ -83,8 +83,8 @@ test('An existing TV and stereo survive reloading with their original relative o
  }
 });
 
-test('Painted flowers, books and trim are not treated as the top surface',()=>{
- for(const [id,min,max] of [['ocean-cabinet',42,58],['fox-complete-cabinet',50,59],['moon-complete-cabinet',10,22],['honey-pantry',15,25],['collection-berry-bath-cabinet',8,16]]){
+test('Repainted empty cabinets use their exposed ledge and retain the existing reverse face',()=>{
+ for(const [id,min,max] of [['ocean-cabinet',16,26],['fox-complete-cabinet',34,44],['moon-complete-cabinet',10,22],['honey-pantry',15,25],['collection-berry-bath-cabinet',8,16]]){
   const f=furnitureFor(id),host={id,x:640,y:600},s=furnitureSurfaces(f)[0];
   const y=surfaceAnchor(host,s).y-host.y+f.height;
   assert(y>=min&&y<=max,id+' prop sits on the painted ledge');

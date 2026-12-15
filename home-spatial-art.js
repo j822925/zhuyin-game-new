@@ -27,7 +27,7 @@ export function furnitureAtScale(f,item){
  // Floor-only sizes. The same projected box anchors painting, drags and the seated pose.
  if(f.id==='collection-bridge-8')return {...f,height:84};
  if(f.id==='collection-bud-12')return {...f,height:88};
- if(f.id==='collection-moon-dining-chair'||f.id==='spatial-moon-dining-chair')return {...f,height:145};
+ if(f.role==='dining-chair'||f.role==='dining-chair-extra')return {...f,height:145};
  return f;
 }
 export function furnitureVisualBounds(art,f,item){

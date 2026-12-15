@@ -56,7 +56,7 @@ export function drawPaintedRoomShell(c,image,area){
  c.drawImage(rail,610/1586*1280,839/992*800,370/1586*1280,112/992*800);
 }
 export function drawRoomWardrobe(c,style='original',art){
-  if(style==='moon'&&drawMoonWardrobe(c,art,ROOM_WARDROBE.x,ROOM_WARDROBE.y))return;
+  if(drawMoonWardrobe(c,art,ROOM_WARDROBE.x,ROOM_WARDROBE.y,style))return;
   const image=art?.wardrobes?.[style];if(!image)return;
   const {x,y}=ROOM_WARDROBE,height=280,width=image.width/image.height*height;
   ellipse(c,x,y+2,width*.45,10,'#59492d24');
@@ -77,10 +77,10 @@ export function drawFurniture(c,art,item,{alpha=1,outline=null}={}){
   if(outline){const r=furnitureRect(item);c.strokeStyle=outline;c.lineWidth=3;c.setLineDash([7,5]);c.beginPath();c.roundRect(r.x,r.y,r.w,r.h,9);c.stroke();c.setLineDash([]);}
   c.restore();
 }
-export function drawFurnitureThumb(canvas,art,id){
+export function drawFurnitureThumb(canvas,art,id,area,roomStyle){
   const f=furnitureFor(id),atlas=art[f.atlas||'furniture'],c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);if(!atlas)return;const s=atlas.cells[f.index];
-  const turn=f.id==='moon-sofa'||f.role==='bookcase'?1:7;
-  const piece=pieceBounds(art,f,{id,x:640,y:565,turn})||pieceBounds(art,f,{id,x:640,y:565});
+  const turn=f.id==='sofa'||f.id.endsWith('-sofa')||f.role==='bookcase'?1:7;
+  const piece=pieceBounds(art,f,{id,x:640,y:565,area,roomStyle,turn})||pieceBounds(art,f,{id,x:640,y:565,area,roomStyle});
   if(piece){
     const zoom=Math.min((canvas.width-12)/piece.w,(canvas.height-10)/piece.h);
     c.save();c.translate(canvas.width/2,canvas.height/2);c.scale(zoom,zoom);

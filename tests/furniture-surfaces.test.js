@@ -14,7 +14,7 @@ test('move host carries items between rooms; storing host retains ownership and 
  assert(storeFurniture(s,'table','bedroom'));assert(!s.bedroomLayout.some(p=>p.id==='plush-0'));assert(s.furnitureOwned.includes('plush-0'));
 });
 test('full slots reject overlap; placing back on floor detaches; new furniture uses normal paid checkout',()=>{
- const s=fixture(),host=s.layout[0];for(const id of ['plush-0','plush-1']){const pos=freeSurfacePosition(id,host,0,s.layout,FURNITURE);assert(pos);placeFurniture(s,id,pos);}
+ const s=fixture(),host=s.layout[0];for(const id of ['plush-0','plush-1','plush-2','plush-4']){const pos=freeSurfacePosition(id,host,0,s.layout,FURNITURE,{x:host.x-100,y:host.y});assert(pos);assert(placeFurniture(s,id,pos));}
  assert.equal(freeSurfacePosition('plush-3',host,0,s.layout,FURNITURE),null);
  assert(placeFurniture(s,'plush-0',{x:900,y:600}));assert.equal(s.layout.find(x=>x.id==='plush-0').on,undefined);
  const buyer=freshState();buyer.stars=1000;buyer.world.shops=['furniture'];const all=FURNITURE.filter(f=>f.id.startsWith('display-')&&!f.displayModel);assert.equal(all.length,6);

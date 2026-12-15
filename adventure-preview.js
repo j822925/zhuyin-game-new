@@ -351,7 +351,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(scene.area==='island'){tapIsland(at);return;}
   if(scene.area==='grove'){const hit=[...(scene.encounters||[])].reverse().find(m=>m.visible&&Math.abs(at.x-m.x)<48&&at.y<m.y+12&&at.y>m.y-(m.level===2?120:100));if(hit){if(!PAINTED_ISLAND||Math.hypot(hit.x-scene.player.x,hit.y-scene.player.y)<=145)startBattle(hit);else walkTo({x:hit.x,y:hit.y+25});return;}}
   if(scene.editing){
-    if(!scene.placement){const hit=visibleHomeLayout(state,null,scene.area).sort((a,b)=>Number(!!b.on)-Number(!!a.on)||Number(!!furnitureFor(a.id).flat)-Number(!!furnitureFor(b.id).flat)||b.y-a.y).find(item=>hasPaint(furnitureVisualBounds(art,furnitureFor(item.id),item),at));if(hit)selectFurniture(hit.id);return;}
+    if(!scene.placement){const hit=visibleHomeLayout(state,null,scene.area).reverse().find(item=>hasPaint(furnitureVisualBounds(art,furnitureFor(item.id),{...item,roomStyle:scene.wallpaperPreview||state.wallpaper}),at));if(hit)selectFurniture(hit.id);return;}
     decorPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);moveFurniture(at);return;
   }
   walkTo(at);

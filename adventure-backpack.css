@@ -1,9 +1,41 @@
+/* Keep the inventory grid available before the island map is ready. */
+.island-backpack{box-sizing:border-box;width:min(655px,95vw);max-height:86vh;max-height:86dvh;padding:14px;border:1px solid #bdac83;border-radius:20px;background:#fff9e9;color:#294a3a}
+.island-backpack[open]{display:flex;flex-direction:column;gap:10px}
+.island-backpack header,.island-backpack nav{display:flex;align-items:center;gap:6px}
+.island-backpack h2{margin:0 auto 0 0;font-size:20px}
+.island-backpack nav{overflow-x:auto;flex-shrink:0;padding-block:2px}
+.island-backpack button{min-height:44px;padding:5px 10px;border-radius:11px;border:1px solid #a7b198;background:#fffdf3;color:#2d4736;font:inherit;white-space:nowrap;touch-action:manipulation}
+.island-backpack [aria-pressed=true]{color:#fffaf0;background:#355843}
+.island-backpack ul{list-style:none;margin:0;padding:2px;display:grid;grid-template-columns:repeat(auto-fill,minmax(103px,1fr));gap:7px;min-height:0;overflow:auto;overscroll-behavior:contain}
+.island-backpack li{display:grid;align-content:start;justify-items:center;text-align:center;gap:3px;padding:7px;border:1px solid #ded7bc;border-radius:12px;background:#f9f5e8}
+.island-backpack li>canvas,.island-backpack li>span{width:90px;max-width:100%;height:75px;object-fit:contain;font-size:40px}
+.island-backpack li>strong{font-size:15px}
 html body #energy-open{display:none!important}
 dialog.unified-backpack[open]{display:flex;flex-direction:column;min-height:0;max-height:min(86dvh,690px);height:auto;overflow:hidden}
 dialog.unified-backpack>.pack-status{flex:none;margin:.25rem .75rem;color:#345446;font-size:1rem}
 dialog.unified-backpack>nav{flex:none;flex-wrap:wrap;gap:4px}
 dialog.unified-backpack>ul{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;align-content:start}
 dialog.unified-backpack li>img{width:100%;height:80px;object-fit:contain}
+/* Furniture-only controls. Keep input text at 16px to avoid magnifying iPad Safari on focus. */
+.home-finder:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:5px;flex:none;min-width:0;width:100%}
+.home-finder>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 44px;gap:4px;min-width:0}
+.home-finder>div+div{grid-template-columns:repeat(3,minmax(0,1fr))}
+.home-finder select,.home-finder input{box-sizing:border-box;min-width:0;width:100%;height:44px;padding:4px 6px;background:#fffef8;color:#294a3a;border:1px solid #a7b198;border-radius:10px;font:inherit;font-size:16px;line-height:1.2;letter-spacing:0;text-overflow:ellipsis;touch-action:manipulation}
+.home-finder select:focus-visible,.home-finder input:focus-visible{outline:2px solid #487857;outline-offset:-2px}
+.home-finder button{min-width:44px;min-height:44px;font-size:20px;line-height:1}
+dialog.unified-backpack[data-pack-category="furniture"]{width:min(748px,95vw);height:min(86dvh,690px);gap:7px}
+dialog.unified-backpack[data-pack-category="furniture"]>nav{flex-wrap:nowrap;overflow:auto;touch-action:pan-x}
+dialog.unified-backpack[data-pack-category="furniture"]>nav button{flex:none}
+dialog.unified-backpack[data-pack-category="furniture"]>ul{grid-template-columns:repeat(auto-fill,minmax(min(125px,100%),1fr))}
+dialog.unified-backpack li.pack-furniture-group{grid-column:1/-1;display:block;padding:6px 9px;background:#e7efdd;color:#284d39;border:0;border-radius:9px;text-align:start;font-size:16px;font-weight:700}
+dialog.unified-backpack[data-pack-category="furniture"] li>small{color:#44634f;font-size:14px;line-height:1.3}
+@media(min-width:690px){
+ dialog.unified-backpack>.home-finder:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}
+}
+@media(max-height:500px){
+ dialog.unified-backpack[data-pack-category="furniture"]{max-height:96dvh;overflow-y:auto}
+ dialog.unified-backpack[data-pack-category="furniture"]>ul{min-height:145px}
+}
 dialog.unified-backpack li>button{min-width:48px;min-height:44px;margin-top:3px;padding:6px 12px;align-self:center}
 dialog.unified-backpack li>button:disabled{opacity:.65}
 .exp-food-card .food-spoon{font-size:.9rem;font-weight:700;line-height:1.4}

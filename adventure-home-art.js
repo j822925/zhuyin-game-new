@@ -32,7 +32,7 @@ export function ensureHomeArt(art,keys=['daisyHome'],{spatial=true}={}){
 export async function ensureFurnitureThumbArt(art,id){
  const f=furnitureFor(id);
  if(!f)return;
- if(!f.atlas&&art.furniture)return;
+ if(!f.atlas&&art.furniture)return preparePieces(art,[f]);
  const keys=[f.atlas||'furniture'];
  await Promise.all([ensureHomeArt(art,keys,{spatial:false}),preparePieces(art,[f])]);
  if(spatialRole(f)||fixtureRole(f))await ensureSpatialArt(art,[f.style]).catch(()=>{});

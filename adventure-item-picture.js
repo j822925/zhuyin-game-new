@@ -11,7 +11,7 @@ export async function drawItemPicture(canvas,art,item){
  const {kind,id}=item;
  if(kind==='furniture'){
   await ensureFurnitureThumbArt(art,id);
-  return drawFurnitureThumb(canvas,art,id);
+  return drawFurnitureThumb(canvas,art,id,item.area,item.roomStyle);
  }
  if(kind==='clothes')return drawDoll(canvas,art,{outfit:id,wand:false});
  if(kind==='wallpaper'){

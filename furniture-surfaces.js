@@ -1,3 +1,5 @@
+import {albumShape,collectibleCell} from './home-staging.js';
+import {effectiveTurn} from './home-spatial-model.js';
 import {lookupFurniture} from './furniture-instance.js';
 import {displayProjection,DISPLAY_TYPES} from './data/home-displays.js';
 import {surfaceVector,spatialFields,spatialRole,furnitureWallDepth,HOME_FLOOR} from './home-spatial-model.js';
@@ -24,7 +26,7 @@ export function scaleHomeFurniture(f){
  if(f.id.endsWith('-shower'))height=222;
  if(f.id.endsWith('-sink')||f.id==='ocean-vanity')height=186;
  if(f.id==='moon-complete-fridge')height=279;
- if(f.id==='collection-moon-display-cabinet')height=350;
+ if(f.role==='display-cabinet')height=350;
  if(f.id==='album-trunk')height=112;
  if(f.id==='collection-watch-12')height=195;
  const ratio=height/f.height;
@@ -33,10 +35,45 @@ export function scaleHomeFurniture(f){
 // Top lip measured in room units from the painted cabinet's upper edge.
 // Fixed books, flowers and the carved pediment extend above the usable deck.
 const counterLip={
- 'honey-cabinet':45,'ocean-cabinet':51,'berry-cabinet':49,
- 'daisy-complete-cabinet':17,'moon-complete-cabinet':17,'fox-complete-cabinet':54,
- 'display-honey-low-cabinet':43,'honey-pantry':18
+ 'honey-cabinet':20,'ocean-cabinet':21,'berry-cabinet':46,
+ 'daisy-complete-cabinet':17,'moon-complete-cabinet':17,'fox-complete-cabinet':39,
+ 'display-honey-low-cabinet':19,'honey-pantry':16
 };
+// Measured centre lines on the clear tabletop and shelf cells. Widths stay
+// in furniture units. The projection changes only how the row appears on screen.
+function openSurfaces(f,host){
+ const shape=albumShape(f),turn=effectiveTurn(host||{}),sign=turn===7?-1:1;
+ const plane=(name,dy,width,x=1,y=0,dx=0)=>({name,dy,width,kind:'table',dx,deck:{x,y}});
+ const cell=collectibleCell(f.id);
+ if(!turn&&cell>=4){
+   const depth=[.87,.86,.70,.75,.92,.59,.89,.756,.565,.72,.544][cell];
+   const width=f.surfaceWidth??Math.max(40,f.fw*.72);
+   const levels=({4:[depth,.55,.33],5:[depth,.38,.18],6:[depth,.55,.15],7:[depth,.29],8:[depth,.39,.21],10:[depth,.34]})[cell]||[depth];
+   return levels.map((ratio,i)=>{
+     const dx=cell===6?[.13,-.21,0][i]*f.height:cell===10?f.height*.096:0;
+     const span=cell===10?[40,61][i]:width;
+     const label=cell===4?['櫃頂','上層','下層'][i]:levels.length===1?'檯面':(levels.length===2?['上層','下層']:['上層','中層','下層'])[i];
+     return plane(label,-Math.round(f.height*ratio),span,1,0,dx);
+   });
+ }
+ if(f.id==='album-trunk')return [plane('箱頂',-82,130)];
+ switch(shape){
+  case 'coffee':return [plane('茶几',-84,146,1,[1,2,5,6].includes(turn)?.2:-.2)];
+  case 'side':return [plane('圓桌',-98,70)];
+  case 'ledge':{
+   const wide=f.id==='honey-pot-shelf';
+   if(['left','right'].includes(host?.mount))return null;
+   return [plane('上層',wide?-96:-72,wide?165:128),plane('下層',wide?-33:-24,wide?165:128)];
+  }
+  case 'desk':if([1,7].includes(turn))return [plane('書桌',-145,108,1,-sign*.2)];break;
+  case 'nightstand':if(!turn)return [plane('櫃頂',-81,f.surfaceWidth||69)];break;
+  case 'dining-table':return [plane('餐桌',-140,150)];
+  case 'wash':if([1,7].includes(turn))return [plane('洗手台左邊',-139,50,.6,-sign*.41,-57*sign),plane('洗手台右邊',-186,50,.6,-sign*.41,50*sign)];break;
+  case 'tub':if(!turn)return [plane('浴缸邊',-146,58,1,0,116)];break;
+  case 'toilet':if(!turn)return [plane('水箱頂',-148,56)];break;
+ }
+ return null;
+}
 export function furnitureSurfaces(f,host){
  if(!f||f.small||f.flat||f.cooking)return [];
  if(f.displayModel)return DISPLAY_TYPES[f.displayModel].levels.map((level,index)=>({
@@ -46,6 +83,7 @@ export function furnitureSurfaces(f,host){
  // Native L artwork: right-hand workspace clears the sink; the short return
  // has its own painted axis, rather than borrowing a skewed rectangular cabinet.
  if(f.corner)return [{name:'水槽旁短檯',dx:165,dy:-190,width:56,kind:'cabinet'},{name:'轉角檯面',dx:-132,dy:-160,width:48,kind:'cabinet',wing:true,axis:{x:1.18,y:-1}},{name:'水槽左檯',dx:-52,dy:-190,width:78,kind:'cabinet'}];
+ const staged=openSurfaces(f,host);if(staged)return staged;
  const kind=f.surfaceKind||(/bookcase|plant-stand/.test(f.id)?'shelf':/cabinet|pantry/.test(f.id)?'cabinet':f.id==='sofa'||f.id.endsWith('-sofa')?'sofa':f.id==='table'||/-table$|-desk$|-tea-cart$/.test(f.id)?'table':null);
  if(!kind)return [];
  const levels=f.surfaceLevels||(kind==='shelf'?[.72,.45,.18]:kind==='cabinet'?[.82]:kind==='sofa'?[.27]:[.6]);
@@ -63,9 +101,14 @@ export function furnitureSurfaces(f,host){
  });
 }
 export function surfaceForHost(host,surface){
- if(host?.area==='bedroom'&&surface.nativeShelf?.f.id==='collection-moon-bookcase'&&[1,7].includes(host.turn)){
-  return {...surface,dy:[-162,-112,-63][surface.nativeShelf.index],levelShelf:true};
+ const shelfInfo=surface.nativeShelf;
+ if(shelfInfo?.f.role==='bookcase'&&[1,7].includes(host?.turn)){
+  const i=shelfInfo.index,study=host.area==='bedroom',sign=host.turn===1?1:-1;
+  return {...surface,dy:(study?[-170,-117,-64]:[-126,-79,-36])[i],
+    name:study?['上層','中層','下層'][i]:['櫃頂','上層','下層'][i],
+    dx:study?0:13*sign,deck:study?{x:1,y:0}:{x:1.2,y:-.224*sign}};
  }
+ if(shelfInfo?.f.role==='display-cabinet'&&effectiveTurn(host||{})===0)return {...surface,deck:{x:1.56,y:0}};
  if(Number.isInteger(host?.turn))return surface;
  const shelf=surface?.nativeShelf&&nativeBookcaseGeometry(surface.nativeShelf.f,host)?.shelves[surface.nativeShelf.index];
  if(shelf)return {...surface,dx:shelf.x-host.x,dy:shelf.y-host.y,width:shelf.physicalWidth,physicalWidth:shelf.physicalWidth,projectedSpan:shelf.projectedSpan,axis:shelf.axis,nativeCabinetProjection:true,nativeSideSurface:true,depth:0};
@@ -88,11 +131,12 @@ function endOnCounter(host,surface){
  return (host.turn===2||host.turn===6)&&surface.kind==='cabinet'&&surface.width>=160&&!surface.displayPiece;
 }
 export function surfaceAnchor(host,surface){
+ if(surface.deck)return {x:host.x+(surface.dx||0),y:host.y+surface.dy};
  if(endOnCounter(host,surface))return {x:host.x,y:host.y+surface.dy-10};
  if(surface.displayPiece){const {halfY}=displayProjection(surface.displayPiece,host);return {x:host.x,y:host.y-halfY+surface.dy};}
  if(Number.isInteger(host.turn)){const a=host.turn*Math.PI/4,x=surface.dx||0,z=surface.wing?14:0;return {x:host.x+x*Math.cos(a)+z*Math.sin(a),y:host.y+(host.turn&&surface.turnDy!=null?surface.turnDy:surface.dy)-.34*x*Math.sin(a)+.34*z*Math.cos(a)};}surface=surfaceForHost(host,surface);const mirror=host.mount==='corner-right'?-1:1,sign=host.mount==='left'||(surface.wing&&host.mount==='corner-left')?1:host.mount==='right'||(surface.wing&&host.mount==='corner-right')?-1:0;return {x:host.x+(surface.dx||0)*mirror-sign*(surface.depth||0)/2,y:host.y+surface.dy};}
 function surfaceAxis(host,surface){
- if(surface.levelShelf)return {x:.8,y:0};
+ if(surface.deck)return surface.deck;
  if(surface.displayPiece)return displayProjection(surface.displayPiece,host).axis;
  if(Number.isInteger(host.turn)){
   const a=host.turn*Math.PI/4+(surface.wing?Math.PI/2:0);

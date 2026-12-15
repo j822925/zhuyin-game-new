@@ -1,3 +1,4 @@
+import {albumShape} from './home-staging.js';
 import {effectiveTurn,spatialFootprint,HOME_FLOOR} from './home-spatial-model.js';
 import {furnitureFor} from './data/home-furniture.js';
 
@@ -5,7 +6,7 @@ import {furnitureFor} from './data/home-furniture.js';
 // block a route. Keep an independent strip along the front edge for door access.
 export const homeHeight=y=>Math.round(166+Math.max(0,Math.min(1,(y-385)/340))*40);
 export const isSeat=f=>!!f&&(!f.wall&&!f.flat&&/沙發|椅|凳/.test(f.name));
-export const isSectional=f=>f?.id==='moon-sofa';
+export const isSectional=f=>!!f&&albumShape(f)==='lounge';
 export const loungeWidths=[450,414,251,414,450,414,251,414];
 export function loungeBox(p){
  const t=effectiveTurn(p),w=loungeWidths[t],h=[200,292,203,276,164,276,203,292][t];
@@ -20,10 +21,10 @@ function rect(x,y,w,h){return {x,y,w,h};}
 export function footprint(f,p){
  if(!f||p.on||f.flat||f.wall||f.ceiling)return [];
  if(f.corner){
-   const right=p.mount==='corner-right'||p.facing==='right',moon=f.style==='moon';
-   const x=moon?100:125,w=moon?460:400;
+   const right=p.mount==='corner-right'||p.facing==='right';
+   const x=100,w=460;
    const ox=right?1280-x-w:x;
-   return [rect(ox,HOME_FLOOR.back,w,69),rect(right?1280-x-110:x,438,110,moon?128:62)];
+   return [rect(ox,HOME_FLOOR.back,w,69),rect(right?1280-x-110:x,438,110,128)];
  }
  if(isSectional(f)){
    const b=loungeBox(p),t=effectiveTurn(p);
@@ -49,10 +50,10 @@ export function footprint(f,p){
  }
  if(f.id.endsWith('-tub')&&effectiveTurn(p)===0)return [rect(p.x-144,p.y-91,288,90)];
  if(f.small&&f.height<25)return [];
- if(f.id==='moon-table')return [rect(p.x-91,p.y-64,182,62)];
- if(f.id==='collection-moon-display-cabinet'&&p.mount==='back')return [rect(p.x-113,p.y-62,226,62)];
- if(f.id==='collection-moon-tv-stand'&&[1,7].includes(p.turn))return [rect(p.x-138,p.y-84,276,83)];
- if(f.id==='collection-moon-bookcase'&&[1,7].includes(p.turn))return [rect(p.x-73,p.y-90,146,90)];
+ if(albumShape(f)==='coffee')return [rect(p.x-91,p.y-64,182,62)];
+ if(f.role==='display-cabinet'&&p.mount==='back')return [rect(p.x-113,p.y-62,226,62)];
+ if(f.role==='tv-stand'&&[1,7].includes(p.turn))return [rect(p.x-138,p.y-84,276,83)];
+ if(f.role==='bookcase'&&[1,7].includes(p.turn))return [rect(p.x-73,p.y-90,146,90)];
  if(p.turn===2||p.turn===6){
    const w=Math.max(f.fh,Math.min(f.fw,52)),h=Math.max(f.fh,f.fw*.45);
    return [rect(p.x-w/2,p.y-h,w,h)];
