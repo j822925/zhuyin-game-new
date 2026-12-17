@@ -1,6 +1,7 @@
 import {createStudentSession} from './student-session.js';
 import {normalizeConfig} from './core.js';
-import {questionPool,splitBopomofo} from './hanzi-bank.js';
+import {splitBopomofo} from './hanzi-bank.js';
+import {battleWordPool,markTarget} from './adventure-word-context.js';
 import {islandMathQuestions} from './adventure-arithmetic-scope.js';
 import {writingWordParts} from './adventure-writing-prompt.js';
 export function taughtReading(reading,config){
@@ -17,14 +18,14 @@ export function questionsFor(mode,data,config){
   }
   if(mode==='math')return islandMathQuestions(data);
   const writing=mode==='writing';
-  const pool=questionPool(data.catalog,data.scope?.lessonIds,mode,{termId:data.scope?.termId})
+  const pool=battleWordPool(data,mode)
     .filter(q=>!writing||data.writingReadyItemIds?.includes(q.itemId))
     .filter(q=>mode!=='reading'||config===undefined||taughtReading(q.bopomofo,config));
   if(!pool.length)return [];
   const deck=pool.slice();
   for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
   return Array.from({length:3},(_,i)=>{const q=deck[i%deck.length];
-    const prompt=writing?writingWordParts(q).join(''):[...q.word].map((ch,j)=>j===q.targetIndex?'【'+ch+'】':ch).join('');
+    const prompt=writing?writingWordParts(q).join(''):markTarget(q.word,q.targetIndex);
     const similar=writing?[...new Set(data.catalog.items.filter(item=>item.character!==q.character&&item.strokeCount===q.strokeCount).map(item=>item.character))].slice(0,6):[];
     return {...q,similar,prompt};
   });

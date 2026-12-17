@@ -1,4 +1,5 @@
 import {BASE,COMPOUNDS,createCatalog,poolFor,questionDeck,spellingParts,spellingChoices,optionsFor} from './core.js';
+import {markTarget} from './adventure-word-context.js';
 import {teacherToneDeck} from './adventure-tone-question.js';
 import {createQuestionLoader} from './adventure-question-loader.js';
 const loadCatalog=createQuestionLoader('data/syllables.json?v=20261018-teacher1',rows=>poolFor('spelling',{symbols:BASE,compounds:COMPOUNDS},createCatalog(rows)).filter(q=>!q.reviewRequired));
@@ -14,4 +15,4 @@ export function challengeChoices(round){const q=round.deck[round.index],mode=rou
  return optionsFor(q,round.pool,round.spec.level===2?4:3).map(x=>({label:x.label,value:x.label}));
 }
 export function expectedAnswer(round){const q=round.deck[round.index];return round.spec.mode==='tone'?String(q.tone):round.spec.mode==='spelling'?spellingParts(q)[round.part||'initial']:q.label;}
-export function challengePrompt(round){const q=round.deck[round.index];if(round.spec.mode==='tone')return `${q.label}　選「${q.targetCharacter}」的聲調`;if(round.spec.mode==='spelling')return `${round.part==='final'?(spellingParts(q).initial||'∅'):'□'} ＋ □`;return '👂 → ㄅ ㄆ ㄇ';}
+export function challengePrompt(round){const q=round.deck[round.index];if(round.spec.mode==='tone')return `${markTarget(q.label,q.targetIndex)}　選「${q.targetCharacter}」的聲調`;if(round.spec.mode==='spelling')return `${round.part==='final'?(spellingParts(q).initial||'∅'):'□'} ＋ □`;return '👂 → ㄅ ㄆ ㄇ';}

@@ -1,7 +1,8 @@
 import {currentClass,classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {createHandwriting} from './hanzi-handwriting.js?v=20261127-alltrace1';
-import {writingPrompt,syllable,phoneticFeedback} from './guided-prompt.js';
+import {writingPrompt,readingPrompt,syllable,phoneticFeedback} from './guided-prompt.js?v=20261217-polyphone2';
+import {recordingKey,questionReading,targetOf} from './pronunciation-context.js?v=20261217-polyphone2';
 import {showRewardPictures,rewardLabel} from './guided-reward-view.js?v=20261212-islandhome1';
 import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
 const $=id=>document.getElementById(id), labels={copy:'照著範例寫',write:'看注音寫國字',read:'看國字寫注音',listen:'聽國字拼注音',math:'算算看'};
@@ -14,7 +15,7 @@ let visit,activitySeq=0,lastActivity;
 let plan,state,board,input='',tone='',busy=false,frame=0,replayId=0,lastInk=null,waiting=false,pending=null,generation=0,soundId=0;
 $('home').href=classUrl(currentClass==='grade2'?'grade2.html':'index.html');
 async function api(op,data={}){
- if(preview){const {trial}=await import('./guided-trial.js?v=20261212-islandhome1');return trial(op,data);}
+ if(preview){const {trial}=await import('./guided-trial.js?v=20261217-polyphone2');return trial(op,data);}
  const session=sessions.read();
  if(!owner||session?.seat!==owner.seat||session?.token!==owner.token||session.expires<=Date.now())throw Error('請回學習廣場登入，再進入課堂練習。');
  const res=await fetch(new URL('/hanzi/guided-'+op,endpoint),{method:'POST',cache:'no-store',keepalive:op==='activity',headers:{Authorization:'Bearer '+session.token,'Content-Type':'application/json'},body:JSON.stringify({...data,classId:currentClass}),signal:AbortSignal.timeout(16000)});
@@ -28,10 +29,13 @@ function clean(){generation++;stopSound();stopReplay();board?.destroy();board=nu
 function say(q){
  stopSound();const key=soundId;
  function voice(){if(key!==soundId)return;if(!window.speechSynthesis){$('notice').textContent='無法播放，請檢查聲音後再點聽一遍。';return;}
- const u=new SpeechSynthesisUtterance(q.character);u.lang='zh-TW';u.rate=.8;speechSynthesis.speak(u);}
- if(!HANZI_AUDIO[q.reading]){voice();return;}
+ const target=targetOf(q);
+ if(target && target.word!==q.character){$('notice').textContent='聽第 '+(target.index+1)+' 個字。';}
+ const u=new SpeechSynthesisUtterance(target?.word||q.character);u.lang='zh-TW';u.rate=.8;speechSynthesis.speak(u);}
+ const clip=HANZI_AUDIO[recordingKey(questionReading(q))];
+ if(!clip){voice();return;}
  let used=false;const fallback=()=>{if(!used&&key===soundId){used=true;voice();}};
- audio.onerror=fallback;audio.src=new URL(HANZI_AUDIO[q.reading],import.meta.url);audio.play().catch(fallback);
+ audio.onerror=fallback;audio.src=new URL(clip,import.meta.url);audio.play().catch(fallback);
 }
 function retry(error,again){$('status').replaceChildren(document.createTextNode((error.message||'連線中斷')+' '));const b=element('button','再試一次');b.onclick=again;$('status').append(b);}
 async function listing(){
@@ -102,7 +106,7 @@ async function render(){
  }else if(q.mode==='math'){
   $('context').textContent=q.a+(q.op==='add'?' ＋ ':' － ')+q.b+' ＝ ?';
   const field=element('input','');field.type='text';field.inputMode='numeric';field.maxLength=5;field.setAttribute('aria-label','我的答案');field.oninput=()=>input=field.value.trim();$('other').append(field);
- }else{if(q.mode==='read')$('context').textContent=q.character;keys();if(q.mode==='listen')say(q);}
+ }else{if(q.mode==='read')$('context').append(readingPrompt(q));keys();if(q.mode==='listen')say(q);}
  controls();
 }
 async function send(){

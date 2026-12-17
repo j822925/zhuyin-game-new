@@ -8,8 +8,8 @@ import {PRACTICE_RULE,bonusQuestion} from './hanzi-practice.js?v=20261115-hanzi2
 import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
 import {currentClass,classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
-import {validateBank,questionPool,splitBopomofo,gradeReading} from './hanzi-bank.js';
-import {createHanziClient,createHanziDemo,resultRows,taskState,compactAnswers} from './hanzi-client.js?v=20261124-review1';
+import {validateBank,questionPool,splitBopomofo,gradeReading} from './hanzi-bank.js?v=20261217-polyphone2';
+import {createHanziClient,createHanziDemo,resultRows,taskState,compactAnswers} from './hanzi-client.js?v=20261217-polyphone2';
 import {createHandwriting} from './hanzi-handwriting.js?v=20261201-exam1';
 import {gradeStrokes} from './hanzi-stroke-core.js';
 import {mountCharacter} from './character-motion.js?v=20261127-defeat1';
@@ -243,7 +243,7 @@ async function boot(){
   farm.mount();
   $('home-link').href=classUrl('./'+(demo?'?demo=1':''));$('preview-note').hidden=!(demo||fixture);if(fixture)$('preview-note').textContent='教師本機測試 · 使用虛構學生與獨立測試紀錄';
   if(fixture){const response=await fetch('/hanzi-fixture/session',{cache:'no-store'});if(!response.ok)throw Error('authentication_required');localSession=await response.json();}
-  if(demo){const response=await fetch('data/hanzi-curriculum.json?v=20261115-1');if(!response.ok)throw Error('invalid_response');bank=await response.json();const valid=validateBank(bank);if(!valid.valid)throw Error('invalid_bank');client=createHanziDemo({bank,storage:tabStorage,key:classStorageKey('zhuyin.hanzi.demo.v1:'+new URL('.',location.href).pathname),gradeWriting:gradeInk});}
+  if(demo){const response=await fetch('data/hanzi-curriculum.json?v=20261217-polyphone2');if(!response.ok)throw Error('invalid_response');bank=await response.json();const valid=validateBank(bank);if(!valid.valid)throw Error('invalid_bank');client=createHanziDemo({bank,storage:tabStorage,key:classStorageKey('zhuyin.hanzi.demo.v1:'+new URL('.',location.href).pathname),gradeWriting:gradeInk});}
   else{if(!(localSession||sessions.read()))throw Error('authentication_required');client=createHanziClient({endpoint,classId:currentClass,getSession:()=>localSession||sessions.read()});}
   bootstrap=await client.request('bootstrap');bank=bootstrap.catalog||bank;if(!bank||!validateBank(bank).valid)throw Error('invalid_bank');
   if(!demo){const session=localSession||sessions.read();try{const response=await fetch(classUrl(endpoint+'/api'),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({kind:'profile',seat:session.seat,token:session.token})});const p=await response.json();if(p.error)throw Error(p.error);hero=PROFILE_CHARACTERS.find(c=>c.id===p.avatar)||hero;heroName=p.nickname||p.name||hero.name;}catch{heroName=hero.name;}}

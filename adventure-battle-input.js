@@ -1,5 +1,6 @@
 import {createHandwriting} from './hanzi-handwriting.js';
 import {gradeReading} from './hanzi-bank.js';
+import {recordingKey} from './adventure-word-context.js';
 import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
 import {answer as sumAnswer,hint as mathHint} from './arithmetic-core.js';
 import {audioSource} from './audio-source.js?v=20261212-retakes1';
@@ -21,37 +22,33 @@ function toneKey(value, choose) {
 }
 export function mountLearningInput(r,q,onAnswer,current){
  const controller=new AbortController(),signal=controller.signal,mode=q.mode==='weekly'?'reading':q.mode;
+ if(q.hint && (mode==='writing'||mode==='reading'))r.note.textContent='提示：'+q.hint;
  const hasWritingWord=mode==='writing'&&Boolean(q.word)&&Number.isInteger(q.targetIndex);
  r.controls.classList.toggle('study-word-layout',hasWritingWord);
  if(r.prompt){
   if(mode==='name')showNameWritingPrompt(r.prompt,q.prompt);
   else r.prompt.textContent=hasWritingWord?'':q.prompt;
  }
- let board=null,audio=null,utterance=null,soundGeneration=0;
+ let board=null,audio=null,soundGeneration=0;
  const alive=()=>!signal.aborted&&current()&&r.controls.isConnected;
  function answer(ok,hint){if(alive())onAnswer(ok,hint);}
- function dispose(){controller.abort();board?.destroy();soundGeneration++;audio?.pause();if(utterance)globalThis.speechSynthesis?.cancel();}
+ function dispose(){controller.abort();board?.destroy();soundGeneration++;audio?.pause();}
  function listenToCharacter(){
   const generation=++soundGeneration;
-  audio?.pause();if(utterance)globalThis.speechSynthesis?.cancel();
-  function readAloud(){
-   if(!alive()||generation!==soundGeneration)return;
-   const synth=globalThis.speechSynthesis;
-   if(!synth){r.note.textContent='這台裝置暫時無法朗讀字音。';return;}
-   utterance=new SpeechSynthesisUtterance(q.word||q.character||q.prompt);utterance.lang='zh-TW';utterance.rate=.82;
-   const voice=synth.getVoices().find(v=>/^(zh|cmn)[-_]TW/i.test(v.lang));if(voice)utterance.voice=voice;
-   synth.speak(utterance);
-  }
-  const src=HANZI_AUDIO[q.bopomofo];if(!src){readAloud();return;}
-  audio=new Audio(new URL(src,import.meta.url).href);
-  let failed=false;const fallback=()=>{if(!failed){failed=true;readAloud();}};
-  audio.onerror=fallback;audio.play().catch(fallback);
+  audio?.pause();
+  // A device voice may choose a different reading for the same character.
+  const failed=()=>{if(alive()&&generation===soundGeneration)r.note.textContent='字音暫時無法播放，請再點一次。';};
+  const src=HANZI_AUDIO[recordingKey(q.bopomofo)];
+  if(!src){if(alive())r.note.textContent='這個字音還沒有錄音。';return;}
+  if(alive())r.note.textContent=q.hint?'提示：'+q.hint:'';
+  audio=new Audio(new URL(audioSource(src),import.meta.url).href);
+  audio.onerror=failed;audio.play().catch(failed);
  }
  async function render(){
   board?.destroy();board=null;r.controls.replaceChildren();
   if(q.audio){
    const play=button('🔊 聽題目',()=>{audio?.pause();audio=new Audio(audioSource(q.audio));audio.play().catch(()=>{if(alive())r.note.textContent='請再點一次聽題目。';});});
-   r.controls.append(play);if(q.mode==='tone')appendToneTarget(r.controls,{...q,targetCharacter:[...q.label][q.targetIndex]});
+   r.controls.append(play);if(q.mode==='tone')appendToneTarget(r.controls,q);
    const keys=node('div','','study-keys');
    keys.dataset.kind='choices';
    keys.setAttribute('role','group');
@@ -93,7 +90,7 @@ export function mountLearningInput(r,q,onAnswer,current){
       answer(ok,mode==='math'?mathHint(q.q):mode==='reading'?'再看看國字和聲調。':'再試著寫一次。');
     }
     if(mode==='math'||mode==='reading'){
-      if(mode==='reading'){const listen=button('🔊 聽字音',listenToCharacter);listen.ariaLabel='聽「'+(q.character||q.prompt)+'」的字音';r.controls.append(listen);}
+      if(mode==='reading'){const listen=button('🔊 聽字音',listenToCharacter);listen.ariaLabel='聽「'+q.word+'」第'+(q.targetIndex+1)+'個字的字音';r.controls.append(listen);}
       keys.dataset.kind=mode;
       keys.setAttribute('role','group');
       keys.setAttribute('aria-label',mode==='math'?'數字鍵盤':'注音鍵盤');

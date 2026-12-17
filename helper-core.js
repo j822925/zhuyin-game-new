@@ -1,5 +1,6 @@
 import {BASE, COMPOUNDS, createCatalog, spellingParts} from './core.js?v=20261009-accounts1';
-import {COMMON_CHAR_READINGS, COMMON_WORD_READINGS, CONTEXT_SENSITIVE_CHARACTERS} from './helper-common-readings.js?v=20261022-common1';
+import {COMMON_CHAR_READINGS, COMMON_WORD_READINGS, CONTEXT_SENSITIVE_CHARACTERS} from './helper-common-readings.js?v=20261217-polyphone2';
+import {classifierReading, reviewedWords} from './pronunciation-context.js?v=20261217-polyphone2';
 
 export const INITIALS = BASE.slice(0, 21);
 export const FINALS = [...BASE.slice(21), ...COMPOUNDS];
@@ -54,12 +55,14 @@ export function createWordLookup(pronunciations, syllables, teacherQuestions = [
   function candidates(part) {
     const rows = exact(part);
     if (teacher.has(part)) return {rows, source:'teacher'};
+    if (part.includes('個') && reviewedWords[part]) return {rows:[reviewedWords[part].split(' ')], preferred:true, source:'common-word'};
     const preferred = commonWords.get(part) || (Array.from(part).length === 1 && COMMON_CHAR_READINGS[part] ? [COMMON_CHAR_READINGS[part]] : null);
     if (preferred) return {rows:[preferred, ...rows.filter(row => row.join(' ') !== preferred.join(' '))], preferred:true,
       source:commonWords.has(part) ? 'common-word' : 'common-character'};
     return {rows, source:'dictionary'};
   }
   function segment(text) {
+    if (text==='個' && !teacher.has(text)) return {choices:[['ㄍㄜˋ'],...exact(text).filter(([r])=>r!=='ㄍㄜˋ')],preferred:true,source:'common-character'};
     const whole = candidates(text);
     if (whole.rows.length) return {...whole, choices:whole.rows};
     const chars = Array.from(text), best = Array(chars.length + 1).fill(null);
@@ -90,7 +93,14 @@ export function createWordLookup(pronunciations, syllables, teacherQuestions = [
     const text = chunks.join('');
     if (!text || Array.from(text).length > 12 || !/^\p{Script=Han}+$/u.test(text))
       return {text, error: '請說或輸入 1～12 個國字。', choices: []};
-    const results=chunks.map(segment);
+    const results=chunks.map(chunk=>{
+      const result=segment(chunk);
+      if (!chunk.includes('個')) return result;
+      const chars=Array.from(chunk);
+      const rows=result.choices.map(row=>row.map((s,i)=>classifierReading(chars,i) ?? s));
+      const choices=[...new Map(rows.map(row=>[row.join(' '),row])).values()];
+      return {...result,choices,...(result.rows ? {rows:choices} : {})};
+    });
     if (results.some(result=>!result.choices.length)) return {text,choices:[],error:'這句還有不確定的讀音，請換成短一點的詞，或請大人幫忙。'};
     if (results.length===1) return {text,...results[0]};
     let choices=[[]];

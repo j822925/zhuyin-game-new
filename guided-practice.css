@@ -48,5 +48,7 @@
 }
 #prompt span{display:inline-block;white-space:nowrap}
 #context:has(.word-column){text-align:center}
+.read-word{display:inline-block;font-size:.72em;line-height:1.55;max-width:100%;overflow-wrap:anywhere}
+.read-word mark{display:inline-block;color:#93291d;background:#fff0cf;box-shadow:inset 0 -.08em #b04229;padding:0 .08em;border-radius:.14em;font-size:1.12em}
 .syllable:not(.vertical-symbols) .tone{position:static;transform:none}
 .reward-picture{width:min(42vw,45vh,355px);height:min(42vw,45vh,355px);display:flex;flex-direction:column;align-items:center;justify-content:center}

@@ -1,3 +1,5 @@
+import {reviewedSequence,recordingKey} from './pronunciation-context.js?v=20261217-polyphone2';
+
 export const ROUND_SIZE = 5;
 export const DAILY_LIMIT = 15;
 export const TONES = 'ˉˊˇˋ˙';
@@ -7,11 +9,21 @@ export function expectedReading(written) {
   if (written.includes('˙')) return written.replace('˙','')+'˙';
   return /[ˊˇˋ]$/.test(written) ? written : written+'ˉ';
 }
+// Teacher readings and recordings are a separate classroom layer. Keep the
+// source dictionary and already drawn answer keys unchanged.
+const teacherClips=Object.freeze({'一共':'T0010','寶寶':'T0035','底下':'T0718'});
+export function classroomWord([word,reading,clip]){
+  const source=reading.trim().split(/\s+/u);
+  const readings=reviewedSequence(word,source);
+  const changed=readings.some((s,i)=>recordingKey(s)!==recordingKey(source[i]));
+  const audio=teacherClips[word] || (changed ? undefined : clip);
+  return [word,readings.join(' '),audio];
+}
 export function drawWords(bank, random=Math.random) {
   const candidates=bank.slice(), used=new Set(), questions=[];
   while(candidates.length && questions.length<ROUND_SIZE){
     const index=Math.floor(random()*candidates.length);
-    const [word,reading,clip]=candidates[index];
+    const [word,reading,clip]=classroomWord(candidates[index]);
     candidates[index]=candidates.at(-1);candidates.pop();
     const chars=Array.from(word);
     const targets=chars.map((ch,i)=>used.has(ch)?null:i).filter(i=>i!==null);

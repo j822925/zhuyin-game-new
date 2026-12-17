@@ -1,4 +1,5 @@
 import {setVerticalSymbols} from './spelling-layout.js';
+import {questionReading,targetOf} from './pronunciation-context.js?v=20261217-polyphone2';
 
 export function syllable(reading) {
   const unit=document.createElement('span');
@@ -18,18 +19,27 @@ export function syllable(reading) {
   return unit;
 }
 
+export function readingPrompt(q){
+  const target=targetOf(q);
+  if(!target || target.word===q.character)return q.character;
+  const word=document.createElement('span');
+  word.className='read-word';
+  const chars=Array.from(target.word);
+  word.setAttribute('aria-label',target.word+'，請拼第'+(target.index+1)+'個字');
+  const focus=document.createElement('mark');
+  focus.textContent=q.character;
+  word.append(chars.slice(0,target.index).join(''),focus,chars.slice(target.index+1).join(''));
+  return word;
+}
+
 export function writingPrompt(q){
   const word=document.createElement('span');
   word.className='word-column';
   // The blank in the saved question identifies the selected occurrence, including repeated characters.
-  let context=q.context;
-  if(!context?.includes('□')){
-    const text=q.word||'';
-    const pos=text.indexOf(q.character);
-    context=pos>=0 ? text.slice(0,pos)+'□'+text.slice(pos+q.character.length) : '□';
-  }
+  const target=targetOf(q);
+  const context=target ? Array.from(target.word).map((ch,i)=>i===target.index?'□':ch) : '□';
   for(const ch of context){
-    if(ch==='□'){word.append(syllable(q.reading));continue;}
+    if(ch==='□'){word.append(syllable(questionReading(q)));continue;}
     const han=document.createElement('span');
     han.className='word-character';
     han.textContent=ch;

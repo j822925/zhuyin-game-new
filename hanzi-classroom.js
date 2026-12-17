@@ -6,6 +6,8 @@ import {createHandwriting} from './hanzi-handwriting.js?v=20261127-alltrace1';
 import {gradeStrokes} from './hanzi-stroke-core.js';
 import {gradeCopy,copyFeedback} from './hanzi-copy-core.js?v=20261118-ink2';
 import {gradeReading} from './hanzi-bank.js';
+import {readingPrompt} from './guided-prompt.js?v=20261217-polyphone2';
+import {targetOf} from './pronunciation-context.js?v=20261217-polyphone2';
 import {phonetic} from './hanzi-covers.js?v=20261118-ink2';
 
 const $=id=>document.getElementById(id),demo=new URLSearchParams(location.search).get('demo')==='1';
@@ -58,12 +60,15 @@ async function openExercise(){
   interrupted=false;tooComplex=false;drawing=false;syllable='';tone=null;ref=null;
   screen('exercise');$('exercise').dataset.mode=mode;$('instruction').replaceChildren(phonetic(labels[mode]));$('board').replaceChildren();$('model').replaceChildren();
   updateTraceControls();$('symbols').hidden=mode!=='read';$('undo').textContent=mode==='read'?'退一格':'退一筆';
-  try{if(mode==='read'){$('model').textContent=item.character;editReading();keypad();}
+  try{if(mode==='read'){$('model').replaceChildren(readingPrompt(item));editReading();keypad();}
     else{const resp=await fetch('data/hanzi-strokes/U'+item.character.codePointAt(0).toString(16).toUpperCase()+'.json');if(!resp.ok)throw Error('暫時無法載入這個字的筆順，請再試一次。');
       ref=await resp.json();
       if(mode==='imitate')$('model').append(example(ref));
       else if(/^name:\d+$/.test(item.id))showNameWritingPrompt($('model'),item.reading);
-      else $('model').textContent=item.reading;
+      else {
+        const target=targetOf(item);
+        $('model').textContent=target ? Array.from(target.word,(c,i)=>i===target.index?'（'+item.reading+'）':c).join('') : item.reading;
+      }
       board=createHandwriting($('board'),{allowDemo:mode==='imitate',traceFeedbackElement:$('trace-note'),loadReference:async()=>ref,onChange:i=>{interrupted=i.inputInterrupted;tooComplex=i.inputTooComplex;drawing=i.isDrawing;}});
       if(!await board.load(item.character))throw Error('暫時無法準備這個字的筆順，請再試一次。');
       updateTraceControls();
@@ -115,7 +120,7 @@ async function finish(){if(busy||board?.isTracePractice())return;busy=true;$('me
 }
 async function load(){
   try{const {groups}=demo?{groups:[{label:'試玩姓名',items:[{id:'name:0',character:'林',reading:'ㄌㄧㄣˊ',canWrite:true}]},{label:'試玩課次',items:[{id:'demo-spring',character:'春',reading:'ㄔㄨㄣ',canWrite:true}]}]}:await api('classroom-choices',{});
-    options.clear();$('character').replaceChildren();for(const g of groups){const group=document.createElement('optgroup');group.label=g.label;for(const i of g.items){options.set(i.id,i);group.append(new Option(i.character+'　'+i.reading,i.id));}$('character').append(group);}
+    options.clear();$('character').replaceChildren();for(const g of groups){const group=document.createElement('optgroup');group.label=g.label;for(const i of g.items){options.set(i.id,i);group.append(new Option(i.character+'　'+i.reading+(targetOf(i)&&i.word!==i.character?'（'+i.word+'）':''),i.id));}$('character').append(group);}
     $('retry').hidden=true;screen('choose');updateChoice();
     const saved=sessionStorage.getItem(key);if(saved&&!demo){pending=JSON.parse(saved);if(options.has(pending.choiceId))$('character').value=pending.choiceId;$('mode').value=pending.mode;item={id:pending.choiceId,character:pending.character,reading:pending.reading};mode=pending.mode;screen(null);$('message').textContent='上一次的答案等待儲存。';$('retry').hidden=false;}
   }catch(e){$('message').textContent=e.message;$('retry').hidden=false;}

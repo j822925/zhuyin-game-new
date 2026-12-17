@@ -3,6 +3,7 @@ import {studentAccess} from './adventure-island-study.js?v=20261212-retakes1';
 import {answer as mathAnswer,hint as mathHint} from './arithmetic-core.js';
 import {islandMathChoices} from './adventure-arithmetic-scope.js';
 import {QUESTS} from './adventure-chapter-model.js';
+import {reviewQuestion,checkTone} from './adventure-baisha-readings.js';
 
 const story={
  echo:['石牌依序響起「低、低、高」。哪一面石牌要最後翻？',['低','高'],'高'],
@@ -24,14 +25,21 @@ export async function nextQuestion(id,signal){
    if(!items.length)return guidedQuestion();
    const q=items[0];
    if(mode==='math')return {prompt:q.prompt,hint:mathHint(q.q),answer:String(mathAnswer(q.q)),choices:islandMathChoices(mathAnswer(q.q),q.max),audio:''};
-   const answer=q.bopomofo;
-   const alternatives=[...new Set(items.map(s=>s.bopomofo).filter(s=>s!==answer))];
+   const {bopomofo:answer}=reviewQuestion({...q,mode:'reading'});
+   const alternatives=[...new Set(items.slice(1).flatMap(item=>{
+     try{return [reviewQuestion({...item,mode:'reading'}).bopomofo];}
+     catch(e){if(e.code==='baisha_reading_review')return [];throw e;}
+   }).filter(s=>s!==answer))];
    if(!alternatives.length){const stem=answer.replace(/[ˊˇˋ˙]/g,'');for(const mark of ['','ˊ','ˇ','ˋ'])if(stem+mark!==answer)alternatives.push(stem+mark);}
    const choices=[answer,...alternatives.slice(0,3)].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
    return {prompt:'替「'+q.word+'」裡的「'+q.character+'」拼出讀音。',word:q.word,keys:[...new Set(choices.join('').replace(/[ˊˇˋ˙]/g,'')+'ㄅㄆㄧㄡ')].slice(0,16),choices,answer,audio:''};
  }
  const {deck,pool}=await encounterDeck({mode,level:2,hp:1}),q=deck[0];
- if(mode==='tone')return {prompt:'聽「'+q.label+'」，「'+q.targetCharacter+'」是第幾聲？',answer:String(q.tone),choices:TONES.map(x=>x.value.toString()),audio:q.audio};
+ if(mode==='tone'){
+   checkTone(q);
+   const position=Array.from(q.label).filter(ch=>ch===q.targetCharacter).length>1?'第'+(q.targetIndex+1)+'字':'';
+   return {prompt:'聽「'+q.label+'」，'+position+'「'+q.targetCharacter+'」是第幾聲？',answer:String(q.tone),choices:TONES.map(x=>x.value.toString()),audio:q.audio};
+ }
  const round={deck,pool,spec:{mode,level:2},index:0};
  if(mode==='spelling')round.part='final';
  return {prompt:mode==='spelling'?'聽聽看，選出後面的韻。':'聽聽看，是哪個注音？',choices:challengeChoices(round).map(x=>x.value),answer:expectedAnswer(round),audio:q.audio};

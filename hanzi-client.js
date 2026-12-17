@@ -1,5 +1,5 @@
 import {PRACTICE_RULE,practiceQuestions} from './hanzi-practice.js?v=20261115-hanzi2';
-import {questionPool,gradeReading} from './hanzi-bank.js';
+import {questionPool,gradeReading} from './hanzi-bank.js?v=20261217-polyphone2';
 
 export function createHanziClient({endpoint,classId,getSession,fetchImpl=globalThis.fetch,timeoutMs=20000}){
   return {async request(action,payload={}){

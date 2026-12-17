@@ -39,7 +39,7 @@ async function loadQuestion(){
  else if(question.mode==='spelling'){for(const kind of ['initial','final']){$(kind+'-slot').textContent=kind==='initial'?'選聲符':'選韻符';options(kind+'-choices',question.choices[kind],kind);}part('initial');$('tone').textContent=question.toneMark;$('tone').parentElement.dataset.neutral=String(question.toneMark==='˙');}
  else if(question.mode==='tone')toneInput.show(question.text);
  else{
-  if(!readingInput){const {createReadingExamInput}=await import('./exam-reading-input.js?v=20261023-readingexam1');if(render!==view)return;readingInput=createReadingExamInput($('reading-input'),answer=>submit(answer));}
+  if(!readingInput){const {createReadingExamInput}=await import('./exam-reading-input.js?v=20261217-polyphone2');if(render!==view)return;readingInput=createReadingExamInput($('reading-input'),answer=>submit(answer));}
   readingInput.show(question);heard=true;return;
  }
  audio.src=audioSource(question.audio);enable();await play();

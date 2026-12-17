@@ -1,3 +1,5 @@
+import {classifierReading} from './pronunciation-context.js?v=20261217-polyphone2';
+
 export function normalized(value){
   return value.trim().replace(/一/g,'ㄧ').replace(/ˉ/g,'').replace(/˙/g,'')+(value.includes('˙')?'˙':'');
 }
@@ -16,11 +18,17 @@ export function annotated(character,reading){
   unit.setAttribute('aria-label',character+' '+phones.join('、'));
   return unit;
 }
+// Preserve the source tokens, including punctuation and explicit alternative readings.
+export function definitionTokens(raw){
+  const tokens=raw.split('&&');
+  const matches=tokens.map(t=>t.trim().match(/^(\p{Script=Han})\s*(?:([ㄅ-ㄩ一ˊˇˋ˙]+)|\(([ㄅ-ㄩ一ˊˇˋ˙;]+)\))$/u));
+  const chars=matches.map((m,i)=>m?.[1] ?? tokens[i].trim());
+  return matches.map((m,i)=>m ? {character:m[1],reading:classifierReading(chars,i) ?? (m[2]||m[3])} : {text:tokens[i]});
+}
 export function definitionParagraph(raw,entries){
   const line=document.createElement('p');
-  for(const token of raw.split('&&')){
-    const m=token.trim().match(/^(\p{Script=Han})\s*(?:([ㄅ-ㄩ一ˊˇˋ˙]+)|\(([ㄅ-ㄩ一ˊˇˋ˙;]+)\))$/u);
-    if(m)line.append(annotated(m[1],m[2]||m[3]));
+  for(const {character,reading,text:token} of definitionTokens(raw)){
+    if(character)line.append(annotated(character,reading));
     else if(entries.has(token.trim())&&!entries.get(token.trim())[1].includes(' '))line.append(annotated(token.trim(),entries.get(token.trim())[1]));
     else line.append(token);
   }

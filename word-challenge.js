@@ -2,7 +2,7 @@ import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {currentClass,classUrl,classStorageKey} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {createHanziClient} from './hanzi-client.js?v=20261129-words1';
-import {newWordRound,markAnswer,visibleRound,taipeiDay,starReward,DAILY_LIMIT,SYMBOLS,TONES} from './word-challenge-core.js';
+import {newWordRound,markAnswer,visibleRound,taipeiDay,starReward,DAILY_LIMIT,SYMBOLS,TONES} from './word-challenge-core.js?v=20261217-polyphone2';
 import {wordSpeaker} from './word-challenge-audio.js';
 import {mountCharacter} from './character-motion.js?v=20261127-defeat1';
 import {createOpponent,updateOpponent,createBattle} from './character-battle.js?v=20261127-defeat1';

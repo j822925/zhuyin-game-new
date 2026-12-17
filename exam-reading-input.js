@@ -1,4 +1,5 @@
 import {createKeyboardReadingInput} from './reading-keyboard-input.js?v=20261030-keyboard1';
+import {lessonZhuyin} from './pronunciation-context.js?v=20261217-polyphone2';
 import {readingAttemptDecision} from './reading-core.js?v=20261023-life1';
 import {createReadingSpeech} from './reading-speech.js?v=20261029-auto1';
 import {readSpeechAutoFinish,saveSpeechAutoFinish,speechDiagnostic,readReadingInputMode,saveReadingInputMode} from './reading-speech-mode.js?v=20261030-keyboard1';
@@ -24,7 +25,7 @@ export function createReadingExamInput(root,onAnswer,{Recognition=globalThis.Spe
  mic.onclick=()=>{if(inputMode==='keyboard'||!enabled||submitted)return;if(speech?.busy)speech.release();else{diagnostic.textContent='';status.textContent='👂 請讀上面的注音';speech?.start({autoFinish});}};
  mode.hidden=!apple;mode.onclick=()=>{if(speech?.busy)return;autoFinish=!autoFinish;const saved=saveSpeechAutoFinish(autoFinish);controls();status.textContent=autoFinish?'🎙️ 點一下，讀完後停一下':'🎙️ 點一下，讀完再送出';diagnostic.textContent=saved?'這台裝置已記住設定。':'此頁已切換；瀏覽器無法記住設定，重開後需再選一次。';};
  function cancel(){enabled=false;question=null;submitted=false;speech?.cancel();keyboard.reset();phase='idle';controls();}
- function show(q){cancel();question=q;wordRoot.replaceChildren();for(const value of q.zhuyin.split(' ')){const group=document.createElement('span');group.className='reading-exam-syllable';group.setAttribute('aria-label',value);const tone=value.match(/[ˊˇˋ˙]/)?.[0]||'';for(const symbol of value.replace(/[ˊˇˋ˙]/g,'')){const el=document.createElement('span');el.textContent=symbol;group.append(el);}if(tone){const t=document.createElement('span');t.className='reading-exam-tone'+(tone==='˙'?' neutral':'');t.textContent=tone;group.append(t);}wordRoot.append(group);}status.textContent=inputMode==='keyboard'?'⌨️ 用鍵盤麥克風讀出來':Recognition?'看注音，讀出來':'請在上方選用鍵盤聽寫，或改用 Safari／Chrome。';controls();}
+ function show(q){cancel();question=q;wordRoot.replaceChildren();for(const value of lessonZhuyin(q).split(' ')){const group=document.createElement('span');group.className='reading-exam-syllable';group.setAttribute('aria-label',value);const tone=value.match(/[ˊˇˋ˙]/)?.[0]||'';for(const symbol of value.replace(/[ˊˇˋ˙]/g,'')){const el=document.createElement('span');el.textContent=symbol;group.append(el);}if(tone){const t=document.createElement('span');t.className='reading-exam-tone'+(tone==='˙'?' neutral':'');t.textContent=tone;group.append(t);}wordRoot.append(group);}status.textContent=inputMode==='keyboard'?'⌨️ 用鍵盤麥克風讀出來':Recognition?'看注音，讀出來':'請在上方選用鍵盤聽寫，或改用 Safari／Chrome。';controls();}
  function setEnabled(value){enabled=!!value;controls();}
  return {show,setEnabled,cancel,get busy(){return speech?.busy||false;}};
 }

@@ -1,5 +1,6 @@
-import {INITIALS,FINALS,COMBINED,ACTIONS} from './annual-challenge-bank.js?v=20261106-v2';
+import {INITIALS,FINALS,COMBINED,ACTIONS} from './annual-challenge-bank.js?v=20261217-polyphone2';
 import {stampById,isStampForStation} from './annual-challenge-stamps.js?v=20261106-v2';
+import {questionPronunciationOK} from './question-pronunciation.js?v=20261217-polyphone2';
 export const STATIONS=[
  {id:'listen',name:'聽音辨識',animal:'listen-owl',icon:'🦉',short:'聽一聽，指一指',description:'老師讀出聲符、韻符或結合韻，請用愛的小手指出黑板上的符號。'},
  {id:'tone',name:'先聲奪人',animal:'tone-rabbit',icon:'🐰',short:'聽詞語，選聲調',description:'關主選詞後，聽一聽，再選出每個字原本的聲調。目前不出變音題。'},
@@ -52,7 +53,7 @@ export const accessAllowed=(event,mode,seat)=>!!event.access?.[mode]&&(event.acc
 export function isBasicToneQuestion(q){return q?.mode==='basic'&&q.hasSandhi!==true&&typeof q.text==='string'&&q.text.length>0&&q.text.length<=3&&!/[一不]/.test(q.text);}
 export function optionsFor(bank,station,count=10,rng=Math.random,{usedIds=[]}={}){
  if(!Number.isInteger(count)||count<1||count>30)throw Error('題數有誤');
- const enabled=bank.questions.filter(q=>q.enabled&&!bank.disabledIds.includes(q.id));
+ const enabled=bank.questions.filter(q=>q.enabled&&!bank.disabledIds.includes(q.id)&&questionPronunciationOK(q));
  const unusedFirst=items=>[...shuffle(items.filter(q=>!usedIds.includes(q.id)),rng),...shuffle(items.filter(q=>usedIds.includes(q.id)),rng)];
  if(station==='tone'){
   const basic=unusedFirst(enabled.filter(isBasicToneQuestion));
@@ -68,7 +69,7 @@ export function optionsFor(bank,station,count=10,rng=Math.random,{usedIds=[]}={}
   return Array.from({length:count},(_,i)=>({options:[{id:'L'+i,text:groups[i%3].pop()}],selected:0,result:null}));
  }
  if(station==='action'){
-  const pool=unusedFirst(ACTIONS);if(count*3>pool.length)throw Error('動作題庫不足，請選一至八題');
+  const pool=unusedFirst(ACTIONS.filter(questionPronunciationOK));if(count*3>pool.length)throw Error('動作題庫不足，請選一至八題');
   return Array.from({length:count},(_,i)=>({options:pool.slice(i*3,i*3+3),selected:null,result:null}));
  }
  if(station==='read')return Array.from({length:count},()=>({options:[],selected:null,result:null}));

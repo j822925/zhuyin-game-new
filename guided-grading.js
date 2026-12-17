@@ -1,6 +1,7 @@
 import {gradeStrokes} from './hanzi-stroke-core.js';
 import {gradeCopy} from './hanzi-copy-core.js';
 import {gradeReading} from './hanzi-bank.js';
+import {questionReading} from './pronunciation-context.js?v=20261217-polyphone2';
 import {answer as mathAnswer,hint} from './arithmetic-core.js';
 export const labels={write:'看注音寫國字',copy:'生字仿寫',read:'看國字寫注音',math:'加減法',listen:'聽國字拼注音'};
 const reasons={'stroke-order-mismatch':'筆順','stroke-direction-mismatch':'下筆方向','shape-mismatch':'筆畫形狀','grid-position-mismatch':'位置或大小','missing-strokes':'少了筆畫','extra-strokes':'多了筆畫','alternative-character-closer':'字形'};
@@ -44,9 +45,10 @@ export function judge(q,input,ref){
  }
  if(q.mode==='read'||q.mode==='listen'){
   if(typeof input!=='string'||!/^˙?[ㄅ-ㄩ]{1,3}[ˉˊˇˋ˙]?$/.test(input))return {correct:null,tip:'請選注音和聲調。'};
-  const result=gradeReading({bopomofo:q.reading},input.replace(/ˉ$/,''));
+  const reading=questionReading(q);
+  const result=gradeReading({bopomofo:reading},input.replace(/ˉ$/,''));
   const parts=result.errors.map(e=>({initial:'聲母',rime:'韻母',tone:'聲調'}[e.part]));
-  return {correct:result.correct,parts,given:input,tip:'聽一聽，再看看'+parts.join('、')+'。正確讀音是 '+q.reading+'。'};
+  return {correct:result.correct,parts,given:input,tip:'聽一聽，再看看'+parts.join('、')+'。正確讀音是 '+reading+'。'};
  }
  if(!ref||!Array.isArray(input)||input.length>64||!input.length||input.some(s=>!Array.isArray(s)||!s.length)||input.reduce((n,s)=>n+s.length,0)>2000||
   input.some(s=>s.some(p=>!p||![p.x,p.y].every(n=>Number.isFinite(n)&&n>=0&&n<=1))))return {correct:null,tip:'筆跡還不完整，請再寫一次。'};

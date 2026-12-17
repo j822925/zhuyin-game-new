@@ -9,6 +9,8 @@ import {fillBattleFoodGrid} from './adventure-battle-food-ui.js';
 import {enemyStats,playerStats} from './adventure-expedition-model.js';
 import {neighborhoods,regionalBattleArt} from './data/island-neighborhoods.js';
 import {mixedBattleWidget} from './adventure-mixed-widget.js?v=20261212-retakes1';
+import {mixedSource} from './adventure-mixed-questions.js';
+import {chapterSource,reviewSavedQuestion,teacherRecording} from './adventure-baisha-readings.js';
 import {battleSnapshot,earnedBetween} from './adventure-battle-presentation.js';
 import {allFriends,answerChallenge,beginChallenge,bridgeEntered,chapterEvent,cleanChapter,currentChapter,eatChapterFood,freshChapter,mailbox,nextFogHint,openingForTrial,prepareSkill,questOffer,QUESTS,withChapterProgress} from './adventure-chapter-model.js';
 import {gradeReading} from './hanzi-bank.js';
@@ -66,7 +68,7 @@ export function createChapter(api){
   arrival=empressArrival(dialog.querySelector('.bs-body'),speak);
  }
  function endConversation(){conversation?.close();conversation=null;}
- const mixed=mixedBattleWidget(api.questionSource);
+ const mixed=mixedBattleWidget(chapterSource(api.questionSource ?? mixedSource));
  let disposeMap=null,stageObserver=null,request=null,audio=null,chapterCast=null,revision=0,busy=false;
  function saveRoot(next){
    const state=api.state(),before=state.chapter;
@@ -386,10 +388,16 @@ export function createChapter(api){
      line(box,'正在準備題目…');
      try{const q=await nextQuestion(b.id,signal);if(token!==revision||signal.aborted)return;
        if(write(c=>{c.battle.question=q;return true;}))return battle(notice);
-     }catch{if(token!==revision)return;line(box,'這一題暫時讀不到。');button(box,'重新讀題',()=>void battle());if(b.id!=='empress')button(box,'跟星光做一次',guide);}
+     }catch(e){if(token!==revision)return;line(box,e.code==='baisha_reading_review'?e.message:'這一題暫時讀不到。');button(box,'重新讀題',()=>void battle());if(b.id!=='empress')button(box,'跟星光做一次',guide);}
      return;
    }
-   const q=b.question;line(box,q.prompt);log.ready(b,api.state().expedition.level);
+   let q;
+   try{q=reviewSavedQuestion(b.question);}catch{
+     line(box,'這題的讀音待核，請重新讀題。');
+     button(box,'重新讀題',()=>{if(write(c=>{c.battle.question=null;return true;}))void battle();});
+     return;
+   }
+   line(box,q.prompt);log.ready(b,api.state().expedition.level);
    if(q.audio)button(box,'🔊 聽題目',()=>{audio?.pause();audio=new Audio(audioSource(q.audio));audio.play().catch(()=>{if(!box.isConnected)return;line(box,'音檔暫時無法播放，可以重聽。');if(b.id!=='empress'&&!box.querySelector('[data-guide]'))button(box,'改跟星光做',guide).dataset.guide='1';});});
    const skill=structuredClone(b);
    if(prepareSkill(api.state(),skill))button(box,skill.skillReady==='fox'?'使出送信快步':'準備蜂巢護盾',()=>{if(write(c=>prepareSkill(api.state(),c.battle)))void battle('技能準備好了。');});
@@ -397,7 +405,12 @@ export function createChapter(api){
    if(q.keys){
      let syllable='',tone=null;const field=line(answers,'□');field.className='bs-input';
      const refresh=()=>{field.textContent=(syllable||'□')+(tone||'');};
-     button(box,'🔊 聽詞語',()=>speak(q.word));
+     const recording=teacherRecording(q.answer);
+     if(recording)button(box,'🔊 聽字音',()=>{
+       audio?.pause();audio=new Audio(new URL(recording,import.meta.url).href);
+       audio.play().catch(()=>{if(box.isConnected)field.textContent='字音暫時無法播放，請再試一次。';});
+     });
+     else button(box,'🔊 聽詞語',()=>speak(q.word));
      for(const key of q.keys)button(answers,key,()=>{if(syllable.length<3)syllable+=key;refresh();});
      for(const key of ['一聲','ˊ','ˇ','ˋ','˙'])button(answers,key,()=>{tone=key==='一聲'?'':key;refresh();});
      button(answers,'清除',()=>{syllable='';tone=null;refresh();});

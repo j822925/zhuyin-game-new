@@ -1,4 +1,5 @@
-// Shared, dependency-free curriculum validation and question grading.
+// Shared curriculum validation and grading. Resolve only new questions, never saved answers.
+import {reviewedSequence} from './pronunciation-context.js?v=20261217-polyphone2';
 // The printed single-character reading is metadata; answers come from the word.
 export const BOPOMOFO_INITIALS = Object.freeze([... 'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ']);
 export const BOPOMOFO_RIMES = Object.freeze([
@@ -130,14 +131,19 @@ export function questionPool(bank, lessonIds, mode = 'reading', options = {}) {
   const lessons = new Map(bank.lessons.map(lesson => [lesson.id, lesson]));
   return bank.items.flatMap(item => {
     const lesson = lessons.get(item.lessonId);
-    if (!item.enabled || !selected.has(item.lessonId) || !lesson || (options.termId && lesson.termId !== options.termId)) return [];
-    return item.examples.map((example, index) => ({
-      id: `${item.id}:${index}`, itemId: item.id, lessonId: item.lessonId, termId: lesson.termId,
-      character: item.character, word: example.word, readings: example.readings.map(normalizeBopomofo),
-      targetIndex: example.targetIndex, bopomofo: normalizeBopomofo(example.readings[example.targetIndex]),
-      strokeCount: item.strokeCount,
-      ...(example.hint ? { hint: example.hint, hintReadings: example.hintReadings.map(normalizeBopomofo) } : {})
-    }));
+    if (!item.enabled || item.reviewRequired || !selected.has(item.lessonId) || !lesson || (options.termId && lesson.termId !== options.termId)) return [];
+    return item.examples.flatMap((example, index) => {
+      if (example.reviewRequired || example.pendingReading || !Number.isInteger(example.targetIndex) ||
+          Array.from(example.word)[example.targetIndex] !== item.character) return [];
+      const readings = reviewedSequence(example.word, example.readings).map(normalizeBopomofo);
+      return {
+        id: `${item.id}:${index}`, itemId: item.id, lessonId: item.lessonId, termId: lesson.termId,
+        character: item.character, word: example.word, readings,
+        targetIndex: example.targetIndex, bopomofo: readings[example.targetIndex],
+        strokeCount: item.strokeCount,
+        ...(example.hint ? { hint: example.hint, hintReadings: reviewedSequence(example.hint, example.hintReadings).map(normalizeBopomofo) } : {})
+      };
+    });
   });
 }
 

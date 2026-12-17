@@ -2,9 +2,14 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {Script} from 'node:vm';
 import {STAMPS} from '../annual-challenge-stamps.js';
-const root=resolve(import.meta.dirname,'..'),out=resolve(root,'../../output/annual-challenge-20261103');
+const root=resolve(import.meta.dirname,'..'),out=process.env.ANNUAL_PREVIEW_DIR?resolve(process.env.ANNUAL_PREVIEW_DIR):resolve(root,'../../output/annual-challenge-20261103');
 // Only these controlled project modules are bundled. Reject any other import.
-const names=new Map([['./annual-challenge-bank.js','bank'],['./annual-challenge-stamps.js','stamps'],['./annual-challenge-core.js','core'],['./annual-challenge-service.js','service'],['./annual-challenge-browser-preview.js','preview']]);
+const names=new Map([
+  ['./helper-common-readings.js','commonReadings'],['./pronunciation-context.js','pronunciation'],
+  ['./question-pronunciation.js','wordCheck'],['./round-outcome.js','outcome'],
+  ['./annual-challenge-bank.js','bank'],['./annual-challenge-stamps.js','stamps'],
+  ['./annual-challenge-core.js','core'],['./annual-challenge-service.js','service'],['./annual-challenge-browser-preview.js','preview']
+]);
 async function bundle(file,name){
  let source=await readFile(resolve(root,file),'utf8');
  source=source.replace(/^import \{([^}]+)\} from ['"]([^'"]+)['"];?\r?$/gm,(_,bindings,path)=>{const modulePath=path.split('?')[0];if(!names.has(modulePath))throw Error('Unsupported import '+path);return 'const {'+bindings+'}=__annual.'+names.get(modulePath)+';';});
@@ -16,7 +21,7 @@ const assets={};for(const {id,src} of STAMPS)assets[id]='data:image/webp;base64,
 const bank=JSON.parse(await readFile(resolve(root,'tone-questions.json'),'utf8'));
 for(const q of bank.questions)q.audioUrl='../../.local/annual-challenge-20261103/'+q.audioUrl;
 let script='(()=>{\nconst __annual={};\n';
-for(const [file,name]of [['annual-challenge-bank.js','bank'],['annual-challenge-stamps.js','stamps'],['annual-challenge-core.js','core'],['annual-challenge-service.js','service'],['annual-challenge-browser-preview.js','preview']])script+=await bundle(file,name);
+for(const [file,name] of names)script+=await bundle(file,name);
 script+='let channel=null;try{channel=new BroadcastChannel("annual-local-review-v1");}catch{}\n';
 script+='let storage=null,tabStorage=null;try{storage=localStorage;}catch{}try{tabStorage=sessionStorage;}catch{}\n';
 script+='globalThis.__ANNUAL_LOCAL_PREVIEW__=__annual.preview.createBrowserPreview({bank:'+JSON.stringify(bank)+',assets:'+JSON.stringify(assets)+',storage,tabStorage,channel,lock:navigator.locks?fn=>navigator.locks.request("annual-local-review-v1",fn):null});\n';

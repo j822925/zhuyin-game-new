@@ -1,5 +1,5 @@
 import {drawClassRewards} from './data/guided-rewards.js?v=20261210-classpicnic1';
-import {judge,score} from './guided-grading.js';
+import {judge,score} from './guided-grading.js?v=20261217-polyphone2';
 const questions=[
  {mode:'copy',character:'三',reading:'ㄙㄢ',word:'三'},
  {mode:'write',character:'左',reading:'ㄗㄨㄛˇ',word:'左手',context:'□手'},

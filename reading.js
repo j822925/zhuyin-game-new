@@ -1,9 +1,10 @@
 import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
+import {lessonZhuyin} from './pronunciation-context.js?v=20261217-polyphone2';
 import {createQuestionReport} from './question-report.js?v=20261011-reports2';
 import {createReadingFarm,renderReadingFarm} from './reading-farm.bundle.js?v=20261122-farm6';
 import {createReadingBattle} from './reading-battle.js?v=20261127-defeat1';
 import {startDemoMonster,creditDemoMonster} from './monster-cards-ui.js?v=20261123-starenvoys1';
-import {readingPool,readingLessonDeck,readingTaughtSymbols} from './reading-lesson.js?v=20261024-retire1';
+import {readingPool,readingLessonDeck,readingTaughtSymbols} from './reading-lesson.js?v=20261217-polyphone2';
 import './asset-cache.js?v=20260928-all1';
 import {readingStars,readingAttemptDecision,READING_WORDS} from './reading-core.js?v=20261024-retire1';
 import {dailyAwardMessage} from './learning-rewards.js?v=20261007-ipad1';
@@ -151,7 +152,7 @@ function renderQuestion(){
  $('progress').textContent=`第 ${rows.length+1} / 5 題`;$('dots').replaceChildren();
  for(let i=0;i<5;i++){const dot=document.createElement('span');dot.className='dot '+(i===rows.length?'current':i<rows.length?rows[i].firstCorrect?'correct':'wrong':'');$('dots').append(dot);}
  const word=deck[rows.length];$('word').replaceChildren();
- for(const value of word.zhuyin.split(' ')){const group=document.createElement('span');group.className='syllable';group.setAttribute('aria-label',value);const tone=value.match(/[ˊˇˋ˙]/)?.[0]||'';for(const symbol of value.replace(/[ˊˇˋ˙]/g,'')){const s=document.createElement('span');s.textContent=symbol;group.append(s);}if(tone){const t=document.createElement('span');t.className='tone'+(tone==='˙'?' neutral':'');t.textContent=tone;group.append(t);}$('word').append(group);}
+ for(const value of lessonZhuyin(word).split(' ')){const group=document.createElement('span');group.className='syllable';group.setAttribute('aria-label',value);const tone=value.match(/[ˊˇˋ˙]/)?.[0]||'';for(const symbol of value.replace(/[ˊˇˋ˙]/g,'')){const s=document.createElement('span');s.textContent=symbol;group.append(s);}if(tone){const t=document.createElement('span');t.className='tone'+(tone==='˙'?' neutral':'');t.textContent=tone;group.append(t);}$('word').append(group);}
  questionStarted=Date.now();syncInputMode();if(inputMode==='keyboard')$('speech-status').textContent='';
 }
 function answer(text){
@@ -206,7 +207,7 @@ async function start(){
 function finish(){
  cancel();show('result');readingBattle.result(0);const correct=rows.filter(r=>r.firstCorrect).length,stars=readingStars(correct);readingBattle.outcome(correct,readingRoundId);
  $('score').textContent=`通過 ${correct} / 5 題`;$('stars').textContent=demo?(stars?'⭐'.repeat(stars):'再接再厲'):'星星正在確認…';
- $('review').replaceChildren();for(const row of rows){const word=READING_WORDS.find(w=>w.id===row.wordId),p=document.createElement('p');p.textContent=`${row.firstCorrect?'✓':'再練練'}　${word.word}　${word.zhuyin}`;$('review').append(p);}
+ $('review').replaceChildren();for(const row of rows){const word=READING_WORDS.find(w=>w.id===row.wordId),p=document.createElement('p');p.textContent=`${row.firstCorrect?'✓':'再練練'}　${word.word}　${lessonZhuyin(word)}`;$('review').append(p);}
  if(demo){$('return-guide').hidden=!appleMobile;celebrateReward('star',stars,readingRoundId,{anchor:$('stars')});readingBattle.result(stars,creditDemoMonster(seat,readingRoundId,correct===5,'reading'));$('save-status').textContent=`老師試玩：本回合 ${stars} 顆星星，不傳送學生成績。`;$('retry-save').hidden=true;return;}
  currentPayload={kind:'round',mode:'reading',roundId:readingRoundId,monsterBattle:1,seat,total:5,mistakes:5-correct,seconds:Math.round((Date.now()-started)/1000),results:rows,...(readingFarm.active?{farmReading:1}:{})};
  pending.push(currentPayload);const stored=storePending();$('save-status').textContent=stored?'正在儲存紀錄與星星…':'此裝置無法暫存，請保持頁面開啟，等待儲存完成。';flushPending();

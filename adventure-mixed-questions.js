@@ -1,7 +1,7 @@
 import {questionsFor,studentAccess,taughtReading} from './adventure-learning-access.js';
 import {createCatalog,normalizeConfig,optionsFor,poolFor,shuffle,spellingChoices,spellingParts} from './core.js';
-import {questionPool} from './hanzi-bank.js';
-import {teacherToneDeck} from './adventure-tone-question.js';
+import {battleWordPool,weeklyExample} from './adventure-word-context.js';
+import {teacherToneDeck,toneTargetLabel} from './adventure-tone-question.js';
 import {islandMathQuestions} from './adventure-arithmetic-scope.js';
 import {createQuestionLoader} from './adventure-question-loader.js';
 
@@ -36,7 +36,7 @@ export function mixedSource(access=studentAccess(),rng=Math.random){
   }
   if(mode==='tone'){
    const {deck:[q]}=await teacherToneDeck(1,rng);
-   return {mode,prompt:'「'+q.targetCharacter+'」是第幾聲？',audio:q.audio,label:q.label,targetIndex:q.targetIndex,choices:['一聲','ˊ','ˇ','ˋ','˙'],answer:['一聲','ˊ','ˇ','ˋ','˙'][q.tone-1]};
+   return {mode,prompt:toneTargetLabel(q)+'是第幾聲？',audio:q.audio,label:q.label,targetIndex:q.targetIndex,choices:['一聲','ˊ','ˇ','ˋ','˙'],answer:['一聲','ˊ','ˇ','ˋ','˙'][q.tone-1]};
   }
   if(mode==='math'){
    const [item]=islandMathQuestions(await read('arithmetic/island-scope',signal),rng);
@@ -46,10 +46,10 @@ export function mixedSource(access=studentAccess(),rng=Math.random){
    const cards=(await read('hanzi/weekly-set',signal)).cards||[];
    if(!cards.length)return;
    const bank=await read('hanzi/bootstrap',signal),config=normalizeConfig(await read('config',signal));
-   const taught=questionPool(bank.catalog,bank.scope?.lessonIds,'reading',{termId:bank.scope?.termId});
-   const eligible=cards.filter(c=>taughtReading(c.reading,config)&&taught.some(q=>q.character===c.char&&q.bopomofo===c.reading));
+   const taught=battleWordPool(bank,'reading').filter(q=>taughtReading(q.bopomofo,config));
+   const eligible=cards.map(c=>weeklyExample(c,taught)).filter(Boolean);
    const q=pick(eligible);
-   if(q)return {mode,prompt:q.char,character:q.char,bopomofo:q.reading};
+   if(q)return {...q,mode};
    return;
   }
   if(mode==='name'){

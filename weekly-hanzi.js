@@ -2,6 +2,8 @@ import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {currentClass,classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
+import {recordingKey} from './pronunciation-context.js?v=20261217-polyphone2';
+import {weeklyReadings,weeklyAudio} from './weekly-word-readings.js?v=20261217-polyphone2';
 const get=id=>document.getElementById(id), content=get('content'), params=new URLSearchParams(location.search);
 const demo=params.get('demo')==='1', quiz=params.get('mode')==='challenge';
 const base=new URL('.',location.href).pathname;
@@ -17,16 +19,17 @@ let edition,round,busy=false,timer,spoken=0,audio=new Audio();
 function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,cls){const b=element('button',text,cls);b.type='button';b.onclick=fn;return b;}
 function resetSound(){spoken++;audio.onerror=null;audio.pause();window.speechSynthesis?.cancel();}
-function speak(text,reading){
+function speak(text,reading,word){
  resetSound();const id=spoken;get('status').textContent='';
  function voice(){
    if(id!==spoken)return;
+   if(word){get('status').textContent='請再點一次，或聽完整詞語。';return;}
    if(!window.speechSynthesis){get('status').textContent='這台裝置沒有中文朗讀語音。';return;}
    const u=new SpeechSynthesisUtterance(text),voices=speechSynthesis.getVoices();
    u.lang='zh-TW';u.voice=voices.find(v=>/zh[-_]TW|cmn[-_]TW/i.test(v.lang))||voices.find(v=>/^zh|^cmn/.test(v.lang))||null;u.rate=.82;
    u.onerror=e=>{if(id===spoken&&!['interrupted','canceled'].includes(e.error))get('status').textContent='播放失敗，請再點一次，或檢查裝置的中文語音。';};speechSynthesis.speak(u);
  }
- const path=HANZI_AUDIO[reading];
+ const path=reading ? HANZI_AUDIO[recordingKey(reading)] : weeklyAudio[text];
  if(path){let used=false;const fallback=()=>{if(!used&&id===spoken){used=true;voice();}};audio.onerror=fallback;audio.src=new URL(path,import.meta.url);audio.play().catch(fallback);}else voice();
 }
 window.addEventListener('pagehide',resetSound);
@@ -58,7 +61,20 @@ function study(i=0,play=false){
  panel.append(button('聽讀音　'+card.reading+(/[ˊˇˋ˙]/.test(card.reading)?'':'ˉ'),sound,'reading'),button('部首　'+card.radical,()=>speak(card.radical+'部')));
  panel.append(element('h2','這個字的意思'),button(card.meaning,()=>speak(card.meaning)),element('h2','用這個字造詞'));
  const words=element('div',undefined,'word-list'),letters=element('div',undefined,'letters');
- card.words.forEach(w=>words.append(button('♪ '+w,()=>{speak(w);letters.replaceChildren(element('span','聽單字'));for(const ch of w)letters.append(button(ch,()=>speak(ch,ch===card.char?card.reading:undefined)));})));
+ card.words.forEach(w=>words.append(button('♪ '+w,()=>{
+   speak(w);
+   const readings=weeklyReadings[w]?.split(' ');
+   letters.replaceChildren();
+   if(!readings || readings.length!==Array.from(w).length)return;
+   letters.append(element('span','聽單字'));
+   Array.from(w).forEach((ch,i)=>{
+     const r=readings[i];
+     letters.append(button(ch,()=>{
+       if(HANZI_AUDIO[recordingKey(r)])speak(ch,r,w);
+       else {speak(w);get('status').textContent='聽完整詞語的第 '+(i+1)+' 個字。';}
+     }));
+   });
+ })));
  panel.append(words,letters);content.append(tabs,panel);if(play)sound();
 }
 function newRound(){round={weekId:edition.weekId,roundId:crypto.randomUUID(),order:shuffled(edition.cards.map(c=>c.char)),answers:[],input:''};write(saveKey,null);question();}

@@ -1,4 +1,4 @@
-import {INITIALS, FINALS} from './helper-core.js?v=20261022-common1';
+import {INITIALS, FINALS} from './helper-core.js?v=20261217-polyphone2';
 
 // Two rows per group; never hide touch targets in a scrolling tray.
 export function symbolPageSize(width) { return width <= 900 ? 10 : 12; }

@@ -1,4 +1,5 @@
 import {prepareLocalAudio,createLocalRecorder} from './reading-local-core.js?v=20260928-local1';
+import {lessonZhuyin} from './pronunciation-context.js?v=20261217-polyphone2';
 import {matchesReading,READING_WORDS} from './reading-core.js?v=20261023-life1';
 const $=id=>document.getElementById(id),words=['apple','school','giraffe','tomato','bicycle'].map(id=>READING_WORDS.find(w=>w.id===id));
 let worker,pending,requestId=0,epoch=0,ready=false,busy=false,index=0,recordState='idle';
@@ -23,7 +24,7 @@ const errorText={'silence':'錄音太小聲或沒有足夠聲音，請靠近麥�
 function showError(e){$('status').textContent=errorText[e.message]||'這次無法完成辨識。請重新準備模型，或換短一點的錄音。';$('diagnostic').textContent='技術訊息：'+String(e.message).slice(0,250);}
 function render(){
  const w=words[index];$('progress').textContent=`試讀 ${index+1} / 5`;$('word').replaceChildren();$('result').textContent='';
- for(const value of w.zhuyin.split(' ')){const group=document.createElement('span');group.className='syllable';const tone=value.match(/[ˊˇˋ˙]/)?.[0]||'';for(const symbol of value.replace(/[ˊˇˋ˙]/g,'')){const s=document.createElement('span');s.textContent=symbol;group.append(s);}if(tone){const t=document.createElement('span');t.className='tone'+(tone==='˙'?' neutral':'');t.textContent=tone;group.append(t);}$('word').append(group);}
+ for(const value of lessonZhuyin(w).split(' ')){const group=document.createElement('span');group.className='syllable';const tone=value.match(/[ˊˇˋ˙]/)?.[0]||'';for(const symbol of value.replace(/[ˊˇˋ˙]/g,'')){const s=document.createElement('span');s.textContent=symbol;group.append(s);}if(tone){const t=document.createElement('span');t.className='tone'+(tone==='˙'?' neutral':'');t.textContent=tone;group.append(t);}$('word').append(group);}
  $('next').textContent=index===4?'回第一個詞語 →':'下一個詞語 →';
 }
 async function recognize(blob){

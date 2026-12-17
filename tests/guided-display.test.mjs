@@ -21,6 +21,10 @@ test('classroom displays word order, textbook phonetics and the actual awarded i
     const url=new URL(route.request().url());
     if(url.origin+'/'!==origin)return route.abort();
     const file=url.pathname.slice(1);
+    if(file==='hanzi/copy/classroom-choices')return route.fulfill({json:{groups:[{label:'詞例',items:[
+      {id:'example:ge:這個',character:'個',reading:'˙ㄍㄜ',word:'這個',targetIndex:1,canWrite:true},
+      {id:'lesson:ge',character:'個',reading:'ㄍㄜˋ',word:'個人',targetIndex:0,canWrite:true}
+    ]}]}});
     if(file.startsWith('hanzi/guided-')){
       if(file.endsWith('-list'))return route.fulfill({json:{plans:[{id:'classroom-test',title:'課堂練習',total:1,position:null}]}});
       return route.fulfill({json:{title:'課堂練習',total:1,position:completed?1:0,revision:0,score:100,completed,reward,question}});
@@ -77,6 +81,19 @@ test('classroom displays word order, textbook phonetics and the actual awarded i
     return [...writingPrompt({word:'人人',context:'人□',character:'人',reading:'ㄖㄣˊ'}).children].map(e=>e.className);
   });
   assert.equal(repeated[0],'word-character');assert.match(repeated[1],/syllable/);
+  question={mode:'write',character:'個',reading:'ㄍㄜˋ',word:'這個',context:'這□',reference};await open();
+  assert.equal(await page.locator('#context .word-character').innerText(),'這');
+  assert.equal(await page.locator('#context .neutral').innerText(),'˙');
+  question={mode:'read',character:'個',reading:'ㄍㄜ˙',word:'這個人',context:'這□人'};await open();
+  assert.equal(await page.locator('#context mark').innerText(),'個');
+  assert.equal(await page.locator('#context').textContent(),'這個人');
+  assert.equal(await page.locator('#context .syllable').count(),0);
+  await page.addInitScript(()=>{HTMLMediaElement.prototype.play=function(){window.clipPlayed=this.src;return Promise.resolve();};});
+  for(const [word,context,reading,clip] of [['這個','這□','˙ㄍㄜ','s1359.mp3'],['三個','三□','ㄍㄜˋ','s1359.mp3'],['個人','□人','ㄍㄜˋ','s1361.mp3']]){
+    question={mode:'listen',character:'個',reading,word,context};await open();
+    await page.waitForFunction(()=>Boolean(window.clipPlayed),null,{timeout:4000});
+    assert.ok((await page.evaluate(()=>window.clipPlayed)).endsWith(clip));
+  }
   question={mode:'read',character:'手',reading:'ㄕㄡˇ'};await open();
   for(const value of ['ㄕ','ㄡ','˙'])await page.locator('.keys').getByRole('button',{name:value,exact:true}).click();
   assert.ok((await box('output .neutral')).y<(await box('output .zhuyin-glyph:first-child')).y);
@@ -97,5 +114,15 @@ test('classroom displays word order, textbook phonetics and the actual awarded i
     reward=item;await open();await page.locator('canvas[aria-label="'+item.name+'"]').waitFor();
   }
   reward=null;await open();assert.equal(await page.locator('#reward-pictures').isHidden(),true);
+  await page.setViewportSize({width:1024,height:768});
+  for(const [id,word] of [['example:ge:這個','這個'],['lesson:ge','個人']]){
+    await page.goto(origin+'hanzi-classroom.html');
+    await page.selectOption('#character',id);
+    assert.ok((await page.locator('#character option:checked').textContent()).includes(word));
+    await page.selectOption('#mode','read');
+    await page.click('#start');
+    assert.equal(await page.locator('#model mark').innerText(),'個');
+    assert.equal(await page.locator('#model').textContent(),word);
+  }
   assert.deepEqual(errors,[]);
 });

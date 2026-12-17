@@ -20,7 +20,7 @@ const admin={role:'organizer',classId:'main',id:'preview-organizer'};
 if(!saved['main:2026:event'])await service.configure(admin,2026,{revision:0,enabled:true,mode:'rehearsal'});
 else if(!saved['main:2026:event'].mode)await service.configure(admin,2026,{revision:saved['main:2026:event'].revision,mode:'rehearsal',listenCount:10,spellCount:5});
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webp':'image/webp','.mp3':'audio/mpeg'};
-const allowed=new Set(['annual-challenge.html','annual-challenge.css','annual-challenge.js','annual-challenge-bootstrap.js','annual-challenge-core.js','annual-challenge-bank.js','annual-challenge-stamps.js']);
+const allowed=new Set(['annual-challenge.html','annual-challenge.css','annual-challenge.js','annual-challenge-bootstrap.js','annual-challenge-core.js','annual-challenge-bank.js','annual-challenge-stamps.js','helper-common-readings.js','pronunciation-context.js','question-pronunciation.js','round-outcome.js']);
 async function body(req){let text='';for await(const chunk of req){text+=chunk;if(text.length>300000)throw Object.assign(Error('資料過大'),{status:413});}return JSON.parse(text||'{}');}
 function notify(who){for(const stream of streams)if(stream.classId===who.classId)stream.res.write('data: changed\n\n');}
 const server=http.createServer(async(req,res)=>{

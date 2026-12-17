@@ -1,5 +1,6 @@
 import {BASE,COMPOUNDS,cleanSymbols,shuffle} from './core.js?v=20261009-accounts1';
 import {READING_WORDS,READING_TOTAL,readingDeck} from './reading-core.js?v=20261024-retire1';
+import {lessonZhuyin} from './pronunciation-context.js?v=20261217-polyphone2';
 const INITIALS=new Set(BASE.slice(0,21));
 const FINALS=new Set([...BASE.slice(21),...COMPOUNDS]);
 export function readingTaughtSymbols(config){
@@ -7,7 +8,8 @@ export function readingTaughtSymbols(config){
 }
 export function readingRequirements(word){
  if(typeof word?.zhuyin!=='string')return null;
- const syllables=word.zhuyin.split(' '),parts=[];
+ if(word.reviewRequired || word.pendingReading)return null;
+ const syllables=lessonZhuyin(word).split(' '),parts=[];
  if(syllables.length!==word.word?.length||syllables.length<2||syllables.length>3)return null;
  for(const syllable of syllables){
   if(!/^[ㄅ-ㄩ]{1,3}[ˊˇˋ˙]?$/.test(syllable))return null;

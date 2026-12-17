@@ -1,3 +1,4 @@
+import {questionPronunciationOK} from './question-pronunciation.js?v=20261217-polyphone2';
 export const TONES=[{value:1,name:'一聲',mark:'─'},{value:2,name:'二聲',mark:'ˊ'},{value:3,name:'三聲',mark:'ˇ'},{value:4,name:'四聲',mark:'ˋ'},{value:5,name:'輕聲',mark:'˙'}];
 export function validateBank(bank){
  if(!bank||typeof bank.version!=='string'||!Array.isArray(bank.questions)||!Array.isArray(bank.disabledIds))throw Error('題庫格式有誤');
@@ -13,7 +14,7 @@ export function validateBank(bank){
 }
 export function poolFor(bank,mode='basic',length='all'){
  if(!['basic','sandhi','all'].includes(mode)||!['short','medium','all'].includes(length))return [];
- return bank.questions.filter(q=>q.enabled&&!bank.disabledIds.includes(q.id)&&(mode==='all'||q.mode===mode)&&(length==='all'||(length==='short'?q.text.length===2:q.text.length>=3)));
+ return bank.questions.filter(q=>q.enabled&&!bank.disabledIds.includes(q.id)&&questionPronunciationOK(q)&&(mode==='all'||q.mode===mode)&&(length==='all'||(length==='short'?q.text.length===2:q.text.length>=3)));
 }
 export function makeDeck(pool,rng=Math.random){
  const deck=[...new Map(pool.map(q=>[q.id,q])).values()];

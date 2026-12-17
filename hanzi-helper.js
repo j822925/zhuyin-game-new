@@ -2,7 +2,8 @@ import {practiceFragments} from './fragment-practice.js?v=20261201-fragments2-gl
 import {classUrl,classStorageKey,currentClass} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {createHanziClient} from './hanzi-client.js?v=20261201-fragments1';
-import {annotated,definitionParagraph,matches} from './hanzi-helper-reading.js?v=20261201-book1';
+import {annotated,definitionParagraph,matches} from './hanzi-helper-reading.js?v=20261217-polyphone2';
+import {reviewedSequence} from './pronunciation-context.js?v=20261217-polyphone2';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search),demo=params.get('demo')==='1';
@@ -22,7 +23,7 @@ function button(label,handler){
 }
 async function dictionaryFile(file){
   if(!cache.has(file)){
-    const request=fetch('data/hanzi-helper/'+file+'.json?v=20261201-book1').then(r=>{if(!r.ok)throw Error('dictionary');return r.json();}).catch(e=>{cache.delete(file);throw e;});
+    const request=fetch('data/hanzi-helper/'+file+'.json?v='+(file==='15'||file==='20'||file==='52'?'20261217-polyphone2':'20261201-book1')).then(r=>{if(!r.ok)throw Error('dictionary');return r.json();}).catch(e=>{cache.delete(file);throw e;});
     cache.set(file,request);
   }
   return cache.get(file);
@@ -150,7 +151,7 @@ function showEntry(){
   $('example-title').textContent=words[0]?.[2]==='use'?'用法':'造詞';
   for(const [word,phones,type,example] of words){
     if(type==='use'){const line=definitionParagraph(example,index);$('examples').append(line);continue;}
-    const span=document.createElement('span'),pron=phones.split(/\s+/);
+    const span=document.createElement('span'),pron=reviewedSequence(word,phones.split(/\s+/));
     [...word].forEach((ch,i)=>span.append(annotated(ch,pron[i])));$('examples').append(span);
   }
   saveLabel();
