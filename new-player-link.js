@@ -1,36 +1,103 @@
-// This module loads only after the server verifies the primary player's profile.
+import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261219-inline1';
+import {spotlight,showReward,ready} from './new-player-ui.js?v=20261219-inline1';
+
+// Installed only after the signed-in profile has been approved for the trial.
 export function offerGuide(sameOwner){
- const worlds=document.querySelector('#home .worlds');
- if(!worlds||!sameOwner())return;
- const page='./new-player.html?v=20261219-guide1&class=main';
+ const $=selector=>document.querySelector(selector);
+ const plaza=$('#home'),url=new URL(location.href);
+ if(!plaza||!sameOwner()||url.searchParams.has('dailyMode')||url.searchParams.get('from')==='daily')return;
+ const trial=createTrial(localStorage,sessionStorage,sameOwner);
  const css=document.createElement('link');
- css.rel='stylesheet';css.href='./new-player.css?v=20261219-guide1';document.head.append(css);
- const link=document.createElement('a');link.href=page;link.id='new-player-home';
- link.innerHTML='<span>🐰 新手教學</span><span>棉花兔帶你玩　›</span>';
- const login=document.querySelector('#home .setup');
- if(login)login.after(link);else worlds.before(link);
- const modal=document.createElement('dialog');modal.id='new-player-invite';
- modal.setAttribute('aria-labelledby','invite-title');
- modal.innerHTML='<img src="assets/performance-v1/269d92a095f3e923.webp" alt=""><h2 id="invite-title">棉花兔帶你玩</h2><p>一起挑戰六關，去島上布置小屋吧！</p><a class="np-primary" href="'+page+'">跟我出發　›</a><button type="button">先自己玩</button>';
- document.body.append(modal);
- const seen='chidong.guide.welcome.v1';
- function remember(){try{sessionStorage.setItem(seen,'yes')}catch{}}
- function protect(e){
-  if(modal.open&&!modal.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();return;}
-  if((modal.contains(e.target)||link.contains(e.target))&&!sameOwner()){e.preventDefault();dispose();}
+ css.rel='stylesheet';css.href='./new-player.css?v=20261219-inline1';
+ const controls=document.createElement('div');controls.id='new-player-home';controls.hidden=true;
+ controls.innerHTML='<button type="button" id="np-toggle"></button><button type="button" id="np-reset">重來</button>';
+ const toggle=controls.firstElementChild;
+ const prompt=document.createElement('dialog');prompt.id='np-confirm';
+ prompt.innerHTML='<h2>從聽音辨識重新開始？</h2><p>會清除這台裝置的教學進度、試玩星幣和試玩小屋。正式遊戲的紀錄都會保留。</p><form method="dialog"><button id="np-cancel">取消</button><button id="np-yes" value="reset">重新開始</button></form>';
+ const focus=url.searchParams.get('guideFocus');
+ let preferred=lessons.some(x=>x.id===focus)?focus:null;
+ if(url.searchParams.get('startGuide')==='1'||preferred){
+  trial.disk.removeItem('paused');
+  url.searchParams.delete('startGuide');url.searchParams.delete('guideFocus');history.replaceState(null,'',url);
  }
- document.addEventListener('click',protect,true);
- function dispose(){document.removeEventListener('click',protect,true);modal.remove();link.remove();css.remove();try{sessionStorage.removeItem(seen)}catch{}}
- modal.querySelector('button').onclick=()=>modal.close();
- modal.onclose=remember;
- const explicit=new URL(location.href).searchParams.get('startGuide')==='1';
- let first=true;
- try{first=!sessionStorage.getItem(seen)}catch{}
- if(explicit||first){
-   if(explicit){const clean=new URL(location.href);clean.searchParams.delete('startGuide');history.replaceState(null,'',clean);}
-   if(!document.getElementById('home').hidden&&!document.querySelector('dialog[open]')){
-     modal.showModal();remember();
+ let paused=trial.disk.getItem('paused')==='1',round=null,ended=false,disposed=false,quiet=false;
+ const valid=()=>!disposed&&trial.current();
+ const active=()=>valid()&&!paused;
+ const get=id=>$(entrances[id]);
+ const available=id=>ready(get(id));
+ function choose(){
+  if(!active()||quiet||ended)return;
+  if(round){
+   if(!ready($('#game')))return;
+   const ctx=round(),move=firstMove(ctx);
+   if(move==='next')return [$('#next'),'答對了！點下一題'];
+   if(move==='replay')return [$('#listen'),'點這裡，再聽一次'];
+   if(move==='option'){
+    const b=[...document.querySelectorAll('#options .option')].find(b=>b.textContent===ctx.label);
+    return [b,'聽一聽，點「'+ctx.label+'」'];
    }
+   if(move==='initial'||move==='final'){
+    const cell=[...document.querySelectorAll('#tiles .tile')].find(b=>b.dataset.kind===move&&b.dataset.value===ctx[move]);
+    const part=move==='initial'?'聲符':'韻符';
+    return [cell,ctx[move]?(move==='initial'?'先選':'再選')+part+'「'+ctx[move]+'」':'不用'+part+'，點空白'];
+   }
+   if(move==='check-spelling')return [$('#check-spelling'),'拼好了，點這裡！'];
+   return;
+  }
+  if(!ready(plaza))return;
+  const done=trial.claimed();
+  const id=preferred&&available(preferred)?preferred:nextLesson(done,available);
+  if(!available(id))return;
+  if(id==='island'&&(done.length<6||trial.disk.getItem('islandIntro')==='yes'))return;
+  const name=get(id).querySelector('.home-level-title')?.textContent.trim()||lessons.find(x=>x.id===id)?.name;
+  return [get(id),id==='island'?'一起去島上布置小屋！':(done.length?'再點':'先點')+'「'+name+'」',id==='island'?'六關完成！':'棉花兔帶你玩'];
  }
- return dispose;
+ function paint(){
+  toggle.textContent=(paused?'繼續教學':'暫停教學')+'　'+trial.claimed().length+' / 6';
+  toggle.setAttribute('aria-label',paused?'繼續教學':'暫停教學');
+  controls.hidden=false;
+ }
+ function setPaused(value){
+  paused=value;
+  if(paused)trial.disk.setItem('paused','1');else trial.disk.removeItem('paused');
+  paint();light.queue();
+ }
+ const light=spotlight(choose,()=>{if(round){quiet=true;light.queue();}else setPaused(true);});
+ function home(){round=null;ended=false;quiet=false;$('#np-earned')?.remove();paint();light.queue();}
+ function begin(id,context){
+  preferred=null;round=context;ended=false;quiet=trial.claimed().includes(id);
+  $('#np-earned')?.remove();light.queue();
+ }
+ function finish(result,back){
+  ended=true;round=null;light.queue();
+  if(valid())showReward(result,trial,back);
+ }
+ function intercept(e){
+  if(!valid()){dispose();return;}
+  if(paused||!ready(plaza)||!plaza.contains(e.target))return;
+  const id=Object.keys(entrances).find(k=>e.target.closest(entrances[k]));
+  if(!id)return;
+  // Login may automatically re-click the original destination. Let the
+  // child see the first step and tap it in their own time.
+  if(!e.isTrusted&&!light.forwarding()){e.preventDefault();e.stopImmediatePropagation();return;}
+  if(!available(id)||id==='single'||id==='spelling')return;
+  e.preventDefault();e.stopImmediatePropagation();
+  location.assign(destination(id));
+ }
+ function check(){if(!valid())dispose();else light.queue();}
+ function dispose(){
+  disposed=true;light.dispose();controls.remove();css.remove();prompt.remove();$('#np-earned')?.remove();
+  window.removeEventListener('click',intercept,true);window.removeEventListener('pageshow',check);
+  window.removeEventListener('storage',check);
+ }
+ toggle.onclick=()=>setPaused(!paused);
+ controls.lastElementChild.onclick=()=>{prompt.returnValue='';prompt.showModal();};
+ prompt.onclose=()=>{if(prompt.returnValue==='reset'&&valid()&&trial.reset())location.replace(destination());};
+ (plaza.querySelector('.setup')||plaza.firstElementChild).after(controls);
+ document.body.append(prompt);
+ css.onload=()=>{if(valid()){paint();light.queue();}};
+ document.head.append(css);
+ window.addEventListener('click',intercept,true);window.addEventListener('pageshow',check);
+ window.addEventListener('storage',check);
+ return {active,begin,finish,home,dispose};
 }

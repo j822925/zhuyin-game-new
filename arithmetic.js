@@ -35,7 +35,13 @@ function refreshBattle(){const correct=rows.filter(r=>r.first===answer(run.quest
 function clearScratch(){const c=$('scratch');c.getContext('2d').clearRect(0,0,c.width,c.height);}
 function drawQuestion(restored=false){show('play');$('play-label').textContent=(run.kind==='exam'?'小考・':run.taskId?'作業・':'')+configLabel(run.config);$('counter').textContent=(index+1)+' / '+run.questions.length;$('progress').max=run.questions.length;$('progress').value=index;$('equation').textContent=equation(q());$('equation').parentElement.dataset.digits=String(run.config.max).length;$('hint-button').hidden=run.kind==='exam';$('scratch-panel').hidden=run.config.max<99;$('scratch-panel').open=false;clearScratch();$('scratch-equation').textContent=String(q().a).padStart(5)+'\n'+(q().op==='add'?'+':'−')+String(q().b).padStart(4)+'\n─────';
  if(!restored){input='';first=null;hintUsed=false;tries=0;done=false;secondsAt=Date.now();}$('feedback').textContent=done?'這一題完成了！':first!==null?'再試一次，慢慢想。':'';$('hint-panel').hidden=!hintUsed;if(hintUsed)drawHint();refreshBattle();updateInput();persist();}
-function updateInput(){if(!$('submit'))return;$('answer').textContent=input||'?';$('submit').hidden=done;$('next').hidden=!done;$('next').textContent=run&&index===run.questions.length-1?'完成探險 →':'下一題 →';$('submit').disabled=busy||!input;for(const b of $('keypad').querySelectorAll('button'))b.disabled=done||busy;}
+function updateInput(){if(!$('submit'))return;$('answer').textContent=input||'?';$('submit').hidden=done;$('next').hidden=!done;$('next').textContent=run&&index===run.questions.length-1?'完成探險 →':'下一題 →';$('submit').disabled=busy||!input;for(const b of $('keypad').querySelectorAll('button'))b.disabled=done||busy;
+ if(demo&&document.body.dataset.guideStage==='arithmetic'&&run?.kind!=='exam'&&run?.questions[index]){
+  const target=String(answer(q()));
+  const key=target.startsWith(input)?target[input.length]:'clear';
+  document.dispatchEvent(new CustomEvent('guide-cue',{detail:{index,key}}));
+ }
+}
 function key(k){if(screen!=='play'||done||busy)return;if(k==='clear')input='';else if(k==='backspace')input=input.slice(0,-1);else if(/^\d$/.test(k)&&input.length<5)input=input==='0'?k:input+k;updateInput();persist();}
 for(const k of ['1','2','3','4','5','6','7','8','9','clear','0','backspace']){const b=el('button',k==='clear'?'清除':k==='backspace'?'⌫':k);b.dataset.key=k;b.setAttribute('aria-label',k==='backspace'?'刪除一位':k==='clear'?'清除答案':k);b.onclick=()=>key(k);$('keypad').append(b);}
 function record(final){const row={questionId:q().id,first,final,hintUsed,seconds:(Date.now()-secondsAt)/1000};const i=rows.findIndex(x=>x.questionId===q().id);if(i>=0)rows[i]=row;else rows.push(row);}

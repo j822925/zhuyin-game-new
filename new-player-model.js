@@ -6,17 +6,28 @@ export const lessons=[
  ['arithmetic','🧮','加減玩','一起算一算','arithmetic.html'],
  ['hanzi','🌳','國字森林','認國字，練寫字','hanzi.html']
 ].map(([id,icon,name,hint,page])=>({id,icon,name,hint,page}));
-export const places=[
- ['🔎','注音小幫手','說出想寫的詞，或自己拼一拼，再聽老師怎麼念。'],
- ['📖','國字小幫手','查一查國字怎麼讀、怎麼寫。'],
- ['📅','每日任務','看看老師今天安排的練習。'],
- ['📝','老師小考','老師開放小考時，可以在這裡考一次。'],
- ['📒','錯題本','把還不熟的題目再練一次。']
-];
+export const entrances={
+ single:'[data-mode="single"]',spelling:'[data-mode="spelling"]',tone:'#tone-entry',
+ reading:'#reading-entry',arithmetic:'#arithmetic-island-entry',hanzi:'#hanzi-island-entry',island:'#forest-entry'
+};
+export function nextLesson(done,available=()=>true) {
+ return lessons.find(s=>!done.includes(s.id)&&available(s.id))?.id||'island';
+}
+export function firstMove({id,index,locked,initial,final,selected={},audioReady,failed}){
+ if(index!==0)return;
+ if(locked)return 'next';
+ if(!audioReady)return failed?'replay':null;
+ if(id==='single')return 'option';
+ if(selected.initial!==initial)return 'initial';
+ if(selected.final!==final)return 'final';
+ return 'check-spelling';
+}
 export function destination(id){
- const url=new URL('new-player.html',location.href);
- url.searchParams.set('class','main');url.searchParams.set('v','20261219-guide1');
- if(id){url.searchParams.set('lesson',id);url.searchParams.set('demo','1');}
+ const inline=!id||id==='single'||id==='spelling';
+ const url=new URL(inline?'index.html':'new-player.html',location.href);
+ url.searchParams.set('class','main');url.searchParams.set('v','20261219-inline1');
+ if(!inline){url.searchParams.set('lesson',id);url.searchParams.set('demo','1');}
+ if(inline&&id)url.searchParams.set('guideFocus',id);
  return url.href;
 }
 function practiceStars(result){
@@ -30,7 +41,7 @@ function practiceStars(result){
 }
 export function createTrial(store,tab,owner){
  // Only a single server-approved profile has this feature. Nothing is stored under a school ID.
- const scope='chidong.tablet-guide.v1.',key=scope+'run';
+ const scope='chidong.inline-guide.v1.',key=scope+'run';
  let id=store.getItem(key);
  if(!id||!/^[-a-z0-9]{1,64}$/.test(id)){
   id=crypto.randomUUID();store.setItem(key,id);

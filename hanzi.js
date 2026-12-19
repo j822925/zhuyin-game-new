@@ -134,6 +134,12 @@ function renderReading(){
   $('answer-slots').replaceChildren();for(const part of ['initial','rime','tone']){const button=node('button',undefined,'answer-slot');button.setAttribute('aria-pressed',String(part===activePart));button.setAttribute('aria-label','選擇'+labels[part]);const answer=currentAnswer[part];button.append(node('small',labels[part]),node('strong',answer===undefined?'？':answer===''?'—':part==='tone'?tones.find(t=>t[0]===answer)?.[1]:answer));button.onclick=()=>{activePart=part;renderReading();};button.disabled=submitted||correctionPhase==='watch'||demoPlaying;$('answer-slots').append(button);}
   $('symbol-palette').replaceChildren();const choices=activePart==='initial'?initials.map(x=>[x,x||'不用聲符']):activePart==='rime'?rimes.map(x=>[x,x||'不用韻符']):tones;
   for(const[value,label]of choices){const button=node('button',label,'symbol-key'+(!value?' none':''));button.setAttribute('aria-pressed',String(currentAnswer[activePart]===value));button.disabled=submitted||correctionPhase==='watch'||demoPlaying;button.onclick=()=>{currentAnswer[activePart]=value;if(activePart==='initial')activePart='rime';else if(activePart==='rime')activePart='tone';renderReading();persist();updateSubmit();};$('symbol-palette').append(button);}
+  if(demo&&document.body.dataset.guideStage==='hanzi'&&round?.kind!=='exam'&&question()?.bopomofo){
+    const target=splitBopomofo(question().bopomofo),parts=['initial','rime','tone'];
+    const wrong=parts.find(part=>currentAnswer[part]!==target[part]);
+    const choice=choices.findIndex(([value])=>value===target[activePart]);
+    document.dispatchEvent(new CustomEvent('guide-cue',{detail:{index,choice,blank:target[activePart]==='',part:activePart==='rime'?'韻符':labels[activePart],slot:parts.indexOf(wrong),change:wrong!==activePart}}));
+  }
 }
 function updateSubmit(){
  const loading=busy||questionLoading||restoringInk,locked=submitted||demoPlaying||correctionPhase==='watch',ready=questionMode()==='writing'?referenceReady&&!!ink?.getStrokes().length&&!inputInterrupted&&!inputTooComplex:['initial','rime','tone'].every(k=>currentAnswer[k]!==undefined);

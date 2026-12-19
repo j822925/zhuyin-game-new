@@ -1,5 +1,5 @@
-import {destination} from './new-player-model.js?v=20261219-guide1';
-import {mountHints} from './new-player-ui.js?v=20261219-guide1';
+import {destination} from './new-player-model.js?v=20261219-inline1';
+import {mountHints} from './new-player-ui.js?v=20261219-inline1';
 
 // The authenticated guide has its own top-level document, so iPad audio, pen and
 // microphone gestures stay on the page. Never run the ordinary login or island entry here.
@@ -18,13 +18,13 @@ function containTrial(trial){
  };
 }
 async function template({id,page}){
- const res=await fetch('./'+page+'?v=20261219-guide1',{cache:'no-cache'});
+ const res=await fetch('./'+page+'?v=20261219-inline1',{cache:'no-cache'});
  if(!res.ok)throw Error('template');
  const src=new DOMParser().parseFromString(await res.text(),'text/html');
  src.querySelectorAll('script,base,link[rel="manifest"]').forEach(node=>node.remove());
  const styles=[...src.head.querySelectorAll('style,link[rel="stylesheet"]')];
  if(id==='island'){
-  const css=document.createElement('link');css.rel='stylesheet';css.href='./adventure-tutorial.css?v=20261219-guide1';styles.push(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href='./adventure-tutorial.css?v=20261219-inline1';styles.push(css);
  }
  const ready=styles.map(node=>node.tagName!=='LINK'?Promise.resolve():new Promise(resolve=>{
   const timer=setTimeout(resolve,8000);
@@ -42,7 +42,7 @@ function bindExit(id){
  const links=document.querySelectorAll('#home-link,#forest-home,a#back,a.brand,a.home,#adventure-boot a');
  for(const a of links){
   a.href=hub;a.removeAttribute('target');
-  if(!a.closest('#adventure-boot'))a.textContent='‹ 新手教學';
+  if(!a.closest('#adventure-boot'))a.textContent='‹ 學習廣場';
  }
  document.addEventListener('click',e=>{
   const a=e.target.closest('a');
@@ -63,28 +63,15 @@ export async function openLesson(lesson,trial){
   await import('./adventure-boot.js?v=20261013-entry2');
   await import('./adventure-gallery-door.js?v=20261215-homeorder1');
   bindExit(id);
-  await import('./adventure-guide.bundle.js?v=20261219-guide1');
+  await import('./adventure-guide.bundle.js?v=20261219-inline1');
+  if(trial.claimed().length===6)trial.disk.setItem('islandIntro','yes');
   return;
  }
  mountHints(lesson,trial);
- if(id==='single'||id==='spelling'){
-  // Only the demo session is in this isolated store. No PIN and no real account.
-  trial.session.setItem('zhuyin.student-session.v1:'+new URL('.',location.href).pathname+':demo',
-   JSON.stringify({seat:'01',token:'demo-01',expires:Date.now()+7200000}));
-  await import('./app.js?v=20261219-guide1');
-  const choice=document.querySelector('[data-mode="'+id+'"]');
-  const label=choice.querySelector('strong')||choice;
-  if(label!==choice)label.textContent=name;
-  const home=document.getElementById('home');
-  const leave=document.getElementById('leave');
-  leave.textContent='‹ 新手教學';
-  const exit=Object.assign(document.createElement('a'),{className:'np-exit',href:destination(),textContent:'‹ 新手教學'});
-  const title=Object.assign(document.createElement('h1'),{className:'np-ready',textContent:name});
-  home.querySelector('.worlds').before(exit,title);
- }else if(id==='tone'){
-  await import('./tone.js?v=20261219-guide1');
+ if(id==='tone'){
+  await import('./tone.js?v=20261219-inline1');
  }else if(id==='reading'){
-  await import('./reading.js?v=20261219-guide1');
+  await import('./reading.js?v=20261219-inline1');
   const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
   if(installed||!(globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition)){
    const mode=document.getElementById('input-mode-intro');
@@ -93,10 +80,13 @@ export async function openLesson(lesson,trial){
   }
  }else if(id==='arithmetic'){
   await import('./split-box.js');
-  await import('./arithmetic.js?v=20261219-guide1');
+  await import('./arithmetic.js?v=20261219-inline1');
  }else if(id==='hanzi'){
   await import('./hanzi-board-fit.js?v=20261123-phone');
-  await import('./hanzi.js?v=20261219-guide1');
+  await import('./hanzi.js?v=20261219-inline1');
+ }
+ for(const note of document.querySelectorAll('#demo-note,#preview-note,#identity,#home-message')){
+  if(/^(教師|老師)試玩/.test(note.textContent))note.textContent='新手教學 · 試玩不記成績';
  }
  bindExit(id);
  document.dispatchEvent(new Event('guide-ready'));

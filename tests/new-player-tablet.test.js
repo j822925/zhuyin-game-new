@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createTrial,lessons} from '../new-player-model.js';
+import {createTrial,lessons,firstMove,nextLesson,entrances} from '../new-player-model.js';
 import {freshState} from '../adventure-model.js';
 import {tutorialFurnitureChoice} from '../adventure-tutorial-model.js';
 
@@ -9,6 +9,35 @@ function storage(){
  return {key:i=>Array.from(map.keys())[i]??null,get length(){return map.size;},
   getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value),removeItem:key=>map.delete(key)};
 }
+test('the tour follows the existing plaza cards, skipping unavailable ones',()=>{
+ const done=[];
+ for(const {id} of lessons){
+  assert(entrances[id]);assert.equal(nextLesson(done),id);done.push(id);
+ }
+ assert.equal(nextLesson(done),'island');
+ assert.equal(nextLesson(['single'],id=>id!=='spelling'),'tone');
+});
+test('only the first question can prompt an answer, after audio starts',()=>{
+ const context={id:'single',index:0,locked:false,audioReady:false};
+ assert.equal(firstMove(context),null);
+ assert.equal(firstMove({...context,failed:true}),'replay');
+ context.audioReady=true;
+ assert.equal(firstMove(context),'option');
+ assert.equal(firstMove({...context,locked:true}),'next');
+ for(const id of ['single','spelling'])for(const locked of [true,false]){
+  assert.equal(firstMove({...context,index:1,id,locked}),undefined);
+ }
+});
+test('spelling follows the actual selections and distinguishes blanks from unfilled slots',()=>{
+ for(const [initial,final] of [['','ㄩ'],['ㄓ',''],['ㄎ','ㄨㄞ']]){
+  const c={id:'spelling',index:0,audioReady:true,initial,final,selected:{}};
+  assert.equal(firstMove(c),'initial');
+  c.selected.initial=initial;assert.equal(firstMove(c),'final');
+  c.selected.final=final;assert.equal(firstMove(c),'check-spelling');
+  c.selected.initial='ㄅ';assert.equal(firstMove(c),'initial');
+  c.selected.initial=initial;delete c.selected.final;assert.equal(firstMove(c),'final');
+ }
+});
 test('first practice of each kind earns a single trial star across visits',()=>{
  const disk=storage(),tab=storage(),trial=createTrial(disk,tab,()=>true);
  assert.deepEqual(trial.claimed(),[]);

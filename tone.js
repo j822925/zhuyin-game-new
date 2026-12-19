@@ -77,6 +77,10 @@ function render(){
   const mark=document.createElement('span');mark.className='mark';mark.textContent=t.mark;const label=document.createElement('span');label.className='tone-name';label.textContent=t.name;b.append(mark,label);b.onclick=()=>{if(busy||submitted||!heard)return;answers[active]=t.value;const next=answers.findIndex((v,i)=>v===null&&i>active);active=next>=0?next:Math.max(0,answers.indexOf(null));save();render();};$('tones').append(b);
  }
  $('submit').disabled=busy||submitted||!heard||answers.some(v=>v===null);$('listen').disabled=busy||submitted;$('next').disabled=busy||!reviewDone;$('retry').disabled=busy;
+ if(demo&&document.body.dataset.guideStage==='tone'){
+  const wrong=answers.findIndex((a,i)=>a!==q.lexicalTones[i]);
+  document.dispatchEvent(new CustomEvent('guide-cue',{detail:{index,active,wrong,heard,mark:q.lexicalTones[active]}}));
+ }
 }
 async function playQuestion(){
  if(busy||submitted)return;const token=epoch;busy=true;$('error').textContent='';$('status').textContent='🔊 聽完整詞語，再選聲調…';render();

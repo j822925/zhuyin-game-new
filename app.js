@@ -11,7 +11,7 @@ import {setVerticalSymbols,showSpellingTone} from './spelling-layout.js?v=202609
 import {BASE,COMPOUNDS,normalizeConfig,createCatalog,poolFor,optionsFor,shuffle,questionDeck,Round,spellingChoices,spellingParts} from './core.js?v=20261009-accounts1';
 import {createMultiplayer} from './multiplayer.js?v=20261212-retakes1';
 import {createRewards} from './rewards.js?v=20261201-fragments1-glow1';
-import {dailyAwardMessage} from './learning-rewards.js?v=20261007-ipad1-glow1';
+import {dailyAwardMessage,practiceStars} from './learning-rewards.js?v=20261007-ipad1-glow1';
 import {createStudentProfile} from './student-profile.js?v=20261127-defeat1';
 import {portrait} from './characters.js?v=20261123-starenvoys1';
 import {createQuestionReport} from './question-report.js?v=20261011-reports1';
@@ -65,23 +65,23 @@ $('app').innerHTML=`<header><a class="brand" href="./${demo?'?demo=1':''}"><img 
 const raceButton=document.createElement('button');raceButton.id='race';raceButton.textContent=demo?'⚡ 雙人搶答':'⚡ 連線搶答';raceButton.setAttribute('aria-pressed','false');$('duo').after(raceButton);
 if(!demo)$('duo').textContent='🤝 連線輪流';
 const apiClient=createApiClient(API);
-let removeGuide=null;
+let guide=null;
 async function postJSON(payload){
  const out=await apiClient.post(payload);
  if(!demo && payload.kind==='profile' && out.newPlayerPreview===true && out.seat===auth.currentSeat()){
   const sameOwner=()=>out.seat===auth.currentSeat()&&out.seat===$('seat').value;
-  try{const {offerGuide}=await import('./new-player-link.js?v=20261219-guide1');
-   if(sameOwner()&&!removeGuide)removeGuide=offerGuide(sameOwner);
+  try{const {offerGuide}=await import('./new-player-link.js?v=20261219-inline1');
+   if(sameOwner()&&!guide)guide=offerGuide(sameOwner);
   }catch{if(sameOwner())$('home-message').textContent='新手教學還沒載入，請重新整理。';}
  }
  return out;
 }
-function clearGuide(){removeGuide?.();removeGuide=null;}
+function clearGuide(){guide?.dispose();guide=null;}
 const auth=createStudentAuth({demo,getConfig:()=>config,post:postJSON});
-const questionReport=createQuestionReport({parent:document.querySelector('#game .question-card'),demo,request:payload=>auth.request(payload),getQuestion:()=>rounds[active]?.current?{seat:seats[active],mode,questionId:rounds[active].current.id}:null});
+const questionReport=createQuestionReport({parent:document.querySelector('#game .question-card'),demo,request:payload=>auth.request(payload),getQuestion:()=>!rounds[active]?.coach&&rounds[active]?.current?{seat:seats[active],mode,questionId:rounds[active].current.id}:null});
 let rewards,profiles,loginGate;
 const teamUI=createMultiplayer({localPicker:demo,getIdentity:seat=>profiles?.identity(seat),getOwned:seat=>rewards?.owned(seat),getSeats:()=>[$('seat').value,$('partner').value],onExit:home,onFinish:(payload,html)=>{screen('result');clearCharacters($('result-details'));$('result-details').innerHTML=html;const teams=$('result-details').querySelectorAll('.race-results section');teams.forEach((team,i)=>showRoundOutcome(team,payload.results.filter(row=>row.attempts[i]?.correct).length,payload.total,payload.roundId,profiles.identity(payload.seats[i]).character?.id));persistResults([payload]);}});
-function renderIdentity(){if(removeGuide&&!auth.currentSeat())clearGuide();teamUI.refreshPicker();profiles?.renderHeader();if($('change-student'))$('change-student').hidden=!auth.verified($('seat').value);document.querySelector('.mascot').innerHTML=portrait(auth.verified($('seat').value)?profiles?.identity($('seat').value).character||rewards.avatar($('seat').value):rewards.avatar(''));}
+function renderIdentity(){if(guide&&!auth.currentSeat())clearGuide();teamUI.refreshPicker();profiles?.renderHeader();if($('change-student'))$('change-student').hidden=!auth.verified($('seat').value);document.querySelector('.mascot').innerHTML=portrait(auth.verified($('seat').value)?profiles?.identity($('seat').value).character||rewards.avatar($('seat').value):rewards.avatar(''));}
 rewards=createRewards({demo,getConfig:()=>config,getSeat:()=>auth.verified($('seat').value)?$('seat').value:'',getSeats:()=>[$('seat').value,$('partner').value].filter(s=>auth.verified(s)),jsonGet,post:payload=>auth.request(payload),onChange:renderIdentity});
 const voiceHelp=setupChildUI({demo,onPreviewBonus:()=>rewards.previewBonus(),onBeforeVoice:()=>{stopPracticeReview();audio.pause();}});
 const tutorButton=document.createElement('button');tutorButton.id='little-teacher';tutorButton.hidden=true;tutorButton.setAttribute('aria-label','小老師：看答案，聽拼音示範');tutorButton.innerHTML='<img src="assets/performance-v1/c04e012d62f20dfd.webp" alt=""><span aria-hidden="true">🎓</span>';$('audio-status').after(tutorButton);
@@ -139,6 +139,18 @@ function demoConfig(expanded){config=normalizeConfig({version:2,symbols:expanded
 async function start(id){
  voiceHelp.stop();
  if(!config)return;
+ // A coached run plays the regular board and current class pool. No live
+ // encounter, farm task, progress, report or score is opened for this run.
+ if(guide?.active()&&!duo&&playStyle==='solo'&&['single','spelling'].includes(id)){
+  const pool=poolFor(id,config,catalog);
+  if(!pool.length||id==='spelling'&&!config.spellingApproved)return;
+  mode=id;currentPool=pool;session++;active=0;seats=[$('seat').value];latestIds=[];
+  const r=new Round(questionDeck(pool,config.questions));
+  Object.assign(r,{coach:guide,encounterId:crypto.randomUUID(),monsterId:MONSTERS[0].id,monsterWins:0,monsterLevels:[],monsterRequiredLevels:[],monsterCollected:false});
+  rounds=[r];screen('game');
+  guide.begin(id,()=>({...r.current,id,index:r.index,locked:r.locked,selected,audioReady,failed:/喇叭|無法|沒有播完/.test($('audio-status').textContent)}));
+  renderQuestion();return;
+ }
  if(!demo&&playStyle!=='solo'){
   if(!await auth.ensure($('seat').value))return;
   auth.setPrimary($('seat').value);
@@ -176,7 +188,7 @@ const opponent=createOpponent();$('game').classList.add('battle-layout');$('game
 const practiceBattle=createBattle(opponent,()=>$('player-turn'));
 function renderQuestion(){
  stopPracticeReview();
- questionReport.refresh();$('game').classList.remove('answered');
+ questionReport.refresh();$('game').classList.toggle('np-practice',!!rounds[active]?.coach);$('game').classList.remove('answered');
  practiceBattle.reset();clearCharacters($('player-turn'));
  tutor.close();tutorButton.hidden=mode!=='spelling'||(!demo&&!config.tutorWrites);
  const r=rounds[active];updateOpponent(opponent,MONSTERS.find(c=>c.id===r.monsterId),r.deck.length,r.index,{wins:r.monsterWins,levels:r.monsterLevels,requiredLevels:r.monsterRequiredLevels,collected:r.monsterCollected,perfect:r.mistakes===0});r.deck[r.index]=spellingParts(r.current);const q=r.current;document.getElementById('game').classList.toggle('spelling-active',mode==='spelling');r.questionStarted=Date.now();selected={};audio.pause();audio.src=audioSource(q.audio);audioReady=false;
@@ -197,13 +209,20 @@ function answer(value,button){
 }
 function next(){const r=rounds[active];if(!r.locked)return;r.next();if(rounds.every(x=>x.index>=x.deck.length)){finish();return;}active=(active+1)%rounds.length;if(rounds[active].index>=rounds[active].deck.length)active=(active+1)%rounds.length;renderQuestion();}
 function finish(){stopPracticeReview();practiceBattle.reset();clearCharacters($('player-turn'));audio.pause();teamUI.stop();screen('result');let html='';const results=[];
- rounds.forEach((r,i)=>{const correct=r.deck.length-r.mistakes;html+=`<h2>${safe(seats[i])} 號${r.mistakes===0?' · 全部答對！':''}</h2><div class="metrics"><div><strong>${correct}<small> / ${r.deck.length}</small></strong><span>第一次就答對</span></div><div><strong>${r.mistakes}</strong><span>需要再練的題目</span></div></div>`;const weak=[...new Set(r.rows.filter(x=>!x.firstCorrect).map(x=>x.target))];if(weak.length)html+='<p class="small">這幾個聲音，再當一次好朋友</p><div class="review-chips">'+weak.map(x=>`<button class="review-chip" data-review="${safe(x)}">${safe(x)} ♪</button>`).join('')+'</div>';const progress=read('zhuyin.progress.v2',{});progress[seats[i]]??={};progress[seats[i]][mode]=Math.max(progress[seats[i]][mode]||0,correct);write('zhuyin.progress.v2',progress);const key=`zhuyin.attempt.${seats[i]}`,attempt=read(key,0)+1;write(key,attempt);results.push({roundId:r.encounterId,monsterBattle:1,seat:seats[i],attempt,total:r.deck.length,mistakes:r.mistakes,mode,seconds:Math.round((Date.now()-r.started)/1000),results:r.rows});});
+ rounds.forEach((r,i)=>{const correct=r.deck.length-r.mistakes;html+=`<h2>${safe(seats[i])} 號${r.mistakes===0?' · 全部答對！':''}</h2><div class="metrics"><div><strong>${correct}<small> / ${r.deck.length}</small></strong><span>第一次就答對</span></div><div><strong>${r.mistakes}</strong><span>需要再練的題目</span></div></div>`;const weak=[...new Set(r.rows.filter(x=>!x.firstCorrect).map(x=>x.target))];if(weak.length)html+='<p class="small">這幾個聲音，再當一次好朋友</p><div class="review-chips">'+weak.map(x=>`<button class="review-chip" data-review="${safe(x)}">${safe(x)} ♪</button>`).join('')+'</div>';
+  if(r.coach){results.push({mode,total:r.deck.length,mistakes:r.mistakes,results:r.rows});return;}
+  const progress=read('zhuyin.progress.v2',{});progress[seats[i]]??={};progress[seats[i]][mode]=Math.max(progress[seats[i]][mode]||0,correct);write('zhuyin.progress.v2',progress);const key=`zhuyin.attempt.${seats[i]}`,attempt=read(key,0)+1;write(key,attempt);results.push({roundId:r.encounterId,monsterBattle:1,seat:seats[i],attempt,total:r.deck.length,mistakes:r.mistakes,mode,seconds:Math.round((Date.now()-r.started)/1000),results:r.rows});});
  if(duo){const a=-rounds[0].mistakes,b=-rounds[1].mistakes;html+=`<p>${a===b?'兩隊平手，一起完成探險！':`${safe(seats[a>b?0:1])} 號得到較多星星，兩位都完成了探險！`}</p>`;}
  $('result-details').innerHTML=html;
  const headings=$('result-details').querySelectorAll('h2');
  rounds.forEach((r,i)=>{const original=r.rows.filter(row=>!row.tutorReviewOf&&!row.tutorSpacer);const host=document.createElement('div');headings[i].after(host);showRoundOutcome(host,original.filter(row=>row.firstCorrect).length,original.length,r.encounterId,profiles.identity(seats[i]).character?.id,r.monsterId);});
  document.querySelectorAll('[data-review]').forEach(b=>b.onclick=()=>{const q=currentPool.find(x=>(x.displayLabel||x.label)===b.dataset.review);audio.src=audioSource(q.audio);audio.currentTime=0;audio.play().catch(()=>{$('save-status').textContent='複習聲音無法播放，請確認音量與網路。';});});
  if(duo){const competition={kind:'turn',seats:[...seats],rounds:results.map(({total,mistakes,results})=>({total,mistakes,results}))};results.forEach(r=>r.competition=competition);}
+ if(rounds[0]?.coach){
+  $('save-status').textContent='';$('retry-save').hidden=true;
+  rounds[0].coach.finish({stage:mode,round:rounds[0].encounterId,stars:practiceStars(results[0])},home);
+  return;
+ }
  persistResults(results);
 }
 function persistResults(results){
@@ -234,7 +253,7 @@ for(const id of ['seat','partner'])$(id).onchange=async()=>{const seat=$(id).val
  if(seat&&!await auth.ensure(seat))$(id).value='';else if(id==='seat')auth.setPrimary(seat);
  await rewards.refresh();await profiles.refresh();if(config)refreshHome();renderIdentity();if(!demo)flushPending();};
 $('listen').onclick=play;$('check-spelling').onclick=()=>answer((selected.initial||'')+(selected.final||''));$('next').onclick=next;$('reload').onclick=load;$('demo-basic').onclick=()=>demoConfig(false);$('demo-expanded').onclick=()=>demoConfig(true);$('again').onclick=()=>start(mode);$('retry-save').onclick=flushPending;
-function home(){if(new URLSearchParams(location.search).get('from')==='daily'){location.href=classUrl('daily.html');return;}stopPracticeReview();practiceBattle.reset();clearCharacters($('player-turn'));clearCharacters($('result-details'));session++;tutor.close();audio.pause();teamUI.stop();screen('home');if(config)refreshHome();}
+function home(){if(new URLSearchParams(location.search).get('from')==='daily'){location.href=classUrl('daily.html');return;}stopPracticeReview();practiceBattle.reset();clearCharacters($('player-turn'));clearCharacters($('result-details'));session++;tutor.close();audio.pause();teamUI.stop();screen('home');if(config)refreshHome();guide?.home();}
 $('back-home').onclick=home;$('leave').onclick=()=>{$('leave-dialog').showModal();};$('stay').onclick=()=>$('leave-dialog').close();$('confirm-leave').onclick=()=>{$('leave-dialog').close();home();};
 // Home is an in-app action, not a document reload that discards the current round/session.
 document.querySelector('.brand').onclick=e=>{e.preventDefault();if(!$('game').hidden||!$('race-game').hidden)$('leave-dialog').showModal();else home();};
