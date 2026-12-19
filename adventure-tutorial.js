@@ -1,5 +1,24 @@
 import {INTRO_STEPS,tutorialStorageKey,freshTutorialProgress,sanitizeTutorialProgress,tutorialSeen,introFinished,recordTutorialStep,eligibleTutorialFeatures,featureUnlocked,captureFarmTutorialState,farmTutorialActionCompleted,observeDecorTutorial,tutorialFurnitureChoice} from './adventure-tutorial-model.js';
 
+// The travel map only lists places already visited. Follow the village path
+// and its real confirmation controls, including the last tap after payment.
+export function groveGuideStep({area,dialog,unlocked,cost,find}){
+ if(area!=='forest'||(unlocked&&!dialog))return null;
+ const step={id:'grove-access',icon:'🌲',title:'新森林在等你'};
+ if(dialog){
+  const target=find('#grove-unlock');
+  if(!target)return null;
+  if(unlocked)return {...step,target,title:'小路打開了！',text:'再點一下，就能進入星光林地！'};
+  return {...step,target,title:'要開通小路嗎？',text:`開通要 ${cost} 枚星幣，只付一次。想去就點這裡！`};
+ }
+ const confirm=find('.way-confirm[aria-label="前往星光林地"]');
+ if(confirm)return {...step,target:confirm,title:'找到入口了！',text:'點「星光林地」，看看怎麼開通。'};
+ const gate=find('#trail-sign');
+ if(gate)return {...step,target:gate,text:'點暖陽村右邊的入口，去星光林地！'};
+ const stick=find('#joystick');
+ return stick?{...step,target:stick,title:'往右走找小路',text:'按住左下角的小花往右推，找到星光林地的入口。',prompt:'👉 按住小花往右推'}:null;
+}
+
 // No game actions, save calls, audio, requests or currency mutations live here.
 // The ordinary controls remain the only way to move, buy, plant or answer.
 export function mountAdventureTutorial({getContext,identity,preview=false,storage}={}){
@@ -31,7 +50,7 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
  // item stays committed; replaying never moves it back into storage.
  if(!progress.done.includes('decor-place')){forget('decor-select');forget('decor-move');}
  function hide(){layer.hidden=true;active=null;if(frame){cancelAnimationFrame(frame);frame=0;}}
- function skipCurrent(){if(!active)return;const c=context();if(INTRO_STEPS.includes(active.id)){progress.introSkipped=true;persist();}else finish(active.id,true);pending=null;snoozedContext=fingerprint(c);hide();replay.focus({preventScroll:true});}
+ function skipCurrent(){if(!active)return;const c=context();if(INTRO_STEPS.includes(active.id)){progress.introSkipped=true;persist();}else finish(active.id,true);pending=null;snoozedContext=fingerprint(c);hide();replay.hidden=false;replay.focus({preventScroll:true});}
  skip.onclick=skipCurrent;
  next.onclick=()=>{if(!active?.ack)return;finish(active.id);hide();update();};
  function replayGuide(){progress=freshTutorialProgress();moveStart=null;featureId=null;snoozedContext=null;pending=null;decorAttempt=null;persist();hide();update();}
@@ -94,8 +113,13 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
  }
  function paidStep(c){
   const s=c.state||{},features=eligibleTutorialFeatures(s,c.cards||[]);
+  const trail=opened('trail-dialog');
+  if(trail&&s.groveUnlocked&&pending?.id==='grove-access'){
+   return groveGuideStep({area:c.area,dialog:true,unlocked:true,find});
+  }
   // Stay with a feature while its ordinary confirmation dialog is being used.
-  const preferred=features.find(f=>f.id===featureId);
+  const choosingGrove=trail||doc.getElementById('trail-sign')?.getAttribute('aria-expanded')==='true';
+  const preferred=features.find(f=>f.id===(choosingGrove?'grove':featureId));
   for(const f of preferred?[preferred,...features.filter(x=>x!==preferred)]:features){
    const id=f.id.startsWith('companion-')?f.id:f.id+'-access';if(tutorialSeen(progress,id))continue;
    let target=null,title='',text='',icon='⭐';
@@ -105,8 +129,8 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
     target=matches?find('#life-unlock'):opened('trail-dialog')?find('#trail-'+f.id):c.area==='forest'?find('#'+f.id+'-sign'):null;
     title=`可以開放${label}了`;text=matches?`開放需要 ${f.cost} 星星，只付一次。想開放，再點亮框裡的按鈕。`:`你存夠 ${f.cost} 星星了！點這裡看看${label}。`;icon=farm?'🌱':'🎣';
    }else if(f.id==='grove'){
-    target=opened('trail-dialog')?find('#grove-unlock'):c.area==='forest'?find('#trail-open'):null;
-    title='新森林在等你';text=`星光林地要 ${f.cost} 星星開放一次。${opened('trail-dialog')?'點亮框的按鈕就能開放。':'先點地圖看看！'}`;icon='🌲';
+    const step=groveGuideStep({area:c.area,dialog:trail,unlocked:false,cost:f.cost,find});
+    if(step){featureId=f.id;return step;}
    }else if(f.id.startsWith('companion-')){
     const confirm=doc.getElementById('companion-confirm');
     target=opened('companion-dialog')?(enabled(confirm)&&(confirm.getAttribute('aria-label')||'').includes(f.name)?confirm:find(`[data-companion="${f.character}"]`)):find('#companions-open');
@@ -173,9 +197,15 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
    const x=Math.max(left+4,r.left-6),y=Math.max(top+4,r.top-6),rw=Math.min(w-8,r.width+12),rh=Math.min(h-8,r.height+12);
    ring.style.cssText=`left:${x}px;top:${y}px;width:${rw}px;height:${rh}px`;
    const spaces=[{x:r.left+(r.width-cw)/2,y:r.top-ch-20,ok:r.top-ch-20>=top+margin},{x:r.left+(r.width-cw)/2,y:r.bottom+20,ok:r.bottom+20+ch<=top+h-margin},{x:r.right+20,y:r.top,ok:r.right+20+cw<=left+w-margin},{x:r.left-cw-20,y:r.top,ok:r.left-cw-20>=left+margin}];
-   // Leave the item picture and the newly furnished room visible above the controls.
-   const side=['decor-select','outside'].includes(active.id);
+   // Keep the furniture, the path and the purchase controls in view.
+   const side=['decor-select','outside','grove-access'].includes(active.id);
    const p=(side&&spaces.slice(2).find(p=>p.ok))||spaces.find(p=>p.ok)||{x:left+margin,y:top+margin};
+   // When walking right on a portrait tablet the player is just below the
+   // path. Keep the card alongside the entrance, above the player's feet.
+   if(active.id==='grove-access'&&(p===spaces[2]||p===spaces[3])&&
+      (active.target.id==='trail-sign'||active.target.classList.contains('way-confirm'))){
+    p.y=Math.min(r.top,Math.max(top+92,r.bottom-ch));
+   }
    card.style.left=Math.max(left+margin,Math.min(left+w-cw-margin,p.x))+'px';card.style.top=Math.max(top+margin,Math.min(top+h-ch-margin,p.y))+'px';
   }else{card.style.left=left+(w-cw)/2+'px';card.style.top=top+Math.max(margin,(h-ch)/2)+'px';}
  }
@@ -199,6 +229,8 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
    return;
   }
   if(!modalAllows(step.target)){hide();return;}
+  // On a short tablet the replay button overlaps the path confirmation.
+  if(step.id==='grove-access')replay.hidden=true;
   visibilityRetries=0;
   show(step);
  }
@@ -213,8 +245,10 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
  function listen(target,event,handler,options){target.addEventListener(event,handler,options);cleanup.push(()=>target.removeEventListener(event,handler,options));}
  listen(doc,'click',onClick,true);listen(doc,'pointerup',queue,true);listen(doc,'visibilitychange',queue);listen(doc,'adventure-ui-ready',queue);listen(window,'forest-wallet',queue);listen(window,'resize',queue);listen(window.visualViewport||window,'resize',position);
  listen(doc,'keydown',e=>{if(e.key==='Escape'&&!layer.hidden){e.preventDefault();e.stopPropagation();skipCurrent();}},true);
- // Observe only dialog lifecycle, not the map's per-frame position attributes.
+ // Watch the waypoint choice and dialog lifecycle, not per-frame coordinates.
  const observers=[];for(const dialog of doc.querySelectorAll('dialog')){const o=new MutationObserver(queue);o.observe(dialog,{attributes:true,attributeFilter:['open']});observers.push(o);listen(dialog,'close',queue);}
+ const gate=doc.getElementById('trail-sign');
+ if(gate){const o=new MutationObserver(queue);o.observe(gate,{attributes:true,attributeFilter:['aria-expanded']});observers.push(o);}
  for(const selector of ['#life-body','.companion-grid','#island-shop']){const el=doc.querySelector(selector);if(!el)continue;const o=new MutationObserver(records=>{if(records.some(r=>!layer.contains(r.target)))queue();});o.observe(el,{subtree:true,childList:true});observers.push(o);}
  const bootObserver=new MutationObserver(()=>{queue();if(!doc.documentElement.hasAttribute('data-adventure-boot'))bootObserver.disconnect();});bootObserver.observe(doc.documentElement,{attributes:true,attributeFilter:['data-adventure-boot']});observers.push(bootObserver);
  queue();

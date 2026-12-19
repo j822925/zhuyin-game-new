@@ -111,6 +111,9 @@ export function connectVoice(button,{valid,media=[],stopHelp}){
  listen(button,'click',replay);
  const interrupt=e=>{
   if(button.contains(e.target))return;
+  // Pressing the stick already stopped the walking hint. Releasing it can
+  // emit a click after the path has appeared and the next line has started.
+  if(e.type==='click'&&e.target.closest?.('#joystick')&&button.closest('[data-guide-step="grove-access"]'))return;
   if(e.target.closest?.('a,button,input,select,#joystick,#world,.np-hand'))narrator.stop();
  };
  // Capture runs before a level starts playback or opens the microphone.
