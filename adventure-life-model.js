@@ -1,16 +1,13 @@
-import {COLLECTION_CROPS,COLLECTION_FISH} from './data/collection-foods.js';
-import {LESSON_CROPS} from './data/lesson-harvest-foods.js';
-import {CROP_LESSONS,isVariableFarmLesson,validFarmLessonTotal} from './data/farm-lessons.js';
+import {COLLECTION_FISH} from './data/collection-foods.js';
+import {CROPS,plotStage} from './farm-rounds.js';
+export {CROPS,CROP_ACCURACY,plotStage,beginFarmRound,farmRoundScore,settleFarmRound} from './farm-rounds.js';
 export {CROP_LESSONS} from './data/farm-lessons.js';
 import {FREE_SEEDS,SEEDS} from './adventure-exploration-model.js';
 import {STARTER_BAIT} from './adventure-bait.js';
-import {validLearningRound} from './tutor-rules.js';
 import {freshNutrition,sanitizeNutrition,spendEnergy,hasEnergy} from './adventure-food-model.js';
 // Local prototype activities use the existing home's wallet and save boundary.
 export const ACTIVITY_PRICES={pond:10,farm:10};
-export const CROP_ACCURACY=70;
 export const CROP_HARVEST_YIELD=6;
-export const CROPS={...COLLECTION_CROPS,...LESSON_CROPS,strawberry:{name:'草莓',icon:'🍓',lesson:'single',art:0,atlas:'extraCrops'},cucumber:{name:'小黃瓜',icon:'🥒',lesson:'spelling',art:1,atlas:'extraCrops'},blueberry:{name:'藍莓',icon:'🫐',lesson:'tone',art:2,atlas:'extraCrops'},lettuce:{name:'萵苣',icon:'🥬',lesson:'reading',art:3,atlas:'extraCrops'},carrot:{name:'紅蘿蔔',icon:'🥕',lesson:'single',art:3},tomato:{name:'小番茄',icon:'🍅',lesson:'spelling',art:4},sunflower:{name:'向日葵',icon:'🌻',lesson:'spelling',art:5},corn:{name:'甜玉米',icon:'🌽',lesson:'single',art:0,atlas:'cooking'},pumpkin:{name:'南瓜',icon:'🎃',lesson:'spelling',art:1,atlas:'cooking'}};
 export const FISH={silver:{name:'圓圓鯽魚',color:'#a8c2ba',art:0,weight:25},gold:{name:'金尾魚',color:'#e6b56e',art:1,weight:17.5},star:{name:'星點魚',color:'#a4b0ce',art:2,weight:7.5},...COLLECTION_FISH};
 // Retain the original trio and split half the pond encounters among new catches.
 export function fishForRoll(n){const pool=Object.entries(FISH).filter(([id])=>id!=='star').concat([['star',FISH.star]]);let remaining=Math.max(0,Math.min(.999999,Number(n)||0))*100;for(const [id,f]of pool){remaining-=f.weight;if(remaining<0)return id;}return 'star';}
@@ -29,37 +26,8 @@ export function sanitizeLife(raw){const s=freshLife();if(!raw||typeof raw!=='obj
  if(s.pondUnlocked&&Object.hasOwn(FISH,raw.fishing?.fish)&&Number.isFinite(raw.fishing.biteAt)&&raw.fishing.biteAt>0)s.fishing={fish:raw.fishing.fish,biteAt:raw.fishing.biteAt};return s;
 }
 export function unlockActivity(state,id){if(!Object.hasOwn(ACTIVITY_PRICES,id)||!state.life)return false;const key=id+'Unlocked',price=ACTIVITY_PRICES[id];if(state.life[key]||!Number.isInteger(state.stars)||state.stars<price)return false;state.stars-=price;state.life[key]=true;return true;}
-export function plotStage(plot){return !plot?'empty':!plot.watered?'seed':plot.ready?'ready':'growing';}
 export function plantCrop(state,index,crop){if(!state.life?.farmUnlocked||!Number.isInteger(index)||index<0||index>=6||!Object.hasOwn(CROPS,crop)||state.life.plots[index])return false;if(!FREE_SEEDS.includes(crop)){if(!(state.life.seeds?.[crop]>0))return false;state.life.seeds[crop]--;}state.life.plots[index]={crop,plantId:crypto.randomUUID(),watered:false,ready:false};return true;}
 export function waterCrop(state,index){const p=state.life?.plots?.[index];if(!state.life?.farmUnlocked||!Number.isInteger(index)||!p||p.watered)return false;p.watered=true;return true;}
-// An already-open activity may still have an outstanding ticket under its old mode.
-function matchesCropLesson(crop,mode){return CROPS[crop]?.lesson===mode||(crop==='peanut'&&mode==='hanzi-copy')||(crop==='taro'&&mode==='name-copy');}
-// Snapshot the planted batch at the START of an existing island round.
-export function beginFarmRound(state,{owner,mode,roundId,total,expectedTotal=total,allowClaim=false}){
- if(!state.life?.farmUnlocked||!Object.hasOwn(CROP_LESSONS,mode)||!owner||!roundId)return null;
- if(isVariableFarmLesson(mode)&&(!validFarmLessonTotal(mode,expectedTotal)||total!==expectedTotal))return null;
- if(state.life.learningOwner?state.life.learningOwner!==owner:!allowClaim)return null;
- const plantIds=state.life.plots.filter(p=>plotStage(p)==='growing'&&matchesCropLesson(p.crop,mode)).map(p=>p.plantId);
- if(!plantIds.length)return null;state.life.learningOwner=owner;
- return {owner,mode,roundId,plantIds,...(isVariableFarmLesson(mode)?{expectedTotal}: {})};
-}
-export function farmRoundScore(result){
- if(isVariableFarmLesson(result?.mode)){
-  if(result.kind!=='solo'||result.completed!==true||!validFarmLessonTotal(result.mode,result.total)||result.expectedTotal!==result.total||!Array.isArray(result.results)||result.results.length!==result.total||!result.results.every(r=>typeof r?.firstCorrect==='boolean'&&!r.tutorReviewOf&&!r.tutorSpacer&&!r.bonus))return null;
-  return {correct:result.results.filter(r=>r.firstCorrect).length,total:result.total};
- }
- if(!['single','spelling','tone','reading'].includes(result?.mode)||result.kind==='race'||!Array.isArray(result.results)||result.results.length!==result.total||!result.results.every(r=>typeof r?.firstCorrect==='boolean'))return null;
- if(result.mode==='reading'?result.total!==5:!validLearningRound(result))return null;
- const base=result.results.filter(r=>!r.tutorReviewOf&&!r.tutorSpacer);
- if(base.length!==(result.mode==='reading'?5:10))return null;
- return {correct:base.filter(r=>r.firstCorrect).length,total:base.length};
-}
-export function settleFarmRound(state,ticket,result){
- const score=farmRoundScore(result);
- if(isVariableFarmLesson(result?.mode)&&ticket?.expectedTotal!==result.total)return 0;
- if(!ticket||!score||state.life?.learningOwner!==ticket.owner||result.roundId!==ticket.roundId||result.mode!==ticket.mode||score.correct*100<score.total*CROP_ACCURACY||!Array.isArray(ticket.plantIds))return 0;
- let grown=0;for(const p of state.life.plots){if(plotStage(p)==='growing'&&matchesCropLesson(p.crop,ticket.mode)&&ticket.plantIds.includes(p.plantId)){p.ready=true;grown++;}}return grown;
-}
 export function harvestCrop(state,index){const p=state.life?.plots?.[index];if(!state.life?.farmUnlocked||!Number.isInteger(index)||plotStage(p)!=='ready')return false;if(state.life.harvest[p.crop]+CROP_HARVEST_YIELD>9999)return false;state.life.harvest[p.crop]+=CROP_HARVEST_YIELD;state.life.plots[index]=null;return p.crop;}
 export function castLine(state,now=Date.now(),rng=Math.random){if(!state.life?.pondUnlocked||state.life.fishing||!(state.life.bait?.basic>0)||!Number.isFinite(now)||now<=0)return false;const n=Math.max(0,Math.min(.999999,Number(rng())||0));if(!Number.isFinite(n)||!spendEnergy(state,'fish'))return false;const fish=fishForRoll(n);state.life.bait.basic--;state.life.fishing={fish,biteAt:now+2500};return true;}
 export function reelFish(state,now=Date.now()){const f=state.life?.fishing;if(!state.life?.pondUnlocked||!f||!Number.isFinite(now)||now<f.biteAt)return false;state.life.fish[f.fish]=Math.min(9999,state.life.fish[f.fish]+1);state.life.fishFound[f.fish]=Math.min(9999,state.life.fishFound[f.fish]+1);state.life.fishing=null;return f.fish;}

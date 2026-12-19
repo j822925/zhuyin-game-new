@@ -28,9 +28,16 @@ body[data-guide-stage] .question-report,#game.np-practice .question-report{displ
 #new-player-home #np-toggle{background:#e7f3d5}
 #np-confirm{max-width:min(380px,80vw);border-radius:25px;border:3px solid #ddc892;padding:21px;background:#fffbed;color:#254e43;text-align:center}
 #np-confirm::backdrop{background:#142d3d85}
+#np-farm-gate{box-sizing:border-box;width:min(430px,90vw);padding:28px;color:#275549;background:#fffbed;border:3px solid #d4bc8b;border-radius:30px;text-align:center;box-shadow:0 8px #8f744f}
+#np-farm-gate::backdrop{background:#183c32ac;backdrop-filter:blur(5px)}
+#np-farm-gate h1{margin:0 0 22px;font-size:clamp(28px,5vw,36px)}
+#np-farm-gate button{display:block;min-height:66px;min-width:65%;margin:0 auto 20px;font-size:28px;border-radius:22px}
+#np-farm-gate a{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;color:inherit;text-decoration:none;font-size:19px;font-weight:750}
+#np-farm-gate p:empty{display:none}
 #np-confirm #np-cancel{background:#ecead9;color:#315141;box-shadow:0 3px #c6c3aa}
 #np-earned{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;justify-content:center;padding:6px 12px;margin:6px auto 15px;width:fit-content;max-width:100%;box-sizing:border-box;background:#fff1ba;border:2px solid #edc26a;border-radius:22px;font-size:clamp(16px,2.2vw,22px);color:#754413;font-weight:bold;box-shadow:0 4px #d0a760;animation:np-reward .46s ease-out}
 #np-earned a{white-space:nowrap;color:white}
+#np-earned button.primary{width:auto;min-height:48px;padding:7px 16px;font-size:18px}
 /* A single visible source for trial coins. The ordinary wallet is untouched. */
 html[data-np-trial] #open-collection,#np-balance[hidden],
 #result[data-np-prize] :is(#stars,#award,#reward-status,.round-awards){display:none!important}

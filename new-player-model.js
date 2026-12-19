@@ -22,10 +22,10 @@ export function firstMove({id,index,locked,initial,final,selected={},audioReady,
  if(selected.final!==final)return 'final';
  return 'check-spelling';
 }
-export function destination(id){
+export function destination(id,base=location.href){
  const inline=!id||id==='single'||id==='spelling';
- const url=new URL(inline?'index.html':'new-player.html',location.href);
- url.searchParams.set('class','main');url.searchParams.set('v','20261219-voice1');
+ const url=new URL(inline?'index.html':'new-player.html',base);
+ url.searchParams.set('class','main');url.searchParams.set('v','20261219-guidefarm1');
  if(!inline){url.searchParams.set('lesson',id);url.searchParams.set('demo','1');}
  if(inline&&id)url.searchParams.set('guideFocus',id);
  return url.href;
@@ -47,7 +47,9 @@ export function coinLesson({stage,advanced,mode}){
   case 'spelling':return '拼音工坊，答對五題有一枚，全對有三枚。';
   case 'reading':return '朗讀小舞台，讀對三題有一枚，全對有三枚。';
   case 'tone':return advanced?'這一輪聲調，答對三題有一枚，五題有兩枚，全對有三枚。':'這一輪聲調，答對五題有一枚，全對有兩枚。';
-  case 'hanzi':return mode==='writing'?'寫對三題有一枚，全對有三枚。':'國字森林，拼音全對有三枚。';
+  case 'hanzi':
+   if(mode==='name-writing')return '姓名全部寫對，有三枚。';
+   return mode==='writing'?'寫對三題有一枚，全對有三枚。':'國字森林，拼音全對有三枚。';
   case 'arithmetic':return '加減玩，全部算對有兩枚。';
  }
  return '';

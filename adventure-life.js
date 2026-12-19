@@ -42,7 +42,10 @@ export function createLife(api){
   else if(stage==='ready'){const crop=commit(()=>harvestCrop(state(),index));if(crop){farmEffect(scene(),'harvest',field,crop,p.plantId);chime();api.toast('拔起來了！'+CROPS[crop].name+' +'+CROP_HARVEST_YIELD+'，放進物品欄。');}else if(crop!==null)api.toast('這種作物的籃子快滿了，先使用一些，再回來採收。');}
   else show('plot');
  });}
- function enterFarm(){const ready=state().life.plots.map((p,i)=>({p,i})).filter(({p})=>p?.ready&&!p.growthSeen);for(const {p,i}of ready)farmEffect(scene(),'grow',FARM_PLOTS[i],p.crop,p.plantId,performance.now(),350+i*100);if(ready.length){scene().farmFocus=null;api.toast('練習完成！看，這批作物正在長大。');}}
+ let guideAwaitingPlots=false;
+ function enterFarm(){
+  guideAwaitingPlots=document.body.dataset.guideStage==='island';
+  const ready=state().life.plots.map((p,i)=>({p,i})).filter(({p})=>p?.ready&&!p.growthSeen);for(const {p,i}of ready)farmEffect(scene(),'grow',FARM_PLOTS[i],p.crop,p.plantId,performance.now(),350+i*100);if(ready.length){scene().farmFocus=null;api.toast('練習完成！看，這批作物正在長大。');}}
  function btn(text,fn,{primary=false,disabled=false,id=''}={}){const b=document.createElement('button');b.textContent=text;b.className=primary?'primary':'';b.disabled=disabled;if(id)b.id=id;b.onclick=fn;$('life-actions').append(b);return b;}
  function base(title,kicker){$('life-title').textContent=title;$('life-kicker').textContent=kicker;body.innerHTML='<canvas id="life-picture" width="600" height="300" role="img"></canvas><p id="life-message" role="status" aria-live="polite"></p><div id="life-choices"></div><div id="life-actions"></div><p id="life-note"></p>';}
  function render(){
@@ -78,8 +81,18 @@ export function createLife(api){
  const task=CROP_LESSONS[CROPS[p.crop].lesson],mode=CROPS[p.crop].lesson;let owner=null;try{owner=JSON.parse(state().life.learningOwner);}catch{}
  const demo=owner?owner[1]==='demo':new URL(location.href).searchParams.get('demo')==='1',batch=state().life.plots.filter(q=>q?.crop===p.crop&&plotStage(q)==='growing').length;
  $('life-message').textContent=`這批已有 ${batch} 處${CROPS[p.crop].name}澆好水。去玩「${task.name}」，${farmLessonRequirement(mode)}，回來就能一起採收。`;
- let leaving=false;const go=async trial=>{if(leaving)return;leaving=true;try{if(!save()||!await departForIslandLesson(mode,{demo:trial}))api.toast('暫時無法保存往返進度，請再試一次。');}finally{leaving=false;}};
- const study=btn('去玩'+task.name+(demo?'（試玩）':''),()=>go(demo),{primary:true,id:'life-study'});study.dataset.lessonIcon=task.icon;
+ // The guided island has a separate farm. Never send it to the teacher demo.
+ const guided=document.body.dataset.guideStage==='island';
+ let leaving=false;
+ const go=async()=>{
+  if(leaving)return;
+  leaving=true;
+  try{
+   const opened=save()&&await (guided?globalThis.guideTrial?.departFarm?.(mode):departForIslandLesson(mode,{demo}));
+   if(!opened)api.toast('暫時無法保存往返進度，請再試一次。');
+  }finally{leaving=false;}
+ };
+ const study=btn(guided?task.name:'去玩'+task.name+(demo?'（試玩）':''),go,{primary:true,id:'life-study'});study.dataset.lessonIcon=task.icon;
  }else{$('life-message').textContent=CROPS[p.crop].name+'長好了！可以採收 '+CROP_HARVEST_YIELD+' 個，放進物品欄。';btn('採收'+CROPS[p.crop].name,()=>{const crop=commit(()=>harvestCrop(state(),plotId));if(crop){close();farmEffect(scene(),'harvest',FARM_PLOTS[plotId],crop,p.plantId);chime();api.toast('採收完成！'+CROPS[crop].name+' +'+CROP_HARVEST_YIELD+'。');}else if(crop!==null)api.toast('這種作物的籃子快滿了，先使用一些，再回來採收。');},{primary:true,id:'life-harvest'});}
  $('life-note').textContent='完成原有關卡，第一次作答達到 70%，回來就能收成。';
  const steps=document.createElement('div');steps.className='farm-steps';const current=['empty','seed','growing','ready'].indexOf(stage);['播種','澆水','玩關卡','收成'].forEach((label,i)=>{const step=document.createElement('span');step.textContent=(i<current?'✓ ':i===current?'現在：':'')+label;if(i===current)step.setAttribute('aria-current','step');steps.append(step);});$('life-picture').before(steps);
@@ -116,6 +129,11 @@ export function createLife(api){
  $('world').dataset.farmEffect=[...(s.farmEffects?.values()||[])].map(e=>e.type).join(',');
  const blocked=api.blocked();for(const [id,x,y,visible]of [['pond-sign',925,570,s.area==='forest'],['farm-sign',450,678,s.area==='forest'],['farm-exit',625,746,s.area==='farm']]){const el=$(id),at=s.toScreen(x,y);const edge=id==='farm-exit';el.style.left=(edge?Math.max(44,Math.min(s.width-44,at.x)):at.x)+'px';el.style.top=(edge?Math.max(150,Math.min(s.height-110,at.y)):at.y)+'px';el.hidden=!visible||blocked||(!edge&&(at.x<40||at.x>s.width-40||at.y<145||at.y>s.height-100));}
  FARM_PLOTS.forEach(p=>{const el=$('farm-plot-'+p.id),at=s.toScreen(p.x,p.y+20);el.style.left=at.x+'px';el.style.top=at.y+'px';el.hidden=s.area!=='farm'||blocked||at.x<35||at.x>s.width-35||at.y<140||at.y>s.height-140;const planted=state().life.plots[p.id],stage=plotStage(planted);el.textContent=stage==='empty'?'＋':stage==='seed'?'💧':stage==='growing'?'♫':'🧺';el.dataset.ready=String(stage==='ready');el.setAttribute('aria-label',`田裡第 ${p.id+1} 處：${stage==='empty'?'播種':stage==='seed'?'澆水':stage==='growing'?'玩關卡':'採收'}`);});
+ // On a direct return the tutorial can mount before the first field frame.
+ if(guideAwaitingPlots&&s.area==='farm'&&!blocked&&FARM_PLOTS.some(p=>!$('farm-plot-'+p.id).hidden)){
+  guideAwaitingPlots=false;
+  document.dispatchEvent(new Event('adventure-ui-ready'));
+ }
  if(now-lastTick<200)return;lastTick=now;if(!dialog.open)return;if(mode==='pond'){const stage=fishingStage(state().life.fishing,s.fishingEffect,now);$('world').dataset.fishing=stage;if(stage!==lastStage)render();}else if(mode==='plot'){const p=state().life.plots[plotId],stage=plotStage(p);if(stage!==lastStage)render();}
  }
  $('pond-sign').onclick=()=>visit('pond');$('farm-sign').onclick=()=>visit('farm');$('farm-exit').onclick=()=>{if(api.blocked())return;api.switchArea('forest');};

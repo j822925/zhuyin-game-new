@@ -1,6 +1,7 @@
-import {destination} from './new-player-model.js?v=20261219-voice1';
-import {mountHints} from './new-player-ui.js?v=20261219-voice1';
+import {destination} from './new-player-model.js?v=20261219-guidefarm1';
+import {mountHints} from './new-player-ui.js?v=20261219-guidefarm1';
 import {narrateIsland} from './new-player-voice.js?v=20261219-voice1';
+import {farmDestination,guideFarm,leaveFarmLesson} from './new-player-farm.js?v=20261219-guidefarm1';
 
 // The authenticated guide has its own top-level document, so iPad audio, pen and
 // microphone gestures stay on the page. Never run the ordinary login or island entry here.
@@ -38,12 +39,12 @@ async function template({id,page}){
  document.body.dataset.guideStage=id;
  document.body.replaceChildren(...src.body.childNodes);
 }
-function bindExit(id){
- const hub=destination();
- const links=document.querySelectorAll('#home-link,#forest-home,a#back,a.brand,a.home,#adventure-boot a');
+function bindExit(id,farm){
+ const hub=farm?.back||destination();
+ const links=document.querySelectorAll('#home-link,#forest-home,a#back,a.brand,a.home,a#home,a#camp,#adventure-boot a');
  for(const a of links){
   a.href=hub;a.removeAttribute('target');
-  if(!a.closest('#adventure-boot'))a.textContent='‹ 學習廣場';
+  if(!a.closest('#adventure-boot'))a.textContent=farm?'‹ 回農場':'‹ 學習廣場';
  }
  document.addEventListener('click',e=>{
   const a=e.target.closest('a');
@@ -55,25 +56,37 @@ function bindExit(id){
 }
 export async function openLesson(lesson,trial){
  const {id,name}=lesson;
- if(new URL(location.href).searchParams.get('demo')!=='1')throw Error('preview_only');
+ const url=new URL(location.href);
+ if(url.searchParams.get('demo')!=='1')throw Error('preview_only');
+ const farm=guideFarm(trial,id,url);
+ if(url.searchParams.has('guideFarm')&&!farm){location.replace(destination('island'));return;}
+ const handwriting=farm?.mode==='name-writing';
  containTrial(trial);
- await template(lesson);
+ await template(handwriting?{id,page:'hanzi-copy.html'}:lesson);
+ if(farm)document.body.dataset.guideFarmMode=farm.mode;
  document.title=(name||'小屋探險')+'｜棉花兔帶你玩';
  if(id==='island'){
-  globalThis.guideTrial=trial;
+  leaveFarmLesson(trial);
+  globalThis.guideTrial={...trial,departFarm(mode){
+   try{
+    const href=farmDestination(trial,mode);
+    if(!href)return false;
+    location.assign(href);return true;
+   }catch{return false;}
+  }};
   await import('./adventure-boot.js?v=20261013-entry2');
   await import('./adventure-gallery-door.js?v=20261215-homeorder1');
   bindExit(id);
-  await import('./adventure-guide.bundle.js?v=20261219-inline1');
+  await import('./adventure-guide.bundle.js?v=20261219-guidefarm1');
   narrateIsland(trial);
   if(trial.claimed().length===6)trial.disk.setItem('islandIntro','yes');
   return;
  }
- mountHints(lesson,trial);
+ mountHints(lesson,trial,farm);
  if(id==='tone'){
-  await import('./tone.js?v=20261219-inline1');
+  await import('./tone.js?v=20261219-guidefarm1');
  }else if(id==='reading'){
-  await import('./reading.js?v=20261219-inline1');
+  await import('./reading.js?v=20261219-guidefarm1');
   const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
   if(installed||!(globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition)){
    const mode=document.getElementById('input-mode-intro');
@@ -82,14 +95,19 @@ export async function openLesson(lesson,trial){
   }
  }else if(id==='arithmetic'){
   await import('./split-box.js');
-  await import('./arithmetic.js?v=20261219-inline1');
+  await import('./arithmetic.js?v=20261219-guidefarm1');
  }else if(id==='hanzi'){
-  await import('./hanzi-board-fit.js?v=20261123-phone');
-  await import('./hanzi.js?v=20261219-voice1');
+  if(handwriting){
+   await import('./hanzi-copy.js?v=20261219-guidefarm1');
+   document.getElementById('camp').hidden=true;
+  }else{
+   await import('./hanzi-board-fit.js?v=20261123-phone');
+   await import('./hanzi.js?v=20261219-guidefarm1');
+  }
  }
- for(const note of document.querySelectorAll('#demo-note,#preview-note,#identity,#home-message')){
+ for(const note of document.querySelectorAll('#demo-note,#preview-note,#identity,#home-message,#preview')){
   if(/^(教師|老師)試玩/.test(note.textContent))note.textContent='新手教學 · 試玩不記成績';
  }
- bindExit(id);
+ bindExit(id,farm);
  document.dispatchEvent(new Event('guide-ready'));
 }

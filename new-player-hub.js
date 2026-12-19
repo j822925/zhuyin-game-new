@@ -1,9 +1,9 @@
-import {lessons,createTrial,destination} from './new-player-model.js?v=20261219-voice1';
+import {lessons,createTrial,destination} from './new-player-model.js?v=20261219-guidefarm1';
 import {currentClass,classStorageKey} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {createApiClient} from './api-client.js?v=20260926-classes1';
 const $=id=>document.getElementById(id),params=new URL(location.href).searchParams;
-const ordinary='index.html?class=main',login=ordinary+'&startGuide=1&v=20261219-voice1';
+const ordinary='index.html?class=main',login=ordinary+'&startGuide=1&v=20261219-guidefarm1';
 const stopVoice=()=>globalThis.speechSynthesis?.cancel();
 function message(text,canRetry=false){
  const panel=$('np-wait')||document.createElement('main');
@@ -37,10 +37,11 @@ async function launch(){
  addEventListener('pageshow',e=>{if(e.persisted)location.reload();else check();});
  addEventListener('pagehide',()=>{stopVoice();document.body.hidden=true;});
  const selected=lessons.find(x=>x.id===id)||(id==='island'?{id,page:'adventure-preview.html'}:null);
- if(!selected||params.get('demo')!=='1'||params.getAll('demo').length!==1||[...params.keys()].some(k=>!['demo','v','class','lesson'].includes(k))){
+ const allowed=['demo','v','class','lesson',id==='island'?'returnFarm':'guideFarm'];
+ if(!selected||params.get('demo')!=='1'||[...params.keys()].some(k=>!allowed.includes(k)||params.getAll(k).length!==1)){
   location.replace(destination(selected?.id));return;
  }
- const {openLesson}=await import('./new-player-stage.js?v=20261219-voice1');
+ const {openLesson}=await import('./new-player-stage.js?v=20261219-guidefarm1');
  if(trial.current())await openLesson(selected,trial);
 }
 launch().catch(()=>message('新手教學還沒載入完成，請再試一次。',true));

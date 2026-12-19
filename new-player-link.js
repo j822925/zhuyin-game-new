@@ -1,5 +1,6 @@
-import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261219-voice1';
-import {spotlight,showReward,ready} from './new-player-ui.js?v=20261219-voice1';
+import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261219-guidefarm1';
+import {spotlight,showReward,ready} from './new-player-ui.js?v=20261219-guidefarm1';
+import {guideFarm} from './new-player-farm.js?v=20261219-guidefarm1';
 
 // Installed only after the signed-in profile has been approved for the trial.
 export function offerGuide(sameOwner,media,stopHelp){
@@ -8,7 +9,7 @@ export function offerGuide(sameOwner,media,stopHelp){
  if(!plaza||!sameOwner()||url.searchParams.has('dailyMode')||url.searchParams.get('from')==='daily')return;
  const trial=createTrial(localStorage,sessionStorage,sameOwner);
  const css=document.createElement('link');
- css.rel='stylesheet';css.href='./new-player.css?v=20261219-voice1';
+ css.rel='stylesheet';css.href='./new-player.css?v=20261219-guidefarm1';
  const controls=document.createElement('div');controls.id='new-player-home';controls.hidden=true;
  controls.innerHTML='<button type="button" id="np-toggle"></button><button type="button" id="np-reset">重來</button>';
  const toggle=controls.firstElementChild;
@@ -23,10 +24,15 @@ export function offerGuide(sameOwner,media,stopHelp){
  const prompt=document.createElement('dialog');prompt.id='np-confirm';
  prompt.innerHTML='<h2>從聽音辨識重新開始？</h2><p>會清除這台裝置的教學進度、試玩星幣和試玩小屋。正式遊戲的紀錄都會保留。</p><form method="dialog"><button id="np-cancel">取消</button><button id="np-yes" value="reset">重新開始</button></form>';
  const focus=url.searchParams.get('guideFocus');
+ const farm=guideFarm(trial,focus,url);
+ const originalBack=$('#back-home')?.textContent;
+ let gate;
  let preferred=lessons.some(x=>x.id===focus)?focus:null;
  if(url.searchParams.get('startGuide')==='1'||preferred){
   trial.disk.removeItem('paused');
-  url.searchParams.delete('startGuide');url.searchParams.delete('guideFocus');history.replaceState(null,'',url);
+  url.searchParams.delete('startGuide');
+  if(!farm){url.searchParams.delete('guideFocus');url.searchParams.delete('guideFarm');}
+  history.replaceState(null,'',url);
  }
  let paused=trial.disk.getItem('paused')==='1',round=null,ended=false,disposed=false,quiet=false,dismissed=false;
  const valid=()=>!disposed&&trial.current();
@@ -72,14 +78,46 @@ export function offerGuide(sameOwner,media,stopHelp){
   paint();light.queue();
  }
  const light=spotlight(choose,()=>{if(round){dismissed=true;quiet=true;light.queue();}else setPaused(true);},{valid:active,media,stopHelp});
- function home(){round=null;ended=false;quiet=false;$('#np-earned')?.remove();paint();light.queue();}
+ function home(){
+  if(farm&&active()){location.replace(farm.back);return;}
+  round=null;ended=false;quiet=false;$('#np-earned')?.remove();paint();light.queue();
+ }
  function begin(id,context){
   preferred=null;round=context;ended=false;dismissed=false;quiet=trial.claimed().includes(id);
   $('#np-earned')?.remove();light.queue();
  }
  function finish(result,back){
   ended=true;round=null;light.queue();
-  if(valid()){showReward(result,trial,back,dismissed?null:light);refreshBalance();}
+  if(valid()){showReward(result,trial,back,dismissed?null:light,farm);refreshBalance();}
+ }
+ function readyForFarm(){
+  // A tap here starts the usual board and unlocks audio in iPad Safari.
+  // Only offer it after the profile and this tab's farm ticket both match.
+  if(!farm||!active()||gate)return;
+  const card=get(farm.mode);
+  gate=document.createElement('dialog');gate.id='np-farm-gate';
+  gate.setAttribute('aria-labelledby','np-farm-name');
+  gate.innerHTML='<h1 id="np-farm-name"></h1><button id="np-farm-start" class="primary">▶ 開始</button><p role="status"></p><a>‹ 回農場</a>';
+  gate.querySelector('h1').textContent=farm.lesson.icon+' '+farm.lesson.name;
+  gate.querySelector('a').href=farm.back;
+  const go=gate.querySelector('button'),note=gate.querySelector('p');
+  go.disabled=!card||card.disabled;
+  if(go.disabled)note.textContent='這一關還沒開放。';
+  go.onclick=async()=>{
+   if(!active()||!farm.current()){location.replace(destination());return;}
+   if(card.disabled)return;
+   go.disabled=true;
+   try{
+    $('#solo').click();
+    if(active()&&farm.current())await card.onclick();
+    if(!$('#game').hidden){gate.close();return;}
+    note.textContent='這一關還沒準備好。';
+   }catch{note.textContent='請再按一次開始。';}
+   finally{go.disabled=false;}
+  };
+  gate.oncancel=e=>{e.preventDefault();home();};
+  document.body.append(gate);gate.showModal();
+  $('#back-home').textContent='回農場';
  }
  function intercept(e){
   if(!valid()){dispose();return;}
@@ -95,6 +133,8 @@ export function offerGuide(sameOwner,media,stopHelp){
  }
  function check(){if(!valid())dispose();else{refreshBalance();light.queue();}}
  function dispose(){
+  gate?.remove();
+  if(gate)$('#back-home').textContent=originalBack;
   disposed=true;document.documentElement.removeAttribute('data-np-trial');balance.remove();light.dispose();controls.remove();css.remove();prompt.remove();$('#np-earned')?.remove();
   window.removeEventListener('click',intercept,true);window.removeEventListener('pageshow',check);
   window.removeEventListener('storage',check);
@@ -108,5 +148,6 @@ export function offerGuide(sameOwner,media,stopHelp){
  document.head.append(css);
  window.addEventListener('click',intercept,true);window.addEventListener('pageshow',check);
  window.addEventListener('storage',check);
+ readyForFarm();
  return {active,begin,finish,home,dispose};
 }

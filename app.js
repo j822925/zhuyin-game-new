@@ -70,7 +70,7 @@ async function postJSON(payload){
  const out=await apiClient.post(payload);
  if(!demo && payload.kind==='profile' && out.newPlayerPreview===true && out.seat===auth.currentSeat()){
   const sameOwner=()=>out.seat===auth.currentSeat()&&out.seat===$('seat').value;
-  try{const {offerGuide}=await import('./new-player-link.js?v=20261219-voice1');
+  try{const {offerGuide}=await import('./new-player-link.js?v=20261219-guidefarm1');
    if(sameOwner()&&!guide)guide=offerGuide(sameOwner,[audio,reviewAudio],()=>voiceHelp.stop());
   }catch{if(sameOwner())$('home-message').textContent='新手教學還沒載入，請重新整理。';}
  }
@@ -220,7 +220,7 @@ function finish(){stopPracticeReview();practiceBattle.reset();clearCharacters($(
  if(duo){const competition={kind:'turn',seats:[...seats],rounds:results.map(({total,mistakes,results})=>({total,mistakes,results}))};results.forEach(r=>r.competition=competition);}
  if(rounds[0]?.coach){
   $('save-status').textContent='';$('retry-save').hidden=true;
-  rounds[0].coach.finish({stage:mode,round:rounds[0].encounterId,stars:practiceStars(results[0])},home);
+  rounds[0].coach.finish({stage:mode,round:rounds[0].encounterId,stars:practiceStars(results[0]),rows:results[0].results},home);
   return;
  }
  persistResults(results);

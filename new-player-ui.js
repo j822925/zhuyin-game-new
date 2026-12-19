@@ -1,4 +1,4 @@
-import {destination,coinLesson,coinMessage} from './new-player-model.js?v=20261219-voice1';
+import {destination,coinLesson,coinMessage} from './new-player-model.js?v=20261219-guidefarm1';
 
 import {rabbitSpeaker,connectVoice} from './new-player-voice.js?v=20261219-voice1';
 const $=s=>document.querySelector(s);
@@ -103,10 +103,11 @@ export function spotlight(choose,close,voiceOptions){
  }};
 }
 
-export function showReward(result,trial,back,light){
+export function showReward(result,trial,back,light,farm){
  if(!trial.current())return;
  const receipt=trial.settle(result);
  if(!receipt)return;
+ const farmMessage=farm?.finish(result);
  const {stars,bonus,total,balance,firstPractice}=receipt;
  const panel=$('#result .result-card')||$('#result');
  if(!panel)return;
@@ -121,14 +122,23 @@ export function showReward(result,trial,back,light){
  if(bonus||firstPractice){
   const rule=document.createElement('small');rule.textContent=coinLesson(result);info.append(rule);
  }
- a.textContent='回學習廣場 ›';a.href=destination();
- if(back)a.onclick=e=>{e.preventDefault();back();};
- banner.append(info,a);panel.prepend(banner);
- if(bonus||firstPractice)light?.reward(banner,coinMessage(result,receipt));
+ if(farmMessage){
+  const message=document.createElement('strong');message.textContent=farmMessage;info.append(message);
+ }
+ a.textContent=farm?'回農場 ›':'回學習廣場 ›';a.href=farm?.back||destination();
+ if(back&&!farm)a.onclick=e=>{e.preventDefault();back();};
+ banner.append(info);
+ if(farm?.retry&&['single','spelling'].includes(result.stage)){
+  const again=document.createElement('button');again.type='button';again.className='primary';again.textContent='再練一次';
+  again.onclick=()=>{if(farm.current())$('#again').click();};
+  banner.append(again);
+ }
+ banner.append(a);panel.prepend(banner);
+ if(bonus||firstPractice||farmMessage)light?.reward(banner,coinMessage(result,receipt)+(farmMessage||''));
  requestAnimationFrame(()=>{if(banner.isConnected&&banner.getBoundingClientRect().top<0)banner.scrollIntoView({block:'start'});});
 }
 
-export function mountHints({id},trial){
+export function mountHints({id},trial,farm){
  let cue={},closed=trial.claimed().includes(id),completed=false,dismissed=false;
  const pick=(selector,message)=>[$(selector),message,undefined,id==='tone'?message+cue.active:message];
  function choose(){
@@ -170,6 +180,6 @@ export function mountHints({id},trial){
  document.addEventListener('input',light.queue);
  document.addEventListener('guide-practice-complete',e=>{
   if(e.detail?.stage!==id||!trial.current())return;
-  completed=true;light.queue();showReward(e.detail,trial,null,dismissed?null:light);closed=true;
+  completed=true;light.queue();showReward(e.detail,trial,null,dismissed?null:light,farm);closed=true;
  });
 }
