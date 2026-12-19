@@ -22,6 +22,7 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
  const enabled=el=>isVisible(el)&&!el.disabled&&el.getAttribute('aria-disabled')!=='true';
  const find=(...selectors)=>{for(const selector of selectors){const el=doc.querySelector(selector);if(enabled(el))return el;}return null;};
  const opened=id=>doc.getElementById(id)?.open===true;
+ const mapOpen=()=>opened('visited-map')||opened('trail-dialog');
  const shown=id=>isVisible(doc.getElementById(id));
  const fingerprint=c=>`${c.area||''}:${[...doc.querySelectorAll('dialog[open]')].map(d=>d.id).join(',')}:${c.state?.stars}`;
  const finish=(id,skipped=false)=>{if(recordTutorialStep(progress,id,skipped))persist();};
@@ -42,7 +43,7 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
   if(id==='home'&&['room','bedroom','kitchen','bathroom'].includes(c.area))finish(id);
   if(id==='items'&&(shown('decor-panel')||opened('island-backpack')))finish(id);
   if(id==='outside'&&c.area==='forest'&&!shown('decor-panel'))finish(id);
-  if(id==='map'&&opened('trail-dialog'))finish(id);
+  if(id==='map'&&mapOpen())finish(id);
   if(id==='battle'&&(doc.querySelector('dialog[open][data-view="battle"]')||doc.querySelector('#world')?.dataset.battle==='question'))finish(id);
   if(id.endsWith('-access')&&featureUnlocked(s,id.slice(0,-7)))finish(id);
   if(id.startsWith('companion-')&&featureUnlocked(s,id))finish(id);
@@ -56,7 +57,7 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
   const indoors=['room','bedroom','kitchen','bathroom'].includes(c.area);
   // Replaying from an existing room or returning from a lesson should explain
   // the current place, rather than briefly pointing at a button going outside.
-  while(id==='home'&&indoors||id==='items'&&(shown('decor-panel')||opened('island-backpack'))||id==='outside'&&c.area==='forest'&&!shown('decor-panel')||id==='map'&&opened('trail-dialog')){finish(id);id=INTRO_STEPS.find(x=>!progress.done.includes(x));}
+  while(id==='home'&&indoors||id==='items'&&(shown('decor-panel')||opened('island-backpack'))||id==='outside'&&c.area==='forest'&&!shown('decor-panel')||id==='map'&&mapOpen()){finish(id);id=INTRO_STEPS.find(x=>!progress.done.includes(x));}
   if(id==='welcome')return {id,icon:'🐰',title:'歡迎來到池東探險島',text:'我帶你走走！跟著亮亮的框，一次試一個按鈕。',ack:'帶我出發',target:null};
   if(id==='move'){
    if(c.player&&(!moveStart||moveStart.area!==c.area))moveStart={x:c.player.x,y:c.player.y,area:c.area};
@@ -66,8 +67,8 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
   if(id==='items')return indoors?{id,icon:'🎒',title:'自己的家，自己布置',text:'點「物品」，看看你有哪些家具。',target:find('#island-bag-open','#decor-open')}:{id,icon:'🏡',title:'回家看看家具',text:c.area==='forest'?'先點「回家」，再打開物品清單。':'先回暖陽村，再回家看看家具。',target:find('.way-confirm[aria-label="前往我的小屋"]','#go-home','#house-button')};
   if(id?.startsWith('decor-'))return decoration(c,indoors);
   if(id==='outside')return shown('decor-panel')?{id,icon:'✓',title:'完成這次布置',text:'點「完成布置」，回到房間。',target:find('#decor-close')}:{id,icon:'🌿',title:'回村莊走走',text:c.area==='room'?'點「出門」，一起看看其他地方。':['kitchen','bedroom','bathroom'].includes(c.area)?'先回客廳，再出門走走。':'點「村莊」，一起回暖陽村。',target:find('#go-home','#room-exit')};
-  if(id==='map')return {id,icon:'🗺️',title:'想去哪裡，看這裡',text:'點「地圖」，找農場、池塘和森林。',target:find('#trail-open')};
-  return {id:'ready',icon:'⭐',title:'準備好出發了！',text:'練習可以賺星星。存夠星星時，我再帶你認識新地方！',ack:'我會玩了',target:find('#trail-close','#trail-open')};
+  if(id==='map')return {id,icon:'🗺️',title:'看看西嶼地圖',text:'點「地圖」，看看自己去過的地方。',target:find('#trail-open')};
+  return {id:'ready',icon:'⭐',title:'準備好出發了！',text:'練習就能賺星幣。存夠了，我再帶你認識新地方！',ack:'我會玩了',target:find('#visited-map[open] header > button:last-child','#trail-close','#trail-open')};
  }
  function decoration(c,indoors){
   if(progress.done.includes('decor-place')){
