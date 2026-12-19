@@ -1,8 +1,8 @@
-import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261220-guidepath1';
-import {spotlight,showReward,ready} from './new-player-ui.js?v=20261220-guidepath1';
-import {guideFarm} from './new-player-farm.js?v=20261220-guidepath1';
-import {duelPractice} from './new-player-duel.js?v=20261220-guidepath1';
-import {journeyProgress} from './new-player-route.js?v=20261220-guidepath1';
+import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261220-guidepath2';
+import {spotlight,showReward,ready} from './new-player-ui.js?v=20261220-guidepath2';
+import {guideFarm} from './new-player-farm.js?v=20261220-guidepath2';
+import {duelPractice} from './new-player-duel.js?v=20261220-guidepath2';
+import {journeyProgress} from './new-player-route.js?v=20261220-guidepath2';
 
 // Installed only after the signed-in profile has been approved for the trial.
 export function offerGuide(sameOwner,media,stopHelp){
@@ -11,7 +11,7 @@ export function offerGuide(sameOwner,media,stopHelp){
  if(!plaza||!sameOwner()||url.searchParams.has('dailyMode')||url.searchParams.get('from')==='daily')return;
  const trial=createTrial(localStorage,sessionStorage,sameOwner);
  const css=document.createElement('link');
- css.rel='stylesheet';css.href='./new-player.css?v=20261220-guidepath1';
+ css.rel='stylesheet';css.href='./new-player.css?v=20261220-guidepath2';
  const controls=document.createElement('div');controls.id='new-player-home';controls.hidden=true;
  controls.innerHTML='<button type="button" id="np-toggle"></button><button type="button" id="np-reset">重來</button>';
  const toggle=controls.firstElementChild;

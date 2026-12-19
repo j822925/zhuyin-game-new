@@ -1,6 +1,6 @@
-import {destination,coinLesson,coinMessage} from './new-player-model.js?v=20261220-guidepath1';
+import {destination,coinLesson,coinMessage} from './new-player-model.js?v=20261220-guidepath2';
 
-import {rabbitSpeaker,connectVoice} from './new-player-voice.js?v=20261220-guidepath1';
+import {rabbitSpeaker,connectVoice} from './new-player-voice.js?v=20261220-guidepath2';
 const $=s=>document.querySelector(s);
 export const ready=node=>!!(node&&!node.disabled&&!node.closest('[hidden]')&&node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden');
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));

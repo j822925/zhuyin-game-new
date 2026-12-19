@@ -191,11 +191,16 @@ export function createJourney(disk){
  }
  function visit(find){
   if(q('#island-visits[aria-busy="true"]'))return null;
+  const back=textButton('#island-visits header button','返回');
   const room=find('#island-visits .visit-world');
-  if(room)return make(9,'leave-room','來到示範小屋了！','可以走走看。欣賞完布置後，點「返回」。',textButton('#island-visits header button','返回'));
+  // The canvas is also visible while the room art is being decoded. The
+  // navigation bar's contents are installed only after a successful entry.
+  if(room&&q('#island-visits .visit-room-buttons'))return make(9,'leave-room','來到示範小屋了！','可以走走看。欣賞完布置後，點「返回」。',back);
+  if(has('visit'))return make(9,'leave-harbor','回到大地圖','點「返回」，繼續下一站。',back);
   const boat=find('#island-visits .visit-grid button');
   if(boat)return make(9,'boat','去棉花兔家玩','同學開放小屋後才能拜訪。這次先點「出發」，參觀示範小屋吧！',boat);
-  return null;
+  const retry=textButton('#island-visits header button','碼頭');
+  return retry?make(9,'retry-visit','小屋還沒打開','點「碼頭」，再搭一次船。',retry,ack('晚點拜訪','visit')):null;
  }
  function choose(c,find){
   const stop=stopFor(c);

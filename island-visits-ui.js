@@ -158,6 +158,7 @@ export function createIslandVisits(api){
  dialog.oncancel=e=>{e.preventDefault();if(!working)leave();};
  const joystick=createJoystick(stick,{isEnabled:()=>dialog.open&&!!owner&&drawer.hidden&&!working,onStart:()=>{route=[];keys.clear();}});
  async function lobby(){
+  if(practice)nav.replaceChildren();
   generation++;giftObserver.disconnect();clearConnection();owner=null;bagButton.textContent='🎒 背包';keys.clear();route=[];drawer.hidden=true;canvas.hidden=true;nav.hidden=true;stick.hidden=true;list.hidden=false;title.textContent='⛵ 搭船拜訪';list.replaceChildren(el('p','正在查看同班小島…'));message('同班同學的小島；島主離線也可以參觀。');
   const result=await store().visitRequest({kind:'visit-list'});open=result.open;
   if(dialog.open&&!owner)api.travel?.arrived('harbor',dialog);
@@ -172,6 +173,7 @@ export function createIslandVisits(api){
   return result.peers;
  }
  async function enter(target,hosting,startRoom='room'){
+  if(practice)nav.replaceChildren();
   const token=++generation;clearConnection();api.stop();const result=await store().visitRequest({kind:'visit-snapshot',target});if(token!==generation)return;
   snapshot=normalizeVisitRoomLayouts({...freshState(),...result.snapshot});snapshot.wallpaper=WALLPAPERS.some(w=>w.id===snapshot.wallpaper)?snapshot.wallpaper:'original';
   owner=target;title.textContent=hosting?'🏡 在家接待':target+' 的小島';list.hidden=true;canvas.hidden=false;nav.hidden=false;stick.hidden=false;drawer.hidden=true;
@@ -189,6 +191,7 @@ export function createIslandVisits(api){
   }
   scene.drawPlayer=(c,a,p)=>draw(c,a,{...p,seat:store().seat,character:api.state().companions.active,outfit:equippedOutfit(api.state())});scene.visitDraw=draw;
   await prepareAppearance({character:api.state().companions.active,outfit:equippedOutfit(api.state())});await room(Object.hasOwn(names,startRoom)?startRoom:'room');
+  if(practice&&(!dialog.open||token!==generation))return;
   const rooms=el('div'),actions=el('div');rooms.className='visit-room-buttons';actions.className='visit-action-buttons';
   actions.append(...Object.entries(SOCIAL_ACTIONS).map(([id,a])=>button(a.label,()=>socialAction(id))));
   nav.replaceChildren(rooms,actions);
