@@ -25,7 +25,7 @@ export function firstMove({id,index,locked,initial,final,selected={},audioReady,
 export function destination(id,base=location.href){
  const inline=!id||id==='single'||id==='spelling';
  const url=new URL(inline?'index.html':'new-player.html',base);
- url.searchParams.set('class','main');url.searchParams.set('v','20261220-guidepath2');
+ url.searchParams.set('class','main');url.searchParams.set('v','20261220-guidepath3');
  if(!inline){url.searchParams.set('lesson',id);url.searchParams.set('demo','1');}
  if(inline&&id)url.searchParams.set('guideFocus',id);
  return url.href;

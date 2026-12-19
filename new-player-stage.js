@@ -1,7 +1,7 @@
-import {destination} from './new-player-model.js?v=20261220-guidepath2';
-import {mountHints} from './new-player-ui.js?v=20261220-guidepath2';
-import {narrateIsland} from './new-player-voice.js?v=20261220-guidepath2';
-import {farmDestination,guideFarm,leaveFarmLesson} from './new-player-farm.js?v=20261220-guidepath2';
+import {destination} from './new-player-model.js?v=20261220-guidepath3';
+import {mountHints} from './new-player-ui.js?v=20261220-guidepath3';
+import {narrateIsland} from './new-player-voice.js?v=20261220-guidepath3';
+import {farmDestination,guideFarm,leaveFarmLesson} from './new-player-farm.js?v=20261220-guidepath3';
 
 // The authenticated guide has its own top-level document, so iPad audio, pen and
 // microphone gestures stay on the page. Never run the ordinary login or island entry here.
@@ -26,7 +26,7 @@ async function template({id,page}){
  src.querySelectorAll('script,base,link[rel="manifest"]').forEach(node=>node.remove());
  const styles=[...src.head.querySelectorAll('style,link[rel="stylesheet"]')];
  if(id==='island'){
-  const css=document.createElement('link');css.rel='stylesheet';css.href='./adventure-tutorial.css?v=20261220-guidepath2';styles.push(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href='./adventure-tutorial.css?v=20261220-guidepath3';styles.push(css);
  }
  const ready=styles.map(node=>node.tagName!=='LINK'?Promise.resolve():new Promise(resolve=>{
   const timer=setTimeout(resolve,8000);
@@ -77,7 +77,7 @@ export async function openLesson(lesson,trial){
   await import('./adventure-boot.js?v=20261013-entry2');
   await import('./adventure-gallery-door.js?v=20261215-homeorder1');
   bindExit(id);
-  await import('./adventure-guide.bundle.js?v=20261220-guidepath2');
+  await import('./adventure-guide.bundle.js?v=20261220-guidepath3');
   narrateIsland(trial);
   if(trial.claimed().length===6)trial.disk.setItem('islandIntro','yes');
   return;

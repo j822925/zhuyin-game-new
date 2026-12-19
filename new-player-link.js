@@ -1,8 +1,8 @@
-import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261220-guidepath2';
-import {spotlight,showReward,ready} from './new-player-ui.js?v=20261220-guidepath2';
-import {guideFarm} from './new-player-farm.js?v=20261220-guidepath2';
-import {duelPractice} from './new-player-duel.js?v=20261220-guidepath2';
-import {journeyProgress} from './new-player-route.js?v=20261220-guidepath2';
+import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261220-guidepath3';
+import {spotlight,showReward,ready} from './new-player-ui.js?v=20261220-guidepath3';
+import {guideFarm} from './new-player-farm.js?v=20261220-guidepath3';
+import {duelPractice} from './new-player-duel.js?v=20261220-guidepath3';
+import {journeyProgress} from './new-player-route.js?v=20261220-guidepath3';
 
 // Installed only after the signed-in profile has been approved for the trial.
 export function offerGuide(sameOwner,media,stopHelp){
@@ -11,7 +11,7 @@ export function offerGuide(sameOwner,media,stopHelp){
  if(!plaza||!sameOwner()||url.searchParams.has('dailyMode')||url.searchParams.get('from')==='daily')return;
  const trial=createTrial(localStorage,sessionStorage,sameOwner);
  const css=document.createElement('link');
- css.rel='stylesheet';css.href='./new-player.css?v=20261220-guidepath2';
+ css.rel='stylesheet';css.href='./new-player.css?v=20261220-guidepath3';
  const controls=document.createElement('div');controls.id='new-player-home';controls.hidden=true;
  controls.innerHTML='<button type="button" id="np-toggle"></button><button type="button" id="np-reset">重來</button>';
  const toggle=controls.firstElementChild;
@@ -61,7 +61,7 @@ export function offerGuide(sameOwner,media,stopHelp){
    if(move==='check-spelling')return [$('#check-spelling'),'拼好了，點這裡！'];
    return;
   }
-  if(!ready(plaza))return;
+  if(!ready(plaza)||!plaza.hasAttribute('data-plaza-ready'))return;
   if(wantDuel()&&ready($('#duo')))return [$('#duo'),'點「輪流答題」，練習跟同學開房間！','一起挑戰 · 10 / 10'];
   const done=trial.claimed();
   const id=preferred&&available(preferred)?preferred:nextLesson(done,available);

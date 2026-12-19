@@ -1,5 +1,5 @@
-import {journeyProgress} from './new-player-route.js?v=20261220-guidepath2';
-import {rabbitSpeaker,connectVoice} from './new-player-voice.js?v=20261220-guidepath2';
+import {journeyProgress} from './new-player-route.js?v=20261220-guidepath3';
+import {rabbitSpeaker,connectVoice} from './new-player-voice.js?v=20261220-guidepath3';
 
 // The plaza buttons are real. Practising what happens next never creates a
 // room or connects to other players. An actual match is a separate choice.

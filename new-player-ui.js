@@ -1,6 +1,6 @@
-import {destination,coinLesson,coinMessage} from './new-player-model.js?v=20261220-guidepath2';
+import {destination,coinLesson,coinMessage} from './new-player-model.js?v=20261220-guidepath3';
 
-import {rabbitSpeaker,connectVoice} from './new-player-voice.js?v=20261220-guidepath2';
+import {rabbitSpeaker,connectVoice} from './new-player-voice.js?v=20261220-guidepath3';
 const $=s=>document.querySelector(s);
 export const ready=node=>!!(node&&!node.disabled&&!node.closest('[hidden]')&&node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden');
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
@@ -88,7 +88,7 @@ export function spotlight(choose,close,voiceOptions){
  }
  function queue(){if(!frame&&!disposed)frame=requestAnimationFrame(update);}
  const observer=new MutationObserver(changes=>{if(changes.some(m=>!layer.contains(m.target)))queue();});
- observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open','disabled','aria-pressed']});
+ observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open','disabled','aria-pressed','data-plaza-ready']});
  const events=['resize','scroll','pageshow','load'];
  for(const name of events)window.addEventListener(name,queue,true);
  document.addEventListener('visibilitychange',queue);
