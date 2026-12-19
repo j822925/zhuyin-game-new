@@ -65,12 +65,23 @@ $('app').innerHTML=`<header><a class="brand" href="./${demo?'?demo=1':''}"><img 
 const raceButton=document.createElement('button');raceButton.id='race';raceButton.textContent=demo?'⚡ 雙人搶答':'⚡ 連線搶答';raceButton.setAttribute('aria-pressed','false');$('duo').after(raceButton);
 if(!demo)$('duo').textContent='🤝 連線輪流';
 const apiClient=createApiClient(API);
-const postJSON=payload=>apiClient.post(payload);
+let removeGuide=null;
+async function postJSON(payload){
+ const out=await apiClient.post(payload);
+ if(!demo && payload.kind==='profile' && out.newPlayerPreview===true && out.seat===auth.currentSeat()){
+  const sameOwner=()=>out.seat===auth.currentSeat()&&out.seat===$('seat').value;
+  try{const {offerGuide}=await import('./new-player-link.js?v=20261219-guide1');
+   if(sameOwner()&&!removeGuide)removeGuide=offerGuide(sameOwner);
+  }catch{if(sameOwner())$('home-message').textContent='新手教學還沒載入，請重新整理。';}
+ }
+ return out;
+}
+function clearGuide(){removeGuide?.();removeGuide=null;}
 const auth=createStudentAuth({demo,getConfig:()=>config,post:postJSON});
 const questionReport=createQuestionReport({parent:document.querySelector('#game .question-card'),demo,request:payload=>auth.request(payload),getQuestion:()=>rounds[active]?.current?{seat:seats[active],mode,questionId:rounds[active].current.id}:null});
 let rewards,profiles,loginGate;
 const teamUI=createMultiplayer({localPicker:demo,getIdentity:seat=>profiles?.identity(seat),getOwned:seat=>rewards?.owned(seat),getSeats:()=>[$('seat').value,$('partner').value],onExit:home,onFinish:(payload,html)=>{screen('result');clearCharacters($('result-details'));$('result-details').innerHTML=html;const teams=$('result-details').querySelectorAll('.race-results section');teams.forEach((team,i)=>showRoundOutcome(team,payload.results.filter(row=>row.attempts[i]?.correct).length,payload.total,payload.roundId,profiles.identity(payload.seats[i]).character?.id));persistResults([payload]);}});
-function renderIdentity(){teamUI.refreshPicker();profiles?.renderHeader();if($('change-student'))$('change-student').hidden=!auth.verified($('seat').value);document.querySelector('.mascot').innerHTML=portrait(auth.verified($('seat').value)?profiles?.identity($('seat').value).character||rewards.avatar($('seat').value):rewards.avatar(''));}
+function renderIdentity(){if(removeGuide&&!auth.currentSeat())clearGuide();teamUI.refreshPicker();profiles?.renderHeader();if($('change-student'))$('change-student').hidden=!auth.verified($('seat').value);document.querySelector('.mascot').innerHTML=portrait(auth.verified($('seat').value)?profiles?.identity($('seat').value).character||rewards.avatar($('seat').value):rewards.avatar(''));}
 rewards=createRewards({demo,getConfig:()=>config,getSeat:()=>auth.verified($('seat').value)?$('seat').value:'',getSeats:()=>[$('seat').value,$('partner').value].filter(s=>auth.verified(s)),jsonGet,post:payload=>auth.request(payload),onChange:renderIdentity});
 const voiceHelp=setupChildUI({demo,onPreviewBonus:()=>rewards.previewBonus(),onBeforeVoice:()=>{stopPracticeReview();audio.pause();}});
 const tutorButton=document.createElement('button');tutorButton.id='little-teacher';tutorButton.hidden=true;tutorButton.setAttribute('aria-label','小老師：看答案，聽拼音示範');tutorButton.innerHTML='<img src="assets/performance-v1/c04e012d62f20dfd.webp" alt=""><span aria-hidden="true">🎓</span>';$('audio-status').after(tutorButton);
@@ -117,6 +128,7 @@ async function load(){
   const restored=auth.currentSeat();if(restored&&!config.seats.includes(restored))auth.forgetAll();
   if(!$('seat').value&&auth.currentSeat()){$('seat').value=auth.currentSeat();selectedIdentities.seat=$('seat').value;}
   await rewards.refresh();await profiles.refresh();refreshHome();resumeFarmLesson(auth);
+  if(!demo&&!auth.currentSeat()&&new URLSearchParams(location.search).get('startGuide')==='1')loginGate?.open();
   const dailyMode=new URLSearchParams(location.search).get('dailyMode');if(['single','spelling'].includes(dailyMode)&&auth.currentSeat()){history.replaceState(null,'',classUrl('./?from=daily'));await start(dailyMode);}
   // Resume only records whose seat is authenticated; other students still require their PIN.
   if(!demo&&auth.currentSeat())flushPending();
@@ -197,7 +209,7 @@ function finish(){stopPracticeReview();practiceBattle.reset();clearCharacters($(
 function persistResults(results){
  const awards=rewards.credit(results);if(demo)for(const result of results){if(result.monsterBattle===1){const award=awards.find(a=>a.seat===result.seat);if(award)Object.assign(award,creditDemoMonster(result.seat,result.roundId,result.mistakes===0,result.mode));}}
  if(awards?.length){const rewardLine=document.createElement('div');rewardLine.className='round-awards';rewardLine.innerHTML=awards.map(a=>`<p>🔢 ${safe(a.seat)}　⭐ +${a.stars}　${safe(dailyAwardMessage(a))}</p>`).join('');$('result-details').append(rewardLine);for(const a of awards){showAwardActor(rewardLine,a);const result=results.find(r=>r.seat===a.seat)||results[0];celebrateReward('star',a.stars,result.roundId+':'+a.seat,{anchor:rewardLine,recipient:awards.length>1?a.seat:null});}}
- if(demo){$('save-status').textContent='這是老師試玩，沒有傳送學生成績。';$('retry-save').hidden=true;return;}
+ if(demo){if(!duo&&results.length===1&&results[0].kind!=='race')document.dispatchEvent(new CustomEvent('guide-practice-complete',{detail:{stage:results[0].mode,round:results[0].roundId,stars:awards?.[0]?.stars}}));$('save-status').textContent='這是老師試玩，沒有傳送學生成績。';$('retry-save').hidden=true;return;}
  latestIds=results.map(x=>x.roundId);pending.push(...results);const stored=write('zhuyin.pending.v2',pending);$('save-status').textContent=stored?'正在確認老師是否收到紀錄…':'此裝置無法暫存，請保持頁面開啟，等待確認傳送。';flushPending();
 }
 function showAwardActor(root,award){const group=document.createElement('div');group.className='round-reward-scene';root.append(group);showMonsterReward(group,award);const character=profiles.identity(award.seat).character;const scene=awardCharacter(group,character,award.stars);if(scene){const label=document.createElement('span');label.className='award-seat';label.textContent=award.seat+' 號';scene.prepend(label);}}
@@ -217,7 +229,7 @@ $('solo').onclick=()=>selectStyle('solo');$('duo').onclick=()=>enterOnlineBattle
 const selectedIdentities={seat:'',partner:''};
 for(const id of ['seat','partner'])$(id).onchange=async()=>{const seat=$(id).value;
  if(id==='partner'&&seat&&seat===$('seat').value){$('partner').value='';$('home-message').textContent='請選另一位小朋友的座號，不能和自己一樣喔。';return;}
- if(id==='seat'){auth.forgetAll();profiles.clearSeat(selectedIdentities.partner);$('partner').value='';selectedIdentities.partner='';}else{auth.forget(selectedIdentities[id]);auth.forget(seat);}
+ if(id==='seat'){clearGuide();auth.forgetAll();profiles.clearSeat(selectedIdentities.partner);$('partner').value='';selectedIdentities.partner='';}else{auth.forget(selectedIdentities[id]);auth.forget(seat);}
  profiles.clearSeat(selectedIdentities[id]);profiles.clearSeat(seat);selectedIdentities[id]=seat;
  if(seat&&!await auth.ensure(seat))$(id).value='';else if(id==='seat')auth.setPrimary(seat);
  await rewards.refresh();await profiles.refresh();if(config)refreshHome();renderIdentity();if(!demo)flushPending();};
@@ -228,7 +240,7 @@ $('back-home').onclick=home;$('leave').onclick=()=>{$('leave-dialog').showModal(
 document.querySelector('.brand').onclick=e=>{e.preventDefault();if(!$('game').hidden||!$('race-game').hidden)$('leave-dialog').showModal();else home();};
 const changeStudent=document.createElement('button');changeStudent.id='change-student';changeStudent.type='button';changeStudent.textContent='🔄 換人登入';changeStudent.hidden=true;$('seat').parentElement.after(changeStudent);
 loginGate=setupStudentLoginGate({auth,getSeat:()=>$('seat').value,getSeats:()=>config?.seats||[],selectSeat:async seat=>{$('seat').value=seat;await $('seat').onchange();},onRetry:load,onHome:home});
-changeStudent.onclick=()=>{auth.forgetAll();for(const id of ['seat','partner']){profiles.clearSeat(selectedIdentities[id]);selectedIdentities[id]='';$(id).value='';}rewards.refresh();renderIdentity();home();loginGate.open();};
+changeStudent.onclick=()=>{clearGuide();auth.forgetAll();for(const id of ['seat','partner']){profiles.clearSeat(selectedIdentities[id]);selectedIdentities[id]='';$(id).value='';}rewards.refresh();renderIdentity();home();loginGate.open();};
 // Even before the lesson finishes loading, a child can always reach the sign-in guide.
 document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=false);
 document.querySelectorAll('.slot').forEach(b=>{b.onclick=()=>{if(rounds[active].locked||!audioReady)return;delete selected[b.dataset.slot];b.setAttribute('aria-label',b.dataset.slot==='initial'?'聲符位置':'韻符或結合韻位置');if(b.dataset.slot==='final')showSpellingTone(document.querySelector('#spelling .slots'),rounds[active].current);b.classList.remove('filled','blank-choice');b.textContent=b.dataset.slot==='initial'?'聲符':'韻符';$('check-spelling').disabled=true;};b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();try{const item=JSON.parse(e.dataTransfer.getData('text/plain'));if(item.kind===b.dataset.slot)place(item.kind,item.value);}catch{}};});

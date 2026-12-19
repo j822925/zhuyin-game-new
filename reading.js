@@ -19,7 +19,8 @@ import {createApiClient} from './api-client.js?v=20260928-all1';
 import {createStudentAuth} from './student-auth.js?v=20261009-accounts1';
 const $=id=>document.getElementById(id),demo=new URLSearchParams(location.search).get('demo')==='1';
 const localPreview=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
-const allowMicCheck=!demo||localPreview;
+const guidedPreview=demo&&location.pathname.endsWith('/new-player.html')&&document.body.dataset.guideStage==='reading';
+const allowMicCheck=!demo||localPreview||guidedPreview;
 const client=createApiClient('https://zhuyin-api.j822925.workers.dev/api');
 let config,eligibleWords=[],lessonReady=false,seat='',deck=[],rows=[],started=0,questionStarted=0,locked=false,currentPayload=null,saving=false,starting=false,micBusy=false;
 const auth=createStudentAuth({demo,getConfig:()=>config,post:d=>client.post(d)});
@@ -170,7 +171,7 @@ function answer(text){
 }
 async function refreshLesson(){
  lessonReady=false;
- const latest=await client.get({api:'config'});
+ const latest=guidedPreview?await import('./core.js?v=20261009-accounts1').then(({BASE,COMPOUNDS})=>({symbols:BASE,compounds:COMPOUNDS,seats:[],readingWrites:true})):await client.get({api:'config'});
  if(!Array.isArray(latest.symbols)||!Array.isArray(latest.compounds)||!Array.isArray(latest.seats)||typeof latest.readingWrites!=='boolean')throw Error('invalid_lesson');
  config=demo?{...latest,seats:['01']}:latest;
  eligibleWords=readingPool(config);lessonReady=true;
@@ -181,7 +182,7 @@ async function refreshLesson(){
  return config.readingWrites===true;
 }
 async function start(){
- if(starting||(!supported&&inputMode!=='keyboard')||(demo&&!localPreview))return;starting=true;$('seat').disabled=true;$('start').disabled=true;$('reload').disabled=true;
+ if(starting||(!supported&&inputMode!=='keyboard')||(demo&&!localPreview&&!guidedPreview))return;starting=true;$('seat').disabled=true;$('start').disabled=true;$('reload').disabled=true;
  try{
   $('home-message').textContent='正在確認老師最新勾選的注音…';
   if(!await refreshLesson()){$('home-message').textContent='第四關目前尚未開放。請等待老師通知。';return;}
@@ -208,7 +209,7 @@ function finish(){
  cancel();show('result');readingBattle.result(0);const correct=rows.filter(r=>r.firstCorrect).length,stars=readingStars(correct);readingBattle.outcome(correct,readingRoundId);
  $('score').textContent=`通過 ${correct} / 5 題`;$('stars').textContent=demo?(stars?'⭐'.repeat(stars):'再接再厲'):'星星正在確認…';
  $('review').replaceChildren();for(const row of rows){const word=READING_WORDS.find(w=>w.id===row.wordId),p=document.createElement('p');p.textContent=`${row.firstCorrect?'✓':'再練練'}　${word.word}　${lessonZhuyin(word)}`;$('review').append(p);}
- if(demo){$('return-guide').hidden=!appleMobile;celebrateReward('star',stars,readingRoundId,{anchor:$('stars')});readingBattle.result(stars,creditDemoMonster(seat,readingRoundId,correct===5,'reading'));$('save-status').textContent=`老師試玩：本回合 ${stars} 顆星星，不傳送學生成績。`;$('retry-save').hidden=true;return;}
+ if(demo){if(rows.length===5)document.dispatchEvent(new CustomEvent('guide-practice-complete',{detail:{stage:'reading',round:readingRoundId,stars}}));$('return-guide').hidden=guidedPreview||!appleMobile;celebrateReward('star',stars,readingRoundId,{anchor:$('stars')});readingBattle.result(stars,creditDemoMonster(seat,readingRoundId,correct===5,'reading'));$('save-status').textContent=`老師試玩：本回合 ${stars} 顆星星，不傳送學生成績。`;$('retry-save').hidden=true;return;}
  currentPayload={kind:'round',mode:'reading',roundId:readingRoundId,monsterBattle:1,seat,total:5,mistakes:5-correct,seconds:Math.round((Date.now()-started)/1000),results:rows,...(readingFarm.active?{farmReading:1}:{})};
  pending.push(currentPayload);const stored=storePending();$('save-status').textContent=stored?'正在儲存紀錄與星星…':'此裝置無法暫存，請保持頁面開啟，等待儲存完成。';flushPending();
 }
@@ -232,7 +233,7 @@ async function flushPending(){
 async function load(){
  $('wordbank-count').textContent=`題庫共有 ${READING_WORDS.length.toLocaleString('zh-TW')} 個生活常用兩至三字詞語，每回合隨機抽 5 題。`;
  $('reload').hidden=true;$('reload').disabled=true;$('start').disabled=true;lessonReady=false;
- if(demo){$('home-message').textContent='請從正式遊戲選座號並登入，再開始朗讀。';return;}
+ if(demo&&!guidedPreview){$('home-message').textContent='請從正式遊戲選座號並登入，再開始朗讀。';return;}
  if(!supported&&inputMode!=='keyboard'){$('home-message').textContent=globalThis.isSecureContext?'這個瀏覽器不支援一般錄音辨識，可以在上方選用鍵盤聽寫。':'錄音需要安全連線，請以 HTTPS 遊戲網址開啟。';return;}
  try{await refreshLesson();
  if(!config.readingWrites){$('home-message').textContent='第四關已準備好，目前尚未開放。請等待老師通知。';return;}
