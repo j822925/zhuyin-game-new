@@ -63,8 +63,12 @@ export function mixedSource(access=studentAccess(),rng=Math.random){
   const config=mode==='reading'?normalizeConfig(await read('config',signal)):undefined;
   const q=pick(questionsFor(mode,await read('hanzi/bootstrap',signal),config));if(q)return {...q,mode};
  }
- return {current:access.current,async next(signal){
-  for(const mode of battleModeOrder(rng)){
+ return {current:access.current,async next(signal,preferHanzi=false){
+  const order=battleModeOrder(rng);
+  // On the first guided island challenge use an already taught character
+  // when available. Keep the same pool checks and fall back to normal play.
+  const modes=preferHanzi?['reading','writing',...order.filter(m=>m!=='reading'&&m!=='writing')]:order;
+  for(const mode of modes){
    if(signal.aborted||!access.current())throw Error('請重新進入挑戰。');
    const q=await question(mode,signal);
    if(signal.aborted||!access.current())throw Error('請重新進入挑戰。');

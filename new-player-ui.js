@@ -1,6 +1,6 @@
-import {destination,coinLesson,coinMessage} from './new-player-model.js?v=20261220-guidegrove1';
+import {destination,coinLesson,coinMessage} from './new-player-model.js?v=20261220-guidepath1';
 
-import {rabbitSpeaker,connectVoice} from './new-player-voice.js?v=20261220-guidegrove1';
+import {rabbitSpeaker,connectVoice} from './new-player-voice.js?v=20261220-guidepath1';
 const $=s=>document.querySelector(s);
 export const ready=node=>!!(node&&!node.disabled&&!node.closest('[hidden]')&&node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden');
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
@@ -65,7 +65,7 @@ export function spotlight(choose,close,voiceOptions){
   ring.style.width=(width+2*pad)+'px';ring.style.height=(height+2*pad)+'px';
   ring.style.borderRadius=Math.min(34,Math.max(15,(parseFloat(getComputedStyle(node).borderTopLeftRadius)||10)+pad))+'px';
   const bw=hint.offsetWidth,bh=hint.offsetHeight,cx=left+width/2,cy=top+height/2;
-  const choices=node.closest('#options,#tiles,#symbol-palette,#keypad,#tones');
+  const choices=node.closest('#options,#tiles,#symbol-palette,#keypad,#tones,.island-battle-links');
   const area=choices?.getBoundingClientRect()||rect;
   const side=Math.max(area.left,w-area.right)>bw+64&&height<280&&w>680;
   let direction,x,y,px,py;

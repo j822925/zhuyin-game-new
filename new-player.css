@@ -89,3 +89,21 @@ html[data-np-trial] #open-collection,#np-balance[hidden],
  .np-hand{width:42px;height:46px}
 }
 @media(prefers-reduced-motion:reduce){#np-guide *,#np-guide *:before,#np-guide *:after,#np-earned{animation:none!important}}
+/* Private practice at the real plaza buttons. */
+#np-duel{box-sizing:border-box;width:min(510px,94vw);max-height:94dvh;padding:19px 23px;border:3px solid #d9c193;border-radius:27px;background:#fffdf1;color:#254e41;box-shadow:0 6px 0 #996f3c80,0 20px 65px #132c2855}
+#np-duel::backdrop{background:#122e2e77}
+#np-duel header,#np-duel section,#np-duel .np-room{display:flex;align-items:center;gap:15px}
+#np-duel header{justify-content:space-between;font-size:19px}
+#np-duel section{padding:12px 0}
+#np-duel h2{font-size:24px;margin:0 0 7px}
+#np-duel p{margin:0;font-size:19px;line-height:1.5}
+#np-duel button{width:auto;min-height:46px;min-width:46px;padding:8px 13px;font:700 19px/1.3 system-ui;border:2px solid #bac998;border-radius:15px;background:#eff3dc;color:#31584b;box-shadow:0 3px 0 #b3b98d;touch-action:manipulation}
+#np-duel .np-voice{position:relative;width:77px;min-width:65px;padding:4px;height:auto;border:0;background:transparent;box-shadow:none}
+#np-duel .np-voice img{width:100%;display:block}
+#np-duel .np-sound{position:absolute;bottom:0;right:0;background:#295541;color:white;padding:4px;border-radius:50%;display:grid}
+#np-duel .np-room{justify-content:center;flex-wrap:wrap;background:#f1f1dd;border-radius:20px;padding:16px 10px}
+#np-duel .np-room strong{width:100%;font:800 31px/1.4 system-ui;letter-spacing:.19em;text-align:center}
+#np-duel .np-digits{width:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:13px 9px}
+#np-duel .np-room button.np-go{background:#315c4c;color:#fff;border-color:#315c4c;outline:4px solid #f6c54a;outline-offset:2px}
+#np-duel small{display:block;text-align:center;font-size:15px;color:#607560;margin:14px 0 0}
+@media(max-width:440px){#np-duel{padding:12px}#np-duel .np-digits{gap:11px 6px}#np-duel .np-digits button{min-width:0;padding:8px 5px}}

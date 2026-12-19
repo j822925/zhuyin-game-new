@@ -1,4 +1,4 @@
-import {destination} from './new-player-model.js?v=20261220-guidegrove1';
+import {destination} from './new-player-model.js?v=20261220-guidepath1';
 import {CROP_LESSONS} from './data/farm-lessons.js';
 import {CROP_ACCURACY,growingPlantIds,farmRoundScore,settleFarmRound} from './farm-rounds.js';
 

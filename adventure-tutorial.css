@@ -21,3 +21,30 @@
 @media(max-height:560px){.adventure-tutorial-card{padding:12px 15px;border-radius:20px;width:330px}.adventure-tutorial-head strong{font-size:19px}.adventure-tutorial-card p{font-size:16px;margin:8px 0}.adventure-tutorial-icon{font-size:30px;min-width:46px}.adventure-tutorial-prompt{font-size:14px;margin:7px 0}.adventure-tutorial-actions{margin-top:8px}}
 @media(max-width:550px){.adventure-tutorial-card{width:calc(100vw - 24px);padding:14px 16px}.adventure-tutorial-head strong{font-size:20px}.adventure-tutorial-card p{font-size:17px}.adventure-tutorial-replay{font-size:12px;padding:8px 10px;right:max(15px,env(safe-area-inset-right));top:calc(228px + env(safe-area-inset-top))}}
 @media(prefers-reduced-motion:reduce){.adventure-tutorial-ring,.adventure-tutorial-finger{animation:none}}
+/* Additional tablet tour. Keep the real controls tappable in map dialogs. */
+#adventure-tutorial[data-walk] .adventure-tutorial-card{width:309px;padding:13px 15px 14px;max-height:calc(100dvh - 24px);overflow:auto;text-align:left;letter-spacing:normal;line-height:1.4}
+#adventure-tutorial[data-walk] .adventure-tutorial-head strong{font-size:20px}
+#adventure-tutorial[data-walk] .adventure-tutorial-card p{margin:7px 0 10px;font-size:17px;line-height:1.48;color:#274e40}
+#adventure-tutorial[data-walk] .adventure-tutorial-actions{margin-top:8px;display:flex;flex-wrap:wrap;gap:9px}
+#adventure-tutorial[data-walk] .adventure-tutorial-actions button{position:static;width:auto;min-width:0;min-height:44px;height:auto;font:700 16px/1.24 system-ui;padding:9px 12px}
+#adventure-tutorial[data-walk] .adventure-tutorial-skip{color:#52684f}
+#adventure-tutorial[data-walk][data-anchored=true] .adventure-tutorial-next{background:#edf3e3!important;color:#355740!important;border-color:#adbf99!important;box-shadow:none}
+#adventure-tutorial[data-guide-step="walk-zones"] .adventure-tutorial-card{width:360px}
+.adventure-tutorial-places{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+.adventure-tutorial-places button{font:700 16px/1.2 system-ui;min-height:44px;border-radius:13px;background:#f5f2dd;color:#254c41;border:1px solid #cdd5b7;padding:5px}
+.adventure-tutorial-places button[aria-pressed=true]{background:#315d4c;color:white}
+#adventure-tutorial[data-walk][data-anchored=false] .adventure-tutorial-next{outline:3px solid #efb835;outline-offset:2px}
+#adventure-tutorial .adventure-tutorial-ring.above .adventure-tutorial-finger{animation:none;top:auto;bottom:calc(100% - 6px);transform:translateX(-50%) rotate(180deg)}
+#island-visits[data-practice] .way-arrival{display:none!important}
+.adventure-tutorial-landmark{pointer-events:none;position:fixed;transform:translate(-50%,calc(-100% - 25px));background:#183e37;color:#fff9db;border:2px solid #ffeda2;box-shadow:0 3px 9px #122f3666;padding:5px 12px;border-radius:12px;font:700 17px/1.35 system-ui;white-space:nowrap}
+.adventure-tutorial-landmark:after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:9px solid transparent;border-top-color:#183e37}
+.adventure-tutorial-landmark.under{transform:translate(-50%,25px)}
+.adventure-tutorial-landmark.under:after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:#183e37}
+#adventure-tutorial[data-guide-step="walk-zones"] .adventure-tutorial-card{width:308px;padding:12px}
+#adventure-tutorial[data-guide-step="walk-zones"] .adventure-tutorial-card p{font-size:16px;min-height:4.45em}
+#adventure-tutorial[data-guide-step="walk-zones"] .adventure-tutorial-head strong{font-size:19px}
+@media(orientation:portrait) and (min-width:650px){
+ #adventure-tutorial[data-guide-step="walk-zones"] .adventure-tutorial-card{width:calc(100vw - 32px)}
+ #adventure-tutorial[data-guide-step="walk-zones"] .adventure-tutorial-card p{min-height:0}
+ .adventure-tutorial-places{grid-template-columns:repeat(5,1fr)}
+}

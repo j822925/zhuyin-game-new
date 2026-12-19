@@ -60,8 +60,9 @@ export function installWayfinding() {
     (button.closest('dialog[open]')||document.body).append(confirm);
     setConfirmPosition();confirm.focus({preventScroll:true});
   }
+  const hintControl=e=>selected&&e.target.closest?.('#adventure-tutorial,#adventure-tutorial-replay');
   document.addEventListener('click',e=>{
-    if(confirm?.contains(e.target))return;
+    if(confirm?.contains(e.target)||hintControl(e))return;
     const door=e.target.closest?.(selector);
     // The pinch camera dispatches button.click() on pointerup. Safari and Chrome
     // can then deliver the native click for that same tap to document capture.
@@ -73,7 +74,13 @@ export function installWayfinding() {
     if(door===selected){clearChoice();return;}
     e.preventDefault();e.stopImmediatePropagation();openChoice(door);
   },true);
-  document.addEventListener('pointerdown',e=>{gestureDoor=null;if(selected&&!confirm?.contains(e.target)&&!selected.contains(e.target))clearChoice();},true);
+  document.addEventListener('pointerdown',e=>{
+    gestureDoor=null;
+    // Removing the selected door moves the hint card between touch-down and
+    // click. Keep the choice while the learner replays or pauses the hint.
+    if(hintControl(e))return;
+    if(selected&&!confirm?.contains(e.target)&&!selected.contains(e.target))clearChoice();
+  },true);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&selected){const b=selected;clearChoice();b.focus({preventScroll:true});e.preventDefault();e.stopImmediatePropagation();}},true);
   const navControls='.topbar button,.topbar a,.exp-header button,.shop-room-header button,#island-shop header button,#island-visits header button,.gallery-room header button,#adventure-test-release,button[data-waypoint],button.exp-return';
   function locateLabel(){

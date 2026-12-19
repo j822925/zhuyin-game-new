@@ -2,6 +2,8 @@
 import {freshState,sanitizeState} from './adventure-model.js';
 import {mountAdventureTutorial} from './adventure-tutorial.js';
 import {mixedSource} from './adventure-mixed-questions.js';
+import {practiceHost} from './new-player-route.js';
+import {createJourney} from './new-player-journey.js';
 const trial=globalThis.guideTrial;
 if(!trial?.current()||document.body.dataset.guideStage!=='island')throw Error('guide_only');
 let raw;
@@ -12,16 +14,18 @@ if(!raw){
  raw.layout=raw.layout.filter(item=>item.id!=='plant');
 }
 const received=trial.earned();
+const journey=createJourney(trial.disk);
 let value=sanitizeState(raw);
 value.stars+=Math.max(0,received-(Number(raw.guideAwarded)||0));
 // The guide's private seat and save are deliberately unrelated to the
 // plaza's login. Both battle screens use the approved, read-only source.
 function guideStudyAccess(){
  const current=()=>globalThis.ForestStudent===player&&trial.current();
- return {current,read:trial.readBattle};
+ return {current,read:trial.readBattle,preferHanzi:journey.wantHanzi};
 }
 const player={
  guideStudyAccess,
+ guideVisits:practiceHost(trial.current,freshState),
  guideQuestionSource:()=>mixedSource(guideStudyAccess()),
  preview:true,classId:'guide',seat:'990001',cards:['rabbit','fox'],
  get state(){return value;},get currentState(){return value;},
@@ -35,5 +39,5 @@ const player={
 globalThis.ForestStudent=player;
 globalThis.ForestAccess={check:async()=>trial.current()};
 export function attachTour(getContext){
- return mountAdventureTutorial({getContext,identity:{classId:'guide',studentId:player.seat},preview:true,storage:trial.disk});
+ return mountAdventureTutorial({getContext,journey,identity:{classId:'guide',studentId:player.seat},preview:true,storage:trial.disk});
 }

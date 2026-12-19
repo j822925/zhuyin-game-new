@@ -95,7 +95,7 @@ export function connectVoice(button,{valid,media=[],stopHelp}){
   target.addEventListener(name,fn,capture);cleanup.push(()=>target.removeEventListener(name,fn,capture));
  }
  const present=()=>!doc.hidden&&button.isConnected&&!button.closest('[hidden]')&&valid();
- const inUse=()=>media.some(a=>a&&!a.paused&&!a.ended&&!a.error)||
+ const inUse=()=>!!globalThis.guideTrial?.stopLine||media.some(a=>a&&!a.paused&&!a.ended&&!a.error)||
   !!doc.querySelector('#tap-record[data-state]:not([data-state="idle"]):not([hidden]),#mic-cancel:enabled:not([hidden]),#keyboard-reading input:focus')||
   !![...doc.querySelectorAll('#mic-playback')].some(a=>!a.paused&&!a.ended);
  const narrator=createNarrator({valid:present,busy:inUse,status(state){
@@ -118,6 +118,8 @@ export function connectVoice(button,{valid,media=[],stopHelp}){
  };
  // Capture runs before a level starts playback or opens the microphone.
  for(const event of ['pointerdown','click','focusin'])listen(doc,event,interrupt,true);
+ listen(doc,'guide-line-started',narrator.interrupt);
+ listen(doc,'guide-line-ended',narrator.resume);
  for(const a of media.filter(Boolean)){
   for(const event of ['play','playing'])listen(a,event,narrator.interrupt);
   for(const event of ['pause','ended','error','emptied','abort'])listen(a,event,narrator.resume);
@@ -143,13 +145,15 @@ export function narrateIsland(trial){
   window.addEventListener('pagehide',()=>wait.disconnect(),{once:true});return;
  }
  const button=rabbitSpeaker();head.prepend(button);
- const voice=connectVoice(button,{valid:()=>trial.current()&&!layer.hidden});
+ const voice=connectVoice(button,{valid:()=>trial.current()&&!layer.hidden,
+  stopHelp:()=>globalThis.guideTrial?.stopLine?.()});
  function read(){
   if(layer.hidden||!layer.isConnected||document.hidden){voice.clear();return;}
   const title=head.querySelector('strong').textContent;
   const line=layer.querySelector('.adventure-tutorial-card p').textContent;
   const next=layer.querySelector('.adventure-tutorial-next');
-  const instruction=next.hidden?'':'點「'+next.textContent+'」。';
+  const alternative=layer.hasAttribute('data-walk')&&layer.dataset.anchored==='true';
+  const instruction=next.hidden||alternative?'':'點「'+next.textContent+'」。';
   const key=layer.dataset.guideStep;
   voice.show(key,title+'。'+line+instruction);
  }

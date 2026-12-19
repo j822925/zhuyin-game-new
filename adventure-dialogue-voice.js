@@ -33,6 +33,10 @@ export function stopDialogueVoice(owner){
   globalThis.speechSynthesis?.cancel();
  }
  prior.release();
+ if(prior.guide){
+  prior.guide.stopLine=null;
+  document.dispatchEvent(new Event('guide-line-ended'));
+ }
 }
 const names={male:/zhi.?wei|zh[iì].?w[eě]i|志威|致偉|誌偉|yun.?zhe|雲哲|云哲|guo.?yu|國語男/i,
  female:/ya.?ting|雅婷|han.?han|涵涵|mei.?jia|美佳|美嘉|hsiao|曉/i};
@@ -51,6 +55,11 @@ export function speakDialogue(line,speaker,text,{replay=false}={}){
  const observer=new MutationObserver(()=>{if(active===session&&!visible(line))stopDialogueVoice();});
  const session={line,owner,text,observer,release:forestMusic.hold(),retry:null,utterance:null};
  active=session;
+ if(globalThis.guideTrial?.current()){
+  session.guide=globalThis.guideTrial;
+  session.guide.stopLine=()=>stopDialogueVoice(line);
+  document.dispatchEvent(new Event('guide-line-started'));
+ }
  for(let node=line;node;node=node.parentElement)observer.observe(node,{childList:true,attributes:true,attributeFilter:['open','hidden']});
  function finish(){if(active===session)stopDialogueVoice();}
  function synthesize(){
@@ -76,7 +85,7 @@ export function speakDialogue(line,speaker,text,{replay=false}={}){
   session.retry=null;
   audio.play().then(()=>{if(active===session)unlocked=true;},error=>{
    if(active!==session)return;
-   if(error.name==='NotAllowedError'){session.retry=play;return;}
+   if(error.name==='NotAllowedError'){if(session.guide)finish();else session.retry=play;return;}
    if(error.name!=='AbortError')fallback();
   });
  }

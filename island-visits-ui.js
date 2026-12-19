@@ -128,7 +128,11 @@ export function createIslandVisits(api){
   });
   giftObserver.observe(picture);return picture;
  }
- const store=()=>globalThis.ForestStudent;
+ // A practice visitor gets only a local read-only sample. There is no class
+ // directory, publishing, host mode, gifting or live connection in the tour.
+ const practice=globalThis.ForestStudent?.guideVisits;
+ const store=()=>practice||globalThis.ForestStudent;
+ if(practice){mail.remove();bagButton.remove();dialog.dataset.practice='true';}
  const currentPose=()=>scene?{...scene.player,room:scene.area}:null;
  let spokenInvite;
  const social=createSocialSession({seat:store()?.seat||'',getPose:currentPose,getPeers:()=>peers,send:e=>connection?.sendSocial(e),onMessage:message,onPrompt:p=>{
@@ -160,7 +164,11 @@ export function createIslandVisits(api){
   const toolbar=el('div');toolbar.className='visit-card';toolbar.append(el('strong','我的小島'),button(open?'🔓 已開放參觀':'🔒 已關閉參觀',async()=>{await store().visitRequest({kind:'visit-setting',open:!open});await lobby();}),button('👋 在家接待朋友',async()=>{if(!open){message('先開放參觀，就能在家接待朋友。');return;}await enter(store().seat,true);}));
   const grid=el('div');grid.className='visit-grid';
   for(const p of result.peers){const card=el('article');card.className='visit-card';const b=button('⛵ 出發',()=>enter(p.seat,false));b.disabled=!p.open||!p.ready;card.append(el('span','🏝️'),el('strong',p.seat+' 的小島'),el('small',!p.open?'暫不開放':p.ready?'可以參觀':'還沒保存小島'),b);grid.append(card);}
-  list.replaceChildren(toolbar,el('h3','選一座小島'),grid);if(!result.peers.length)list.append(el('p','同班同學的小島會出現在這裡。'));
+  if(practice){
+   list.replaceChildren(el('h3','示範小屋'),grid);
+   message('這次拜訪棉花兔。平常可以拜訪同班同學開放的小屋。');
+  }else list.replaceChildren(toolbar,el('h3','選一座小島'),grid);
+  if(!result.peers.length)list.append(el('p','同班同學的小島會出現在這裡。'));
   return result.peers;
  }
  async function enter(target,hosting,startRoom='room'){
@@ -184,9 +192,11 @@ export function createIslandVisits(api){
   const rooms=el('div'),actions=el('div');rooms.className='visit-room-buttons';actions.className='visit-action-buttons';
   actions.append(...Object.entries(SOCIAL_ACTIONS).map(([id,a])=>button(a.label,()=>socialAction(id))));
   nav.replaceChildren(rooms,actions);
+  if(practice)actions.remove();
   if(!hosting&&!result.readOnly)rooms.append(button('🎁 送禮',showGifts),button('👋 申請一起玩',()=>connect(false)));
   message(hosting?'正在準備接待…':result.readOnly?'正在參觀同學的小島。可以自由走走，看看各個房間的布置！':'島主不在這裡。可以自在參觀，喜歡的布置也能仔細看看！');
-  if(hosting)await connect(true);
+  if(practice)message('棉花兔的示範小屋，四處走走吧！');
+  else if(hosting)await connect(true);
  }
  async function prepareAppearance(p){
   if(!companionReady(companionById(p.character)))return;
@@ -278,7 +288,7 @@ export function createIslandVisits(api){
   api.stop();dialog.showModal();frameId=requestAnimationFrame(animate);
   await run(async()=>{
    if(store().getPendingGift?.()){retryTransfer();return;}
-   if(!api.save()||!await store().publish())throw Error('pending_save');
+   if(!api.save()||(!practice&&!await store().publish()))throw Error('pending_save');
    const classmates=await lobby();
    if(!peer)return;
    if(!classmates.some(p=>String(p.seat)===peer&&p.open&&p.ready)){message('這座小島目前未開放參觀。');return;}

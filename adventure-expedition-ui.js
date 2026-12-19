@@ -597,5 +597,18 @@ export function createExpedition(api){
   }finally{opening=false;}
   }
  dialog.addEventListener('close',()=>{if(!dialog.open&&!document.getElementById('island-shop')?.open)api.travel?.arrived(api.scene()?.area);});
- return {open,openEncounter,openCards,close,leaveForMap,goWithin,pauseTravel:stopWalk,get canTravel(){return canTravel();},get currentZone(){return z?.id;},get localBattle(){return dialog.open&&local&&!presentation;},get busy(){return dialog.open||cards.busy;}};
+ // In the private tour a narrow viewport can hide the far end of a path.
+ // Only walk along the same lanes used for a tap on the ground. Entering
+ // a destination and inviting its resident still require separate taps.
+ function followGuidePath(where){
+  if(!globalThis.guideTrial?.current()||!canTravel()||currentHome||!dialog.querySelector('.exp-panel')?.hidden)return;
+  const layout=fieldLayout(z.id);
+  const goal=where==='gate'&&!isVillage()?layout.gateApproach:
+   where==='return'&&isVillage()?layout.villageSpawn:null;
+  if(!goal)return;
+  stopWalk();
+  steps=laneRoute(layout,position,{x:goal[0],y:goal[1]},isVillage());
+  target=steps.shift()||null;
+ }
+ return {open,openEncounter,openCards,close,leaveForMap,goWithin,pauseTravel:stopWalk,followGuidePath,get walking(){return !!(target||arrival);},get canTravel(){return canTravel();},get currentZone(){return z?.id;},get localBattle(){return dialog.open&&local&&!presentation;},get busy(){return dialog.open||cards.busy;}};
 }

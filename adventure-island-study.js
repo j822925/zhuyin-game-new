@@ -173,7 +173,10 @@ export function createIslandStudy({presentation,party,state,save,changed,stop,pa
       if(globalThis.ForestAccess&&!(await globalThis.ForestAccess.check())){if(run===r)close();return;}
       if(run!==r)return;
       r.access=access();controller=new AbortController();timeout=setTimeout(()=>controller.abort(),12000);
-      let questions;if(presentation&&r.access.read){const source=mixedSource(r.access);questions=[];for(let i=0;i<3;i++)questions.push(await source.next(controller.signal));}else questions=await r.access.load(b.mode,controller.signal);if(run!==r)return;clearTimeout(timeout);
+      let questions;if(presentation&&r.access.read){
+        const source=mixedSource(r.access);questions=[];
+        for(let i=0;i<3;i++)questions.push(await source.next(controller.signal,i===0&&r.access.preferHanzi?.()===true));
+      }else questions=await r.access.load(b.mode,controller.signal);if(run!==r)return;clearTimeout(timeout);
       if(!questions.length)throw Error(b.mode==='name'?'老師還沒有設定可書寫的姓名。':'目前還沒有開放這種題目。');
       r.questions=questions;r.hp.max=questions.length;r.hp.value=questions.length;await showQuestion(r);
     }catch(e){if(run!==r)return;clearTimeout(timeout);r.note.textContent=e.name==='AbortError'?'連線較慢，請再試一次。':e.message;r.controls.replaceChildren(button('再試一次',()=>{close();void open(b);}));}

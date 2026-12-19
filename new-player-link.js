@@ -1,6 +1,8 @@
-import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261220-guidegrove1';
-import {spotlight,showReward,ready} from './new-player-ui.js?v=20261220-guidegrove1';
-import {guideFarm} from './new-player-farm.js?v=20261220-guidegrove1';
+import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261220-guidepath1';
+import {spotlight,showReward,ready} from './new-player-ui.js?v=20261220-guidepath1';
+import {guideFarm} from './new-player-farm.js?v=20261220-guidepath1';
+import {duelPractice} from './new-player-duel.js?v=20261220-guidepath1';
+import {journeyProgress} from './new-player-route.js?v=20261220-guidepath1';
 
 // Installed only after the signed-in profile has been approved for the trial.
 export function offerGuide(sameOwner,media,stopHelp){
@@ -9,7 +11,7 @@ export function offerGuide(sameOwner,media,stopHelp){
  if(!plaza||!sameOwner()||url.searchParams.has('dailyMode')||url.searchParams.get('from')==='daily')return;
  const trial=createTrial(localStorage,sessionStorage,sameOwner);
  const css=document.createElement('link');
- css.rel='stylesheet';css.href='./new-player.css?v=20261219-guidefarm1';
+ css.rel='stylesheet';css.href='./new-player.css?v=20261220-guidepath1';
  const controls=document.createElement('div');controls.id='new-player-home';controls.hidden=true;
  controls.innerHTML='<button type="button" id="np-toggle"></button><button type="button" id="np-reset">重來</button>';
  const toggle=controls.firstElementChild;
@@ -37,6 +39,7 @@ export function offerGuide(sameOwner,media,stopHelp){
  let paused=trial.disk.getItem('paused')==='1',round=null,ended=false,disposed=false,quiet=false,dismissed=false;
  const valid=()=>!disposed&&trial.current();
  const active=()=>valid()&&!paused;
+ const wantDuel=()=>!farm&&journeyProgress(trial.disk).arena;
  const get=id=>$(entrances[id]);
  const available=id=>ready(get(id));
  function choose(){
@@ -59,6 +62,7 @@ export function offerGuide(sameOwner,media,stopHelp){
    return;
   }
   if(!ready(plaza))return;
+  if(wantDuel()&&ready($('#duo')))return [$('#duo'),'點「輪流答題」，練習跟同學開房間！','一起挑戰 · 10 / 10'];
   const done=trial.claimed();
   const id=preferred&&available(preferred)?preferred:nextLesson(done,available);
   if(!available(id))return;
@@ -78,6 +82,7 @@ export function offerGuide(sameOwner,media,stopHelp){
   paint();light.queue();
  }
  const light=spotlight(choose,()=>{if(round){dismissed=true;quiet=true;light.queue();}else setPaused(true);},{valid:active,media,stopHelp});
+ let duel;
  function home(){
   if(farm&&active()){location.replace(farm.back);return;}
   round=null;ended=false;quiet=false;$('#np-earned')?.remove();paint();light.queue();
@@ -122,6 +127,12 @@ export function offerGuide(sameOwner,media,stopHelp){
  function intercept(e){
   if(!valid()){dispose();return;}
   if(paused||!ready(plaza)||!plaza.contains(e.target))return;
+  const team=e.target.closest('#duo,#race');
+  if(team&&wantDuel()){
+   e.preventDefault();e.stopImmediatePropagation();
+   duel??=duelPractice(trial,{valid:active,pause:()=>setPaused(true),refresh:light.queue,media,stopHelp});
+   duel.start(team.id);return;
+  }
   const id=Object.keys(entrances).find(k=>e.target.closest(entrances[k]));
   if(!id)return;
   // Login may automatically re-click the original destination. Let the
@@ -133,6 +144,7 @@ export function offerGuide(sameOwner,media,stopHelp){
  }
  function check(){if(!valid())dispose();else{refreshBalance();light.queue();}}
  function dispose(){
+  duel?.dispose();
   gate?.remove();
   if(gate)$('#back-home').textContent=originalBack;
   disposed=true;document.documentElement.removeAttribute('data-np-trial');balance.remove();light.dispose();controls.remove();css.remove();prompt.remove();$('#np-earned')?.remove();
