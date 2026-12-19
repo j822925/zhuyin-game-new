@@ -25,7 +25,7 @@ export function firstMove({id,index,locked,initial,final,selected={},audioReady,
 export function destination(id){
  const inline=!id||id==='single'||id==='spelling';
  const url=new URL(inline?'index.html':'new-player.html',location.href);
- url.searchParams.set('class','main');url.searchParams.set('v','20261219-inline1');
+ url.searchParams.set('class','main');url.searchParams.set('v','20261219-voice1');
  if(!inline){url.searchParams.set('lesson',id);url.searchParams.set('demo','1');}
  if(inline&&id)url.searchParams.set('guideFocus',id);
  return url.href;
@@ -38,6 +38,29 @@ function practiceStars(result){
   return result.advanced&&result.correct>=3?1:0;
  }
  return Number.isSafeInteger(result.stars)&&result.stars>0?result.stars:0;
+}
+// Spoken descriptions match the regular first-attempt rules. The numbers
+// awarded come from the round result, never from the instructions.
+export function coinLesson({stage,advanced,mode}){
+ switch(stage){
+  case 'single':return '聽音辨識，答對七題有一枚，全對有兩枚。';
+  case 'spelling':return '拼音工坊，答對五題有一枚，全對有三枚。';
+  case 'reading':return '朗讀小舞台，讀對三題有一枚，全對有三枚。';
+  case 'tone':return advanced?'這一輪聲調，答對三題有一枚，五題有兩枚，全對有三枚。':'這一輪聲調，答對五題有一枚，全對有兩枚。';
+  case 'hanzi':return mode==='writing'?'寫對三題有一枚，全對有三枚。':'國字森林，拼音全對有三枚。';
+  case 'arithmetic':return '加減玩，全部算對有兩枚。';
+ }
+ return '';
+}
+export function coinMessage(result,{stars,bonus,firstPractice}){
+ const amount=['零','一','兩','三','四'];
+ const total=stars+bonus;
+ if(!total)return '';
+ if(!stars)return '第一次完成，送你一枚新手星幣！'+coinLesson(result);
+ const how=firstPractice?coinLesson(result):'';
+ const intro=bonus?'第一次過關，多送一枚新手星幣，一共'+amount[total]+'枚！':'';
+ return '你賺了'+amount[stars]+'枚練習星幣！'+intro+how+
+  (firstPractice&&result.stage==='single'?'存起來，可以去島上買家具喔！':'');
 }
 export function createTrial(store,tab,owner){
  // Only a single server-approved profile has this feature. Nothing is stored under a school ID.
@@ -68,17 +91,38 @@ export function createTrial(store,tab,owner){
   }
   return total;
  }
- return {current,disk,session,claimed,earned,credit(result){
+ // The island already includes the earnings present when its save was
+ // written. Add only later credits, preserving purchases and other gains.
+ function balance(){
+  if(!current())return 0;
+  const received=earned();
+  let save;
+  try{save=JSON.parse(disk.getItem('island'));}catch{}
+  if(!save||!Number.isFinite(save.stars))return received;
+  return save.stars+Math.max(0,received-(Number(save.guideAwarded)||0));
+ }
+ function credit(result){
   if(!current()||!lessons.some(l=>l.id===result.stage)||!result.round)return 0;
   const slot='round.'+result.stage+'.'+result.round;
   if(disk.getItem(slot)!==null)return 0;
   const stars=practiceStars(result);
-  if(stars)disk.setItem(slot,stars);
+  disk.setItem(slot,stars);
   return stars;
- },earn(stage){
+ }
+ function earn(stage){
   if(!current()||!lessons.some(x=>x.id===stage)||claimed().includes(stage))return false;
   disk.setItem('done.'+stage,'yes');return true;
- },reset(){
+ }
+ function settle(result){
+  if(!current()||!lessons.some(x=>x.id===result?.stage)||!result.round)return null;
+  if(disk.getItem('round.'+result.stage+'.'+result.round)!==null)return null;
+  const stars=credit(result),bonus=Number(earn(result.stage));
+  const seen='intro-paid.'+result.stage;
+  const firstPractice=stars>0&&disk.getItem(seen)!=='yes';
+  if(firstPractice)disk.setItem(seen,'yes');
+  return {stars,bonus,firstPractice,total:stars+bonus,balance:balance()};
+ }
+ return {current,disk,session,claimed,earned,credit,earn,balance,settle,reset(){
   if(!current())return false;
   disk.clear();session.clear();store.setItem(key,crypto.randomUUID());
   return true;

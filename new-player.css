@@ -10,11 +10,11 @@ body.np-page{margin:0;min-height:100dvh;display:grid;place-items:center;backgrou
 .np-ring:before,.np-ring:after{content:"";position:absolute;top:-14px;right:9%;width:22px;height:25px;background:#fffbe0;clip-path:polygon(50% 0,63% 34%,100% 50%,63% 65%,50% 100%,37% 65%,0 50%,37% 34%);animation:np-twinkle 1.45s ease-in-out infinite alternate}
 .np-ring:after{top:auto;right:auto;bottom:-10px;left:11%;width:15px;height:19px;animation-delay:-.7s}
 .np-hint{max-width:min(380px,calc(100vw - 22px));width:max-content;min-height:88px;display:flex;align-items:center;gap:6px;padding:12px 6px 12px 87px;border-radius:27px;border:3px solid #f4b451;background:linear-gradient(#fffff6,#fff6d7);box-shadow:0 4px #a76830,0 9px 22px #071f2947,inset 0 0 0 3px #fffdf5;color:#234e42;text-align:left}
-.np-hint img{position:absolute;left:-7px;bottom:0;width:99px;height:124px;object-fit:contain;object-position:bottom;filter:drop-shadow(0 3px 1px #92482236)}
+
 .np-hint b,.np-hint strong{display:block;letter-spacing:.02em}
 .np-hint b{font-size:15px;color:#9a560e;margin-bottom:5px}
 .np-hint strong{font-weight:850;font-size:clamp(18px,2.15vw,23px);line-height:1.3;text-wrap:balance}
-#np-guide .np-hint button{display:block;flex:none;pointer-events:auto;cursor:pointer;color:#626953;background:#ecead6;border:2px solid #fffdfa;box-shadow:none;font:600 24px/1 system-ui;width:42px;height:42px;min-width:0;min-height:0;padding:0;margin:0;border-radius:50%;touch-action:manipulation}
+#np-guide .np-hint .np-close{display:block;flex:none;pointer-events:auto;cursor:pointer;color:#626953;background:#ecead6;border:2px solid #fffdfa;box-shadow:none;font:600 24px/1 system-ui;width:42px;height:42px;min-width:0;min-height:0;padding:0;margin:0;border-radius:50%;touch-action:manipulation}
 .np-hand{width:49px;height:53px;filter:drop-shadow(0 2px 1px #573a2180);transform-origin:0 0}
 .np-hint{pointer-events:auto}
 .np-hand svg{pointer-events:visiblePainted;cursor:pointer;display:block;width:100%;height:100%;animation:np-tap 1.15s ease-in-out infinite}
@@ -31,13 +31,52 @@ body[data-guide-stage] .question-report,#game.np-practice .question-report{displ
 #np-confirm #np-cancel{background:#ecead9;color:#315141;box-shadow:0 3px #c6c3aa}
 #np-earned{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;justify-content:center;padding:6px 12px;margin:6px auto 15px;width:fit-content;max-width:100%;box-sizing:border-box;background:#fff1ba;border:2px solid #edc26a;border-radius:22px;font-size:clamp(16px,2.2vw,22px);color:#754413;font-weight:bold;box-shadow:0 4px #d0a760;animation:np-reward .46s ease-out}
 #np-earned a{white-space:nowrap;color:white}
+/* A single visible source for trial coins. The ordinary wallet is untouched. */
+html[data-np-trial] #open-collection,#np-balance[hidden],
+#result[data-np-prize] :is(#stars,#award,#reward-status,.round-awards){display:none!important}
+#np-balance{display:inline-flex;align-items:center;white-space:nowrap;background:#fff4c9;color:#744811;border:2px solid #e3bd69;box-shadow:0 3px #b79555;border-radius:16px;font-size:clamp(14px,1.85vw,20px);font-weight:800;padding:8px 12px;align-self:center}
+#np-earned{gap:5px 10px;line-height:1.38;padding:8px 12px;margin:2px auto 10px;max-width:min(98%,650px)}
+#np-earned strong,#np-earned span:not(.np-sound),#np-earned small{display:block}
+#np-earned span:not(.np-sound){font-size:17px;color:#675124}
+#np-earned small{max-width:23em;font-size:15px;line-height:1.34;font-weight:600;color:#435540}
+#np-guide .np-voice,#np-earned .np-voice,#adventure-tutorial .np-voice{
+ position:relative;display:block;flex:none;pointer-events:auto;cursor:pointer;
+ min-width:0;min-height:0;width:64px;height:68px;touch-action:manipulation;
+ margin:0;padding:0;overflow:visible;border:0;background:transparent;box-shadow:none;
+ border-radius:25px;transform:none;appearance:none
+}
+#np-guide .np-voice{position:absolute;bottom:0;left:-5px;width:92px;height:106px}
+#np-guide .np-voice img,#np-earned .np-voice img,#adventure-tutorial .np-voice img{
+ display:block;width:100%;height:100%;max-height:none;max-width:none;object-fit:contain;object-position:center bottom;
+ filter:drop-shadow(0 3px 1px #92482236);pointer-events:none
+}
+.np-voice .np-sound{position:absolute;display:grid;place-items:center;bottom:3px;right:1px;width:29px;height:29px;background:#24644e;border:2px solid white;box-shadow:0 2px 4px #58442042;color:white;border-radius:50%;box-sizing:border-box;pointer-events:none}
+.np-voice[data-voice="speaking"] .np-sound,.np-voice[data-voice="retry"] .np-sound{animation:np-say 1.1s ease-out infinite}
+.np-voice[data-voice="retry"] .np-sound{background:#b4610e}
+.np-voice[data-voice="unavailable"] .np-sound{background:#7e8387}
+.np-voice[data-voice="unavailable"] .np-sound:after{content:"";position:absolute;width:23px;height:2px;background:white;transform:rotate(-45deg)}
+.np-voice:focus-visible{outline:3px solid #17684e;outline-offset:3px}
+#adventure-tutorial .np-voice{width:59px;height:60px}
+#adventure-tutorial .np-voice+.adventure-tutorial-icon{display:none}
+#adventure-tutorial .np-voice .np-sound,#np-earned .np-sound{bottom:-4px;right:-2px;width:24px;height:24px}
+@keyframes np-say{0%{box-shadow:0 0 0 0 #efa921de}100%{box-shadow:0 0 0 9px #efa92100}}
+@media(max-width:540px),(max-height:470px){
+ #np-guide .np-voice{left:0;width:59px;height:76px}
+ #np-guide .np-sound{width:24px;height:24px;right:-1px;bottom:0}
+ #np-earned .np-voice{width:46px;height:51px}
+ #np-earned{padding:6px 7px;gap:4px 8px}
+ #np-earned small{max-width:15em;font-size:13px}
+ #np-earned span:not(.np-sound){font-size:14px}
+ #np-balance{padding:6px;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.np-voice .np-sound{animation:none!important}}
 @keyframes np-tap{0%,100%{transform:translateY(1px)}50%{transform:translateY(-8px) scale(.94)}}
 @keyframes np-glow{to{box-shadow:0 0 0 3px #fffce0,0 0 0 6px #ffc333,0 0 25px 13px #ffcf399e,0 0 0 9999px var(--np-shade,#102c35a3)}}
 @keyframes np-twinkle{to{transform:scale(.55) rotate(22deg)}}
 @keyframes np-reward{from{transform:scale(.85);opacity:.35}65%{transform:scale(1.025)}}
 @media(max-width:540px),(max-height:470px){
  .np-hint{min-height:68px;padding:8px 4px 8px 61px;gap:3px;border-radius:21px}
- .np-hint img{left:1px;width:58px;height:78px}
+
  .np-hint b{font-size:13px;margin-bottom:2px}
  .np-hint strong{font-size:17px}
  .np-hand{width:42px;height:46px}

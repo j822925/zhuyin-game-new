@@ -1,17 +1,25 @@
-import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261219-inline1';
-import {spotlight,showReward,ready} from './new-player-ui.js?v=20261219-inline1';
+import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261219-voice1';
+import {spotlight,showReward,ready} from './new-player-ui.js?v=20261219-voice1';
 
 // Installed only after the signed-in profile has been approved for the trial.
-export function offerGuide(sameOwner){
+export function offerGuide(sameOwner,media,stopHelp){
  const $=selector=>document.querySelector(selector);
  const plaza=$('#home'),url=new URL(location.href);
  if(!plaza||!sameOwner()||url.searchParams.has('dailyMode')||url.searchParams.get('from')==='daily')return;
  const trial=createTrial(localStorage,sessionStorage,sameOwner);
  const css=document.createElement('link');
- css.rel='stylesheet';css.href='./new-player.css?v=20261219-inline1';
+ css.rel='stylesheet';css.href='./new-player.css?v=20261219-voice1';
  const controls=document.createElement('div');controls.id='new-player-home';controls.hidden=true;
  controls.innerHTML='<button type="button" id="np-toggle"></button><button type="button" id="np-reset">重來</button>';
  const toggle=controls.firstElementChild;
+ const balance=document.createElement('span');balance.id='np-balance';balance.hidden=true;
+ $('#open-collection')?.before(balance);
+ function refreshBalance(){
+  const on=active();
+  document.documentElement.toggleAttribute('data-np-trial',on);
+  balance.hidden=!on;
+  if(on)balance.textContent='⭐ '+trial.balance()+' 試玩';
+ }
  const prompt=document.createElement('dialog');prompt.id='np-confirm';
  prompt.innerHTML='<h2>從聽音辨識重新開始？</h2><p>會清除這台裝置的教學進度、試玩星幣和試玩小屋。正式遊戲的紀錄都會保留。</p><form method="dialog"><button id="np-cancel">取消</button><button id="np-yes" value="reset">重新開始</button></form>';
  const focus=url.searchParams.get('guideFocus');
@@ -20,7 +28,7 @@ export function offerGuide(sameOwner){
   trial.disk.removeItem('paused');
   url.searchParams.delete('startGuide');url.searchParams.delete('guideFocus');history.replaceState(null,'',url);
  }
- let paused=trial.disk.getItem('paused')==='1',round=null,ended=false,disposed=false,quiet=false;
+ let paused=trial.disk.getItem('paused')==='1',round=null,ended=false,disposed=false,quiet=false,dismissed=false;
  const valid=()=>!disposed&&trial.current();
  const active=()=>valid()&&!paused;
  const get=id=>$(entrances[id]);
@@ -53,6 +61,7 @@ export function offerGuide(sameOwner){
   return [get(id),id==='island'?'一起去島上布置小屋！':(done.length?'再點':'先點')+'「'+name+'」',id==='island'?'六關完成！':'棉花兔帶你玩'];
  }
  function paint(){
+  refreshBalance();
   toggle.textContent=(paused?'繼續教學':'暫停教學')+'　'+trial.claimed().length+' / 6';
   toggle.setAttribute('aria-label',paused?'繼續教學':'暫停教學');
   controls.hidden=false;
@@ -62,15 +71,15 @@ export function offerGuide(sameOwner){
   if(paused)trial.disk.setItem('paused','1');else trial.disk.removeItem('paused');
   paint();light.queue();
  }
- const light=spotlight(choose,()=>{if(round){quiet=true;light.queue();}else setPaused(true);});
+ const light=spotlight(choose,()=>{if(round){dismissed=true;quiet=true;light.queue();}else setPaused(true);},{valid:active,media,stopHelp});
  function home(){round=null;ended=false;quiet=false;$('#np-earned')?.remove();paint();light.queue();}
  function begin(id,context){
-  preferred=null;round=context;ended=false;quiet=trial.claimed().includes(id);
+  preferred=null;round=context;ended=false;dismissed=false;quiet=trial.claimed().includes(id);
   $('#np-earned')?.remove();light.queue();
  }
  function finish(result,back){
   ended=true;round=null;light.queue();
-  if(valid())showReward(result,trial,back);
+  if(valid()){showReward(result,trial,back,dismissed?null:light);refreshBalance();}
  }
  function intercept(e){
   if(!valid()){dispose();return;}
@@ -84,9 +93,9 @@ export function offerGuide(sameOwner){
   e.preventDefault();e.stopImmediatePropagation();
   location.assign(destination(id));
  }
- function check(){if(!valid())dispose();else light.queue();}
+ function check(){if(!valid())dispose();else{refreshBalance();light.queue();}}
  function dispose(){
-  disposed=true;light.dispose();controls.remove();css.remove();prompt.remove();$('#np-earned')?.remove();
+  disposed=true;document.documentElement.removeAttribute('data-np-trial');balance.remove();light.dispose();controls.remove();css.remove();prompt.remove();$('#np-earned')?.remove();
   window.removeEventListener('click',intercept,true);window.removeEventListener('pageshow',check);
   window.removeEventListener('storage',check);
  }

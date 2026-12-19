@@ -1,20 +1,24 @@
-import {destination} from './new-player-model.js?v=20261219-inline1';
+import {destination,coinLesson,coinMessage} from './new-player-model.js?v=20261219-voice1';
 
+import {rabbitSpeaker,connectVoice} from './new-player-voice.js?v=20261219-voice1';
 const $=s=>document.querySelector(s);
 export const ready=node=>!!(node&&!node.disabled&&!node.closest('[hidden]')&&node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden');
 const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
 const point=(el,x,y)=>{el.style.left=Math.round(x)+'px';el.style.top=Math.round(y)+'px';};
 
-// Draw around the live target. The cut-out and pointer never intercept a tap.
-export function spotlight(choose,close){
+// Draw around the live target, with separate controls for replay and closing.
+export function spotlight(choose,close,voiceOptions){
  const layer=document.createElement('div');layer.id='np-guide';layer.hidden=true;
  layer.innerHTML='<div class="np-ring" aria-hidden="true"></div>'+
- '<aside class="np-hint"><img src="assets/performance-v1/269d92a095f3e923.webp" alt="棉花兔"><div><b></b><strong role="status"></strong></div><button type="button" aria-label="先自己玩">×</button></aside>'+
+ '<aside class="np-hint"><div><b></b><strong role="status"></strong></div><button type="button" class="np-close" aria-label="先自己玩">×</button></aside>'+
  '<div class="np-hand" aria-hidden="true"><svg viewBox="0 0 60 65" fill="none"><path d="M8 20 3 16M20 10 19 3M32 13 37 7" stroke="#ffdc60" stroke-width="4" stroke-linecap="round"/><path d="M25 56c-6-4-12-9-16-15-4-6 1-11 6-8l6 4-5-16c-2-7 8-9 10-2l3 9c1-4 6-5 9-1 2-3 7-3 9 1 3-2 8 0 8 5 1 8 0 13-3 20l-1 4Z" fill="#fffef6" stroke="#70451f" stroke-width="3" stroke-linejoin="round"/><path d="m24 54 26-3q6 0 5 9l-29 4q-5-1-2-10Z" fill="#fbc04e" stroke="#70451f" stroke-width="3"/></svg></div>';
  const ring=layer.querySelector('.np-ring'),hint=layer.querySelector('.np-hint'),hand=layer.querySelector('.np-hand');
  const title=hint.querySelector('b'),line=hint.querySelector('strong');
- hint.querySelector('button').onclick=close;
+ const speaker=rabbitSpeaker();hint.prepend(speaker);
  document.body.append(layer);
+ const voice=connectVoice(speaker,voiceOptions);
+ hint.querySelector('.np-close').onclick=()=>{voice.clear();close();};
+ let prize=null;
  let target=null,frame=0,disposed=false,previous='',geometry='',forwarding=false;
  // Children often tap the glove itself. Route that gesture to the indicated
  // control, never to the adjacent tile or a link under the speech bubble.
@@ -28,9 +32,14 @@ export function spotlight(choose,close){
  resize.observe(document.body);
  function update(){
   frame=0;
+  if(prize&&ready(prize.banner)){
+   if(document.hidden||$('dialog[open]')){voice.clear();return;}
+   layer.hidden=true;voice.show('prize',prize.message);return;
+  }
+  if(prize){prize=null;hint.prepend(speaker);}
   const step=!document.hidden&&!$('dialog[open]')&&choose();
-  if(!step||!ready(step[0])){layer.hidden=true;previous='';return;}
-  const [node,text,header='棉花兔']=step;
+  if(!step||!ready(step[0])){voice.clear();layer.hidden=true;previous='';return;}
+  const [node,text,header='棉花兔',cueId]=step;
   if(node!==target){
    if(target)resize.unobserve(target);
    target=node;resize.observe(target);
@@ -48,7 +57,7 @@ export function spotlight(choose,close){
   if(first&&(rect.top<12||rect.bottom>h-18||rect.left<0||rect.right>w)){
    node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});rect=node.getBoundingClientRect();
   }
-  if(rect.bottom<10||rect.top>h-10){layer.hidden=true;return;}
+  if(rect.bottom<10||rect.top>h-10){voice.clear();layer.hidden=true;return;}
   layer.hidden=false;
   const {width,height,left,top,bottom,right}=rect;
   const pad=width<80?3:6;
@@ -73,6 +82,7 @@ export function spotlight(choose,close){
   }
   point(hint,clamp(x,10,w-bw-10),clamp(y,14,h-bh-10));
   point(hand,px,py);
+  voice.show(cueId||text,text);
   layer.dataset.side=direction;
   layer.dataset.board=String(!node.closest('#home'));
  }
@@ -83,35 +93,44 @@ export function spotlight(choose,close){
  for(const name of events)window.addEventListener(name,queue,true);
  document.addEventListener('visibilitychange',queue);
  queue();
- return {queue,forwarding:()=>forwarding,dispose(){
+ return {queue,forwarding:()=>forwarding,reward(banner,message){
+  voice.clear();prize={banner,message};banner.prepend(speaker);queue();
+ },dispose(){
+  voice.dispose();speaker.remove();
   disposed=true;cancelAnimationFrame(frame);resize.disconnect();observer.disconnect();
   for(const name of events)window.removeEventListener(name,queue,true);
   document.removeEventListener('visibilitychange',queue);layer.remove();
  }};
 }
 
-export function showReward(result,trial,back){
+export function showReward(result,trial,back,light){
  if(!trial.current())return;
- const stars=trial.credit(result),first=trial.earn(result.stage);
+ const receipt=trial.settle(result);
+ if(!receipt)return;
+ const {stars,bonus,total,balance,firstPractice}=receipt;
  const panel=$('#result .result-card')||$('#result');
  if(!panel)return;
- const award=panel.querySelector('.round-awards p');
- if(award)award.textContent='練習獲得 '+stars+' 枚試玩星幣';
- if(result.stage==='tone')queueMicrotask(()=>{const el=$('#award');if(el)el.textContent='練習獲得 '+stars+' 枚試玩星幣';});
+ $('#result').setAttribute('data-np-prize','');
  $('#np-earned')?.remove();
  const banner=document.createElement('aside');banner.id='np-earned';banner.setAttribute('role','status');
- const msg=document.createElement('span'),a=document.createElement('a'),count=trial.claimed().length;
- msg.textContent=(first?'⭐ 教學星幣 +1':'✓ 已完成')+'　'+count+' / 6';
- if(back&&stars)msg.textContent+='　練習 +'+stars;
+ const info=document.createElement('div'),a=document.createElement('a');
+ const title=document.createElement('strong'),sum=document.createElement('span');
+ title.textContent='⭐ 合計 +'+total+'　試玩餘額 '+balance;
+ sum.textContent='練習 +'+stars+(bonus?'　新手 +1':'')+'　｜　'+trial.claimed().length+' / 6';
+ info.append(title,sum);
+ if(bonus||firstPractice){
+  const rule=document.createElement('small');rule.textContent=coinLesson(result);info.append(rule);
+ }
  a.textContent='回學習廣場 ›';a.href=destination();
  if(back)a.onclick=e=>{e.preventDefault();back();};
- banner.append(msg,a);panel.prepend(banner);
+ banner.append(info,a);panel.prepend(banner);
+ if(bonus||firstPractice)light?.reward(banner,coinMessage(result,receipt));
  requestAnimationFrame(()=>{if(banner.isConnected&&banner.getBoundingClientRect().top<0)banner.scrollIntoView({block:'start'});});
 }
 
 export function mountHints({id},trial){
- let cue={},closed=trial.claimed().includes(id),completed=false;
- const pick=(selector,message)=>[$(selector),message];
+ let cue={},closed=trial.claimed().includes(id),completed=false,dismissed=false;
+ const pick=(selector,message)=>[$(selector),message,undefined,id==='tone'?message+cue.active:message];
  function choose(){
   if(closed||!trial.current()||ready($('#result')))return;
   if(ready($('#intro-go')))return pick('#intro-go','點這裡，一起來！');
@@ -124,7 +143,7 @@ export function mountHints({id},trial){
   if(id==='reading'){
    if(ready($('#keyboard-reading input'))){
     if($('#keyboard-reading input').value.trim())return pick('[data-keyboard-submit]','說好了，點這裡');
-    return pick('#keyboard-reading input','點這裡，用鍵盤聽寫');
+    return pick('#keyboard-reading input','點這裡，再按鍵盤上的麥克風');
    }
    if($('#tap-record')?.dataset.state==='idle')return pick('#tap-record','點麥克風，讀出來');
   }
@@ -145,12 +164,12 @@ export function mountHints({id},trial){
   }
   if(ready($('#submit')))return pick('#submit','好了，送出答案！');
  }
- const light=spotlight(choose,()=>{closed=true;light.queue();});
+ const light=spotlight(choose,()=>{dismissed=true;closed=true;light.queue();},{valid:trial.current});
  document.addEventListener('guide-cue',e=>{cue=e.detail;light.queue();});
  document.addEventListener('guide-ready',light.queue);
  document.addEventListener('input',light.queue);
  document.addEventListener('guide-practice-complete',e=>{
   if(e.detail?.stage!==id||!trial.current())return;
-  completed=true;closed=true;light.queue();showReward(e.detail,trial);
+  completed=true;light.queue();showReward(e.detail,trial,null,dismissed?null:light);closed=true;
  });
 }

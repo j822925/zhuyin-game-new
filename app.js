@@ -70,8 +70,8 @@ async function postJSON(payload){
  const out=await apiClient.post(payload);
  if(!demo && payload.kind==='profile' && out.newPlayerPreview===true && out.seat===auth.currentSeat()){
   const sameOwner=()=>out.seat===auth.currentSeat()&&out.seat===$('seat').value;
-  try{const {offerGuide}=await import('./new-player-link.js?v=20261219-inline1');
-   if(sameOwner()&&!guide)guide=offerGuide(sameOwner);
+  try{const {offerGuide}=await import('./new-player-link.js?v=20261219-voice1');
+   if(sameOwner()&&!guide)guide=offerGuide(sameOwner,[audio,reviewAudio],()=>voiceHelp.stop());
   }catch{if(sameOwner())$('home-message').textContent='新手教學還沒載入，請重新整理。';}
  }
  return out;
