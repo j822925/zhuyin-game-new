@@ -1,6 +1,6 @@
-import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261219-guidefarm1';
-import {spotlight,showReward,ready} from './new-player-ui.js?v=20261219-guidefarm1';
-import {guideFarm} from './new-player-farm.js?v=20261219-guidefarm1';
+import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261219-guidebattle1';
+import {spotlight,showReward,ready} from './new-player-ui.js?v=20261219-guidebattle1';
+import {guideFarm} from './new-player-farm.js?v=20261219-guidebattle1';
 
 // Installed only after the signed-in profile has been approved for the trial.
 export function offerGuide(sameOwner,media,stopHelp){

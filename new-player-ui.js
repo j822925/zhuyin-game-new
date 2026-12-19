@@ -1,4 +1,4 @@
-import {destination,coinLesson,coinMessage} from './new-player-model.js?v=20261219-guidefarm1';
+import {destination,coinLesson,coinMessage} from './new-player-model.js?v=20261219-guidebattle1';
 
 import {rabbitSpeaker,connectVoice} from './new-player-voice.js?v=20261219-voice1';
 const $=s=>document.querySelector(s);

@@ -1,9 +1,9 @@
-import {lessons,createTrial,destination} from './new-player-model.js?v=20261219-guidefarm1';
+import {lessons,createTrial,destination} from './new-player-model.js?v=20261219-guidebattle1';
 import {currentClass,classStorageKey} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {createApiClient} from './api-client.js?v=20260926-classes1';
 const $=id=>document.getElementById(id),params=new URL(location.href).searchParams;
-const ordinary='index.html?class=main',login=ordinary+'&startGuide=1&v=20261219-guidefarm1';
+const ordinary='index.html?class=main',login=ordinary+'&startGuide=1&v=20261219-guidebattle1';
 const stopVoice=()=>globalThis.speechSynthesis?.cancel();
 function message(text,canRetry=false){
  const panel=$('np-wait')||document.createElement('main');
@@ -25,7 +25,8 @@ async function launch(){
  const user=sessions.read();
  if(!user){location.replace(login);return;}
  const owner=()=>{const active=sessions.read();return active?.seat===user.seat&&active.token===user.token;};
- const profile=await createApiClient('https://zhuyin-api.j822925.workers.dev/api',{timeoutMs:15000}).post({kind:'profile',seat:user.seat,token:user.token});
+ const endpoint='https://zhuyin-api.j822925.workers.dev/api';
+ const profile=await createApiClient(endpoint,{timeoutMs:15000}).post({kind:'profile',seat:user.seat,token:user.token});
  if(!owner())return location.replace(ordinary);
  if(profile.error==='authentication_required'){sessions.clear();location.replace(login);return;}
  if(profile.error)return message('暫時連不上學習廣場，請再試一次。',true);
@@ -41,7 +42,13 @@ async function launch(){
  if(!selected||params.get('demo')!=='1'||[...params.keys()].some(k=>!allowed.includes(k)||params.getAll(k).length!==1)){
   location.replace(destination(selected?.id));return;
  }
- const {openLesson}=await import('./new-player-stage.js?v=20261219-guidefarm1');
+ // Keep the login in this closure. Only the verified island needs a
+ // reader for the class's currently enabled battle lessons.
+ if(id==='island'){
+  const {guideBattleReader}=await import('./new-player-battle.js?v=20261219-guidebattle1');
+  trial.readBattle=guideBattleReader({current:trial.current,session:sessions.read,endpoint});
+ }
+ const {openLesson}=await import('./new-player-stage.js?v=20261219-guidebattle1');
  if(trial.current())await openLesson(selected,trial);
 }
 launch().catch(()=>message('新手教學還沒載入完成，請再試一次。',true));

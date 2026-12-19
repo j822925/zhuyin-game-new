@@ -1,7 +1,7 @@
-import {destination} from './new-player-model.js?v=20261219-guidefarm1';
-import {mountHints} from './new-player-ui.js?v=20261219-guidefarm1';
+import {destination} from './new-player-model.js?v=20261219-guidebattle1';
+import {mountHints} from './new-player-ui.js?v=20261219-guidebattle1';
 import {narrateIsland} from './new-player-voice.js?v=20261219-voice1';
-import {farmDestination,guideFarm,leaveFarmLesson} from './new-player-farm.js?v=20261219-guidefarm1';
+import {farmDestination,guideFarm,leaveFarmLesson} from './new-player-farm.js?v=20261219-guidebattle1';
 
 // The authenticated guide has its own top-level document, so iPad audio, pen and
 // microphone gestures stay on the page. Never run the ordinary login or island entry here.
@@ -77,7 +77,7 @@ export async function openLesson(lesson,trial){
   await import('./adventure-boot.js?v=20261013-entry2');
   await import('./adventure-gallery-door.js?v=20261215-homeorder1');
   bindExit(id);
-  await import('./adventure-guide.bundle.js?v=20261219-guidefarm1');
+  await import('./adventure-guide.bundle.js?v=20261219-guidebattle1');
   narrateIsland(trial);
   if(trial.claimed().length===6)trial.disk.setItem('islandIntro','yes');
   return;
