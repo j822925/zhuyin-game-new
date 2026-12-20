@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 import {walkPose,shadedWalkTile,paintResidentTone} from './data/walk-retouch.js';
 import {walkAssetUrl,strideScale} from './data/walk-assets.js';
 import {walkFrame} from './adventure-animation.js';
@@ -15,7 +16,7 @@ function publishedWalkUrl(url){
   return m[1]+'?'+query+(m[3]||'');
 }
 async function decode(url){
-  const image=new Image();image.decoding='async';image.src=url;await image.decode();
+  const image=new Image();image.decoding='async';image.src=url;await decodeSceneImage(image);
   return image;
 }
 // A visit supports four people. Even four native 3200 × 2000 sheets fit
@@ -39,10 +40,10 @@ export function createWalkSheetCache(read=decode,maxBytes=100*1024*1024){
           try{im=await read(source);}catch(error){
             // A device going offline during an update may still have the
             // previous unversioned sheet in its media cache.
-            if(source===url)throw error;
+            if(source===url||error?.message==='image_timeout')throw error;
             const previous=publishedWalkUrl(url);
             if(previous!==source && previous!==url){
-              try{im=await read(previous);}catch{im=await read(url);}
+              try{im=await read(previous);}catch(previousError){if(previousError?.message==='image_timeout')throw previousError;im=await read(url);}
             }else im=await read(url);
           }
           const {naturalWidth:w,naturalHeight:h}=im;

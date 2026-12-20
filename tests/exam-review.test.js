@@ -3,6 +3,18 @@ import assert from 'node:assert/strict';
 import {playToEnd,createExamReview} from '../exam-review.js';
 class AudioFake extends EventTarget{play(){this.plays=(this.plays||0)+1;return Promise.resolve();}pause(){this.pauses=(this.pauses||0)+1;}}
 const tick=()=>new Promise(r=>setTimeout(r,0));
+test('backgrounding during the second repetition keeps the first completed listen',async()=>{
+ const audio=new AudioFake(),button={},status={};let completed=0;
+ const review=createExamReview({audio,button,status,onDone:()=>completed++});
+ review.show({index:1,audio:'test.wav'},{autoplay:false});
+ assert.equal(audio.plays,undefined);
+ void button.onclick();audio.dispatchEvent(new Event('ended'));await tick();
+ assert.equal(audio.plays,2);
+ review.interrupt();await tick();assert.equal(completed,0);
+ assert.equal(button.disabled,false);assert.match(button.textContent,/第 2 遍/);
+ void button.onclick();audio.dispatchEvent(new Event('ended'));await tick();
+ assert.equal(completed,1);review.stop();
+});
 test('play promise does not count as hearing: only ended resolves; timeout releases waiting',async()=>{
  const a=new AudioFake();let completed=false;const p=playToEnd(a,{timeoutMs:100}).then(()=>completed=true);await tick();assert.equal(completed,false);a.dispatchEvent(new Event('ended'));await p;assert.equal(completed,true);
  await assert.rejects(playToEnd(a,{timeoutMs:5}),/audio_failed/);

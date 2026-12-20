@@ -41,9 +41,11 @@ function experienceLabel(hero){
  const needed=nextXP(hero.level);
  return needed?'EXP '+hero.xp+'/'+needed:'最高等級';
 }
+import {islandFrameClock,updateData} from './adventure-frames.js';
 export function createExpedition(api){
  const dialog=document.createElement('dialog');dialog.id='expedition';dialog.setAttribute('aria-label','區域遠征');document.body.append(dialog);
- let z=null,view='field',message='',generation=0,loading=false,questionFailed=false,audio=null,raf=0,position={x:50,y:77},target=null,last=0;
+ let z=null,view='field',message='',generation=0,loading=false,questionFailed=false,audio=null,raf=0,position={x:50,y:77},target=null;
+ const frameTime=islandFrameClock();
  let motion=null,resolving=false,opening=false,saveFailed=false,exitDock=null;
  let local=false,localWon=null,actors=[],keys=new Set(),shopArrivalHeld=false,exitArrivalHeld=true;
  let steps=[],communityView=null,playerFacing=0;
@@ -238,8 +240,11 @@ export function createExpedition(api){
  window.addEventListener('blur',releaseControls);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseControls();});
  function drawPlayer(now){
-  if(!dialog.open)return;const dt=Math.min(.05,(now-last)/1000||0);last=now;
-  if(document.hidden||cards.busy||exitDock?.open||api.chapter?.busy){last=now;raf=requestAnimationFrame(drawPlayer);return;}
+  if(!dialog.open)return;
+  if(document.hidden||cards.busy||exitDock?.open||api.chapter?.busy){raf=requestAnimationFrame(drawPlayer);return;}
+  const active=target||steps.length||arrival||joystick.input.active||keys.size||resolving;
+  const dt=frameTime(now,active?60:roaming()?30:15);
+  if(!dt){raf=requestAnimationFrame(drawPlayer);return;}
   if(local&&api.scene().castAt&&now-api.scene().castAt>1050)api.scene().castAt=0;
   const cv=dialog.querySelector('.exp-player'),world=dialog.querySelector('.exp-world');
   let worldHeight=0;
@@ -349,7 +354,7 @@ export function createExpedition(api){
    const c=indoor?roomPlayerContext(cv,ground.height*worldHeight/100*200/166,globalThis.devicePixelRatio):cv.getContext('2d');
    if(!indoor)c.clearRect(0,0,180,200);
    api.scene().drawPlayer(c,api.art(),{x:90,y:192,height:166,moodTop:2,outfit:state().outfit,wand:state().wand,direction:view==='intro'?3:drawnFacing,walking:moving&&!api.scene().reduced.matches,phase:ground?.posePhase??(ground?.stride===undefined?walkPhase:ground.stride*Math.PI)});
-   dialog.dataset.playerFacing=String(playerFacing);dialog.dataset.playerX=position.x.toFixed(1);dialog.dataset.playerY=position.y.toFixed(1);
+   updateData(dialog,'playerFacing',playerFacing);updateData(dialog,'playerX',position.x.toFixed(1));updateData(dialog,'playerY',position.y.toFixed(1));
   }else if(cv&&local&&!presentation){const at=api.scene().toScreen(api.scene().player.x,api.scene().player.y);cv.style.left=at.x+'px';cv.style.top=at.y+'px';}
   raf=requestAnimationFrame(drawPlayer);
  }
@@ -504,7 +509,7 @@ export function createExpedition(api){
    area.append(boss);
   }
  }
- async function visitShop(){if(!api.openShop||local||view!=='field'||run()?.battle)return;shopArrivalHeld=true;const token=++generation;stopWalk();cancelAnimationFrame(raf);stopAudio();dialog.close();api.stop();const restore=()=>{if(token!==generation)return;dialog.showModal();view='field';last=performance.now();render();};try{if(await api.openShop(z.id,restore)===false)restore();}catch{restore();message='商店暫時沒開好，請再試一次';render();}}
+ async function visitShop(){if(!api.openShop||local||view!=='field'||run()?.battle)return;shopArrivalHeld=true;const token=++generation;stopWalk();cancelAnimationFrame(raf);stopAudio();dialog.close();api.stop();const restore=()=>{if(token!==generation)return;dialog.showModal();view='field';render();};try{if(await api.openShop(z.id,restore)===false)restore();}catch{restore();message='商店暫時沒開好，請再試一次';render();}}
  function renderIntro(){
   view='intro';render();view='intro';
   const panel=dialog.querySelector('.exp-panel'),r=run(),stats=enemyStats(z,true);

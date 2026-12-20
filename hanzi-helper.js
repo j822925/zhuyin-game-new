@@ -1,4 +1,5 @@
-import {practiceFragments} from './fragment-practice.js?v=20261201-fragments2-glow1';
+import {readGameJson,withDeadline} from './game-requests.js?v=20261220-health1';
+import {practiceFragments} from './fragment-practice.js?v=20261220-health1';
 import {classUrl,classStorageKey,currentClass} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {createHanziClient} from './hanzi-client.js?v=20261201-fragments1';
@@ -23,10 +24,12 @@ function button(label,handler){
 }
 async function dictionaryFile(file){
   if(!cache.has(file)){
-    const request=fetch('data/hanzi-helper/'+file+'.json?v='+(file==='15'||file==='20'||file==='52'?'20261217-polyphone2':'20261201-book1')).then(r=>{if(!r.ok)throw Error('dictionary');return r.json();}).catch(e=>{cache.delete(file);throw e;});
+    const request=readGameJson('data/hanzi-helper/'+file+'.json?v='+(file==='15'||file==='20'||file==='52'?'20261217-polyphone2':'20261201-book1'))
+      .catch(e=>{if(cache.get(file)===request)cache.delete(file);throw e;});
     cache.set(file,request);
+    if(cache.size>12)cache.delete(cache.keys().next().value);
   }
-  return cache.get(file);
+  const recent=cache.get(file);cache.delete(file);cache.set(file,recent);return recent;
 }
 async function ensureIndex(){
   if(index.size)return;
@@ -34,7 +37,7 @@ async function ensureIndex(){
 }
 async function loadFont(ch){
   const cp=ch.codePointAt(0),id=cp>65535?32:cp%32,family='HelperKai'+id;
-  if(!fonts.has(id))fonts.set(id,new FontFace(family,'url(data/hanzi-helper/kai/'+id+'.woff2)').load().then(face=>{document.fonts.add(face);return family;}).catch(()=>{fonts.delete(id);return '"BiauKai","DFKai-SB",serif';}));
+  if(!fonts.has(id))fonts.set(id,withDeadline(()=>new FontFace(family,'url(data/hanzi-helper/kai/'+id+'.woff2)').load(),7000).then(face=>{document.fonts.add(face);return family;}).catch(()=>{fonts.delete(id);return '"BiauKai","DFKai-SB",serif';}));
   return fonts.get(id);
 }
 async function notebook(action,data={}){
@@ -163,10 +166,11 @@ async function practice(){
   const setTraceLabel=enabled=>{$('trace').setAttribute('aria-pressed',String(enabled));$('trace').textContent=enabled?'關閉底字，自己寫':'開啟淡色底字';};
   setTraceLabel(false);
   try{
-    const {createHandwriting}=await import('./hanzi-handwriting.js?v=20261201-exam1');if(ticket!==selection)return;
+    const {createHandwriting}=await import('./hanzi-handwriting.js?v=20261220-health1');if(ticket!==selection)return;
     let ink=null,refreshSubmit=()=>{};
     const pad=createHandwriting($('board'),{traceFeedbackElement:$('feedback'),onChange:state=>{ink=state;refreshSubmit();}});board=pad;
     const reference=kind===1?await pad.load(ch):null;if(ticket!==selection)return;
+    if(kind===1&&!reference)throw Error('reference_unavailable');
     $('feedback').textContent='用手指或觸控筆，在格子裡寫字。';
     $('trace').disabled=false;$('order').disabled=false;
     refreshSubmit=practiceFragments({ch,kind,pad,client,demo,owner,belongs,current:()=>ticket===selection,ink:()=>ink,isTracing:()=>$('trace').getAttribute('aria-pressed')==='true'});
@@ -188,7 +192,7 @@ async function practice(){
       showOrder(ch,kind,rows[0][5]);
     };
     $('undo').onclick=()=>pad.undo();$('clear').onclick=()=>pad.clear();
-  }catch{if(ticket===selection)$('feedback').replaceChildren('手寫格沒有載入。',button('再試一次',practice));}
+  }catch{if(ticket===selection){leaveBoard();$('send-writing').disabled=true;$('trace').disabled=true;$('order').disabled=true;$('feedback').replaceChildren('手寫格沒有載入。',button('再試一次',practice));}}
 }
 function showOrder(ch,kind,sequence){
   const body=$('order-body');body.replaceChildren();$('order-title').textContent=ch+'的筆順';

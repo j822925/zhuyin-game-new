@@ -1,3 +1,5 @@
+import {hideIf,updateData} from './adventure-frames.js';
+const setLabel=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
 import {INTRO_STEPS,tutorialStorageKey,freshTutorialProgress,sanitizeTutorialProgress,tutorialSeen,introFinished,recordTutorialStep,eligibleTutorialFeatures,featureUnlocked,captureFarmTutorialState,farmTutorialActionCompleted,observeDecorTutorial,tutorialFurnitureChoice} from './adventure-tutorial-model.js';
 
 // The travel map only lists places already visited. Follow the village path
@@ -236,22 +238,22 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
    step.target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
   }
   if(step.target&&!step.targetRect&&(!same||old?.target!==step.target)){const r=step.target.getBoundingClientRect();if(r.top<12||r.bottom>innerHeight-12)step.target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});}
-  layer.dataset.guideStep=step.id;layer.dataset.anchored=String(!!step.target);layer.hidden=false;
-  icon.textContent=step.icon;title.textContent=step.title;text.textContent=step.text;
-  const index=INTRO_STEPS.indexOf(step.id);eyebrow.textContent=step.eyebrow||(index>=0?`棉花兔帶你玩 · ${index+1} / ${INTRO_STEPS.length}`:'新發現 · 棉花兔帶你玩');
+  updateData(layer,'guideStep',step.id);updateData(layer,'anchored',!!step.target);hideIf(layer,false);
+  setLabel(icon,step.icon);setLabel(title,step.title);setLabel(text,step.text);
+  const index=INTRO_STEPS.indexOf(step.id);setLabel(eyebrow,step.eyebrow||(index>=0?`棉花兔帶你玩 · ${index+1} / ${INTRO_STEPS.length}`:'新發現 · 棉花兔帶你玩'));
   layer.toggleAttribute('data-walk',!!step.journey);
-  places.hidden=!step.zones;
-  mapLabel.hidden=!step.zones;
+  hideIf(places,!step.zones);
+  hideIf(mapLabel,!step.zones);
   if(step.zones){
    if(!places.childElementCount)for(const z of step.zones){
     const b=node('button','',z.icon+' '+z.name);b.type='button';b.dataset.zone=z.id;
     b.onclick=()=>{journey.select(z.id);update();};places.append(b);
    }
-   for(const b of places.children)b.setAttribute('aria-pressed',String(b.dataset.zone===step.selected));
-   mapLabel.textContent=step.zones.find(z=>z.id===step.selected).name;
+   for(const b of places.children){const selected=String(b.dataset.zone===step.selected);if(b.getAttribute('aria-pressed')!==selected)b.setAttribute('aria-pressed',selected);}
+   setLabel(mapLabel,step.zones.find(z=>z.id===step.selected).name);
   }
-  next.hidden=!step.ack;next.textContent=step.ack||'繼續';skip.textContent=step.journey?'暫停教學':index>=0?'先自己玩':'先自己試';
-  prompt.hidden=!!step.ack;prompt.textContent=step.prompt||(step.waiting?(step.id==='decor-select'?'正在準備家具…':'🐟 先等等，小魚正在靠近'):'☝ 點亮框的地方試試看');
+  hideIf(next,!step.ack);setLabel(next,step.ack||'繼續');setLabel(skip,step.journey?'暫停教學':index>=0?'先自己玩':'先自己試');
+  hideIf(prompt,!!step.ack);setLabel(prompt,step.prompt||(step.waiting?(step.id==='decor-select'?'正在準備家具…':'🐟 先等等，小魚正在靠近'):'☝ 點亮框的地方試試看'));
   if(!same)card.setAttribute('aria-live','polite');position();if(!frame)frame=requestAnimationFrame(tick);
  }
  function position(){
@@ -259,10 +261,10 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
   const vv=window.visualViewport,left=vv?.offsetLeft||0,top=vv?.offsetTop||0,w=vv?.width||innerWidth,h=vv?.height||innerHeight,margin=12;
   card.style.maxWidth=Math.max(220,Math.min(active.zones&&h>w?720:360,w-margin*2))+'px';
   const r=active.targetRect?active.targetRect():active.target?.getBoundingClientRect(),cw=card.offsetWidth,ch=card.offsetHeight;
-  ring.hidden=!r||!!active.waiting;
+  let hidden=!r||!!active.waiting;
   if(r){
    const x=Math.max(left+4,r.left-6),y=Math.max(top+4,r.top-6),rw=Math.min(w-8,r.width+12),rh=Math.min(h-8,r.height+12);
-   ring.style.cssText=`left:${x}px;top:${y}px;width:${rw}px;height:${rh}px`;
+   ring.style.left=x+'px';ring.style.top=y+'px';ring.style.width=rw+'px';ring.style.height=rh+'px';
    const spaces=[{x:r.left+(r.width-cw)/2,y:r.top-ch-20,ok:r.top-ch-20>=top+margin},{x:r.left+(r.width-cw)/2,y:r.bottom+20,ok:r.bottom+20+ch<=top+h-margin},{x:r.right+20,y:r.top,ok:r.right+20+cw<=left+w-margin},{x:r.left-cw-20,y:r.top,ok:r.left-cw-20>=left+margin}];
    // Keep the furniture, the path and the purchase controls in view.
    const side=['decor-select','outside','grove-access'].includes(active.id);
@@ -283,14 +285,14 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
     // Check the ring's actual center after layout, including scroll clipping,
     // overlapping buttons, the hint card and the top layer of modal dialogs.
     const hit=doc.elementFromPoint(x+rw/2,y+rh/2);
-    ring.hidden=!!active.waiting||!enabled(active.target)||!active.target.contains(hit)||!!active.target.closest('[aria-busy="true"]');
+    hidden=!!active.waiting||!enabled(active.target)||!active.target.contains(hit)||!!active.target.closest('[aria-busy="true"]');
     ring.classList.toggle('above',y+rh>top+h-48);
-   }else ring.classList.remove('above');
+   }else if(ring.classList.contains('above'))ring.classList.remove('above');
   }else if(active.zones){
    const wide=w>h,loc=doc.getElementById('world-zone-'+active.selected);
    card.style.left=left+(wide?margin:(w-cw)/2)+'px';
    card.style.top=top+Math.max(margin,Math.min(82,h-ch-16))+'px';
-   mapLabel.hidden=!isVisible(loc);
+   hideIf(mapLabel,!isVisible(loc));
    if(!mapLabel.hidden){
     const pin=loc.getBoundingClientRect();
     mapLabel.style.left=(pin.left+pin.width/2)+'px';
@@ -304,15 +306,22 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
     mapLabel.classList.toggle('under',pin.top<top+120||(!wide&&pin.top<rect.bottom+50));
    }
   }else{card.style.left=left+(w-cw)/2+'px';card.style.top=top+Math.max(margin,(h-ch)/2)+'px';}
+  hideIf(ring,hidden);
  }
- function tick(now){frame=0;if(disposed||layer.hidden)return;position();if(now-lastCheck>180){lastCheck=now;update();}if(!frame&&!layer.hidden)frame=requestAnimationFrame(tick);}
+ let lastPosition=-Infinity;
+ function tick(now){
+  frame=0;if(disposed||layer.hidden)return;
+  if(now-lastCheck>180){lastCheck=now;lastPosition=now;update();}
+  else if(now-lastPosition>=(active?.targetRect?16:32)){lastPosition=now;position();}
+  if(!frame&&!layer.hidden)frame=requestAnimationFrame(tick);
+ }
  function update(){
   if(disposed)return;const c=context();advance(c);
   journey?.observe(c);
   clearTimeout(checkAgain);
   const combat=doc.querySelector('dialog[open][data-view="battle"],#battle-panel:not([hidden]),dialog.island-study[open]');
   const ready=c.ready&&!doc.documentElement.hasAttribute('data-adventure-boot')&&!doc.querySelector('.app-shell[inert]');
-  replay.hidden=!ready||!!combat||!!c.busy||!!c.decor?.editing||doc.hidden;
+  hideIf(replay,!ready||!!combat||!!c.busy||!!c.decor?.editing||doc.hidden);
   if(journey){
    const label=journey.paused?'繼續教學':'重看新手教學';
    if(replay.getAttribute('aria-label')!==label){
@@ -346,7 +355,7 @@ export function mountAdventureTutorial({getContext,identity,preview=false,storag
   }
   if(!modalAllows(step.target||step.host)){hide();return;}
   // On a short tablet the replay button overlaps the path confirmation.
-  if(step.id==='grove-access'||step.journey)replay.hidden=true;
+  if(step.id==='grove-access'||step.journey)hideIf(replay,true);
   visibilityRetries=0;
   show(step);
  }

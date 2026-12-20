@@ -1,3 +1,4 @@
+import {readGameJson} from './game-requests.js?v=20261220-health1';
 import {COPY_MODES} from './hanzi-copy-core.js?v=20261116-copy1';
 import {cover,phonetic} from './hanzi-covers.js?v=20261129-words1';
 export async function attachCopyEntries({host,endpoint,classId,classUrl,session,demo}){
@@ -12,10 +13,13 @@ export async function attachCopyEntries({host,endpoint,classId,classUrl,session,
   add('challenge','weekly-hanzi.html');
   add('word-challenge','word-challenge.html');
   add('classroom','hanzi-classroom.html');
+  return loadCopy();
+  async function loadCopy(){
   let status={copyReady:true,nameReady:demo};
-  if(!demo){try{const r=await fetch(new URL('/hanzi/copy/bootstrap',endpoint),{method:'POST',cache:'no-store',credentials:'omit',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.token},body:JSON.stringify({classId})});
-    if(!r.ok)throw Error();status=await r.json();
-  }catch{host.querySelector('#scope-description').textContent='書寫練習暫時無法讀取，請稍後重新整理。';return;}}
+  if(!demo){try{status=await readGameJson(new URL('/hanzi/copy/bootstrap',endpoint),{method:'POST',cache:'no-store',credentials:'omit',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.token},body:JSON.stringify({classId})});
+    if(!status)throw Error();
+  }catch{const again=document.createElement('button');again.type='button';again.textContent='書寫練習未載入，點這裡重試';again.onclick=()=>{again.remove();void loadCopy();};host.append(again);return;}}
   for(const mode of Object.keys(COPY_MODES)){if(mode!=='copy'&&!status.nameReady)continue;add(mode,'hanzi-copy.html',mode==='copy'&&!status.copyReady);}
   if(status.missingNameCharacters?.length){const p=document.createElement('p');p.textContent='我的姓名缺筆順：'+status.missingNameCharacters.join('、')+'。可到上課選字練讀音。';grid.after(p);}
+  }
 }

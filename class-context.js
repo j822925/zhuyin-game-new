@@ -5,16 +5,33 @@ export function classUrl(value,base=globalThis.location?.href||'https://example.
  const url=new URL(value,base);if(currentClass!=='main'||new URL(globalThis.location?.href||base).searchParams.has('class'))url.searchParams.set('class',currentClass);return url.href;
 }
 if(typeof document!=='undefined'){
- // Capture covers dynamically created exam/collection links without rewriting assets.
- document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(!a||a.hasAttribute('download'))return;
-  const url=new URL(a.href,location.href),base=new URL('.',location.href);
-  if(url.origin===base.origin&&url.pathname.startsWith(base.pathname)&&(!url.pathname.split('/').at(-1)||url.pathname.endsWith('.html')))a.href=classUrl(url);
- },true);
  function start(){
   if(document.documentElement.dataset.classContextReady===currentClass)return;
   document.documentElement.dataset.classContextReady=currentClass;
-  const links=()=>{const base=new URL('.',location.href);for(const a of document.querySelectorAll('a[href]')){if(a.hasAttribute('download'))continue;const u=new URL(a.href,location.href);if(u.origin===base.origin&&u.pathname.startsWith(base.pathname)&&(!u.pathname.split('/').at(-1)||u.pathname.endsWith('.html'))){const value=classUrl(u);if(a.href!==value)a.href=value;}}};
-  links();new MutationObserver(links).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['href']});
+  const base=new URL('.',location.href);
+  function link(a){
+   if(!a?.href||a.hasAttribute('download'))return;
+   const u=new URL(a.href,location.href);
+   if(u.origin!==base.origin||!u.pathname.startsWith(base.pathname))return;
+   if(!u.pathname.endsWith('/')&&!u.pathname.endsWith('.html'))return;
+   const value=classUrl(u);if(a.href!==value)a.href=value;
+  }
+  // A newly inserted link can be tapped before the observer runs.
+  document.addEventListener('click',e=>link(e.target.closest?.('a[href]')),true);
+  for(const a of document.querySelectorAll('a[href]'))link(a);
+  new MutationObserver(records=>{
+   for(const record of records){
+    if(record.type==='attributes'){
+     if(record.target.localName==='a')link(record.target);
+     continue;
+    }
+    for(const node of record.addedNodes){
+     if(node.nodeType!==1||!node.isConnected)continue;
+     if(node.localName==='a')link(node);
+     if(node.childElementCount)for(const a of node.querySelectorAll('a[href]'))link(a);
+    }
+   }
+  }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['href']});
   if(currentClass==='main')return;
   const manifest=document.querySelector('link[rel=manifest]');if(manifest&&currentClass==='grade2'&&!new URL(manifest.href).pathname.endsWith('/manifest-grade2.webmanifest'))manifest.href=new URL('manifest-grade2.webmanifest?v=20261023-exam1',import.meta.url).href;
   const banner=document.createElement('div');banner.id='class-banner';banner.setAttribute('role','status');banner.style.cssText='text-align:center;padding:8px;background:#e3eed7;color:#285548;font-weight:bold';banner.textContent='🏫 正在確認班級…';document.body.prepend(banner);

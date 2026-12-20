@@ -26,11 +26,12 @@ export function stopDialogueVoice(owner){
  const prior=active;
  if(!prior||(owner&&owner!==prior.line&&!owner.contains(prior.line)&&owner!==prior.owner))return;
  active=null;
+ clearTimeout(prior.timer);
  prior.observer.disconnect();
  if(player){player.onended=player.onerror=null;player.pause();}
  if(prior.utterance){
   prior.utterance.onend=prior.utterance.onerror=null;
-  globalThis.speechSynthesis?.cancel();
+  try{globalThis.speechSynthesis?.cancel();}catch{/* Still release the guide. */}
  }
  prior.release();
  if(prior.guide){
@@ -62,32 +63,53 @@ export function speakDialogue(line,speaker,text,{replay=false}={}){
  }
  for(let node=line;node;node=node.parentElement)observer.observe(node,{childList:true,attributes:true,attributeFilter:['open','hidden']});
  function finish(){if(active===session)stopDialogueVoice();}
+ function guard(ms,done=finish){
+  clearTimeout(session.timer);
+  session.timer=setTimeout(()=>{if(active===session)done();},ms);
+ }
  function synthesize(){
   if(active!==session)return;
   const synth=globalThis.speechSynthesis;
   if(!synth||!globalThis.SpeechSynthesisUtterance){finish();return;}
-  const utterance=new SpeechSynthesisUtterance(text);
-  const selected=nativeVoice(voice);
-  if(selected)utterance.voice=selected;
-  utterance.lang=selected?.lang||'zh-TW';utterance.rate=.88;
-  session.utterance=utterance;
-  utterance.onend=utterance.onerror=()=>{if(active===session){session.utterance=null;finish();}};
-  try{synth.speak(utterance);}catch{finish();}
+  try{
+   const utterance=new SpeechSynthesisUtterance(text);
+   const selected=nativeVoice(voice);
+   if(selected)utterance.voice=selected;
+   utterance.lang=selected?.lang||'zh-TW';utterance.rate=.88;
+   session.utterance=utterance;
+   utterance.onend=utterance.onerror=()=>{if(active===session){session.utterance=null;finish();}};
+   // iOS may omit the final callback after an interruption or route change.
+   guard(Math.min(90000,10000+text.length*500));
+   synth.speak(utterance);
+  }catch{finish();}
  }
  if(!recordedLines.has(id)||typeof Audio==='undefined'){synthesize();return;}
  const audio=media();
  audio.onended=finish;
  let failed=false;
- const fallback=()=>{if(failed||active!==session)return;failed=true;audio.onended=audio.onerror=null;synthesize();};
+ const fallback=()=>{
+  if(failed||active!==session)return;
+  failed=true;audio.onended=audio.onerror=null;audio.pause();synthesize();
+ };
  audio.onerror=fallback;
  audio.src=new URL('./assets/island-voices-v1/'+id+'.mp3',import.meta.url).href;
  function play(){
   session.retry=null;
-  audio.play().then(()=>{if(active===session)unlocked=true;},error=>{
-   if(active!==session)return;
-   if(error.name==='NotAllowedError'){if(session.guide)finish();else session.retry=play;return;}
-   if(error.name!=='AbortError')fallback();
-  });
+  guard(10000,fallback);
+  try{
+   Promise.resolve(audio.play()).then(()=>{
+    if(active!==session||failed)return;
+    unlocked=true;
+    guard(Number.isFinite(audio.duration)&&audio.duration>0?audio.duration*1000+8000:Math.min(90000,10000+text.length*500));
+   },error=>{
+    if(active!==session||failed)return;
+    if(error?.name==='NotAllowedError'){
+     if(session.guide)finish();else{session.retry=play;guard(10000);}
+     return;
+    }
+    fallback();
+   });
+  }catch{fallback();}
  }
  play();
 }

@@ -6,11 +6,26 @@ import { gradeStrokes, HANDWRITING_MODEL_VERSION, AUTOMATIC_GRADING_DEFAULTS, HA
 const dataDir = new URL('../data/hanzi-strokes/', import.meta.url);
 const read = char => JSON.parse(fs.readFileSync(new URL(`U${char.codePointAt(0).toString(16).toUpperCase()}.json`, dataDir), 'utf8'));
 const asRaw = strokes => strokes.map(s => s.map(([x, y]) => ({ x, y })));
-const allReferences = () => fs.readdirSync(dataDir).filter(f => /^U[0-9A-F]+\.json$/.test(f)).map(f => JSON.parse(fs.readFileSync(new URL(f, dataDir), 'utf8')));
+const manifest = JSON.parse(fs.readFileSync(new URL('manifest.json', dataDir), 'utf8'));
+const allReferences = () => manifest.characters.map(({character}) => read(character));
 
-test('all installed Taiwan templates reproduce as practice matches without modifying original ink', () => {
+test('every installed stroke file can grade its own strokes, including copybook-only symbols', () => {
+  const files=fs.readdirSync(dataDir).filter(f => /^U[0-9A-F]+\.json$/.test(f));
+  assert.ok(files.length>=manifest.totalCharacters);
+  for(const file of files){
+    const reference=JSON.parse(fs.readFileSync(new URL(file,dataDir),'utf8'));
+    const char=reference.character;
+    assert.equal(file,'U'+char.codePointAt(0).toString(16).toUpperCase()+'.json');
+    const result=gradeStrokes(asRaw(reference.strokes),reference,{gradingPolicy:'automatic-v1'});
+    assert.equal(result.status,'correct',char);
+  }
+});
+
+test('all curriculum templates reproduce as practice matches without modifying original ink', () => {
   const references = allReferences();
-  assert.equal(references.length, 84);
+  const bank=JSON.parse(fs.readFileSync(new URL('../data/hanzi-curriculum.json',import.meta.url),'utf8'));
+  assert.equal(references.length,84);
+  assert.deepEqual(new Set(references.map(r=>r.character)),new Set(bank.items.map(r=>r.character)));
   for (const reference of references) {
     const raw = asRaw(reference.strokes), before = JSON.stringify(raw);
     const result = gradeStrokes(raw, reference, { alternatives: references });

@@ -6,7 +6,8 @@ import {STARTERS} from './characters.js?v=20261123-starenvoys1';
 export const fragmentIcon='<img src="star-fragment.svg" width="26" height="26" alt="" style="vertical-align:middle">';
 export function fragmentSession(demo=false){
   const base=new URL('.',location.href).pathname;
-  return createStudentSession({storage:sessionStorage,key:classStorageKey('zhuyin.student-session.v1:'+base+(demo?':demo':':live'))}).read();
+  let storage;try{storage=globalThis.sessionStorage;}catch{}
+  return createStudentSession({storage,key:classStorageKey('zhuyin.student-session.v1:'+base+(demo?':demo':':live'))}).read();
 }
 export function coinClient(){
   const endpoint=['127.0.0.1','localhost'].includes(location.hostname)?location.origin:'https://zhuyin-api.j822925.workers.dev';

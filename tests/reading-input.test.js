@@ -129,3 +129,11 @@ test('unavailable selected device does not silently fall back to a virtual micro
  const h=harness({reject:{name:'OverconstrainedError'}});h.speech.start({deviceId:'removed'});await flush();
  assert.deepEqual(h.errors,['device-missing']);assert.deepEqual(h.instances[0].calls,[]);assert.equal(h.timers.size,0);
 });
+test('unavailable speech constructor allows an immediate retry without an answer',()=>{
+ let attempts=0,answered=0;const errors=[];
+ class Recognition{constructor(){if(!attempts++)throw Error('unavailable');}start(){}abort(){}}
+ const speech=createReadingSpeech({Recognition,onState:()=>{},onResult:()=>answered++,onError:code=>errors.push(code)});
+ assert.equal(speech.start(),false);assert.equal(speech.busy,false);
+ assert.equal(speech.start(),true);speech.cancel();
+ assert.equal(answered,0);assert.deepEqual(errors,['audio-capture']);
+});

@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 import {albumShape,material,collectibleCell} from './home-staging.js';
 import {adventureMediaUrl} from './adventure-media.js';
 import {effectiveTurn} from './home-spatial-model.js';
@@ -86,7 +87,7 @@ const tasks=new Map();
 function sheet(key){
  if(!tasks.has(key)){
   const img=new Image();img.src=adventureMediaUrl(key==='themes'?'assets/home-staging-v1/themes.webp':key==='cases'?'assets/home-staging-v1/cases.webp':key==='collectibles'?'assets/home-staging-v1/collectibles.webp':(['bedroom','bath'].includes(key)?'assets/home-suites-v3/':'assets/home-pieces-v2/')+key+'.webp');
-  tasks.set(key,img.decode().then(()=>img).catch(()=>{tasks.delete(key);return null;}));
+  tasks.set(key,decodeSceneImage(img).then(()=>img).catch(()=>{tasks.delete(key);return null;}));
  }
  return tasks.get(key);
 }

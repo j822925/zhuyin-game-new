@@ -26,6 +26,8 @@ if(/^[a-z][a-z0-9]{1,20}$/.test(currentClass)&&new URL(location.href).searchPara
   catch{}finally{clearTimeout(timer);if(epoch===generation){checking=false;paint();}}
  }
  const queue=()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;void check();});};
- const app=document.getElementById('app');if(app)new MutationObserver(queue).observe(app,{childList:true,subtree:true});
+ const home=document.getElementById('home');
+ if(home)new MutationObserver(queue).observe(home,{childList:true});
+ window.addEventListener('student-session-change',queue);
  window.addEventListener('pageshow',()=>void check(true));window.addEventListener('focus',()=>void check(true));queue();
 }

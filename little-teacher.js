@@ -1,4 +1,5 @@
 import {audioSource} from './audio-source.js?v=20261212-retakes1';
+import {createBattlePlayer} from './game-requests.js?v=20261220-health1';
 import {SUPPLIED_TUTOR_AUDIO} from './data/supplied-audio.js?v=20260928-all1';
 import {BASE,COMPOUNDS} from './core.js?v=20261009-accounts1';
 import {setVerticalSymbols,showSpellingTone} from './spelling-layout.js?v=20260928-all1';
@@ -17,16 +18,20 @@ export function createLittleTeacher({onReturn}){
  dialog.innerHTML=`<div class="tutor-heading"><img src="assets/performance-v1/c04e012d62f20dfd.webp" alt="小老師"><span aria-hidden="true">🎓</span></div><div class="tutor-answer"><div class="tutor-part" data-part="0"></div><span class="spelling-tone" hidden></span><div class="tutor-part" data-part="1"></div></div><p class="tutor-status" role="status"></p><div class="tutor-actions"><button class="secondary" data-tutor-replay aria-label="再聽小老師示範">🔊 ↻</button><button class="primary" data-tutor-return aria-label="蓋住答案，換我拼">🙋 ▶</button></div>`;
  document.body.append(dialog);
  const voice=new Audio(),answer=dialog.querySelector('.tutor-answer'),parts=[...dialog.querySelectorAll('[data-part]')],status=dialog.querySelector('.tutor-status');let clips=[],generation=0,step=0,timer,spokenParts=[];
- function stop(){generation++;clearTimeout(timer);voice.pause();voice.onended=null;voice.onerror=null;parts.forEach(p=>p.classList.remove('speaking'));answer.classList.remove('speaking');}
+ const player=createBattlePlayer(voice);
+ function stop(){generation++;clearTimeout(timer);player.stop();parts.forEach(p=>p.classList.remove('speaking'));answer.classList.remove('speaking');}
  async function playStep(token){
   if(token!==generation||!dialog.open)return;
   parts.forEach((p,i)=>p.classList.toggle('speaking',spokenParts[step]===i&&step<clips.length-1));answer.classList.toggle('speaking',step===clips.length-1);status.textContent=['① 👂','② 👂','③ 👂'][step];
   voice.src=audioSource(clips[step]);
-  const fail=()=>{if(token!==generation)return;stop();status.textContent='🔇 請按 🔊 重試';};
-  voice.onerror=fail;
+  const finished=await player.play();
+  if(token!==generation||!dialog.open)return;
+  if(!finished){stop();status.textContent='🔇 請按 🔊 重試';return;}
   // Start only after ended: shorten just consonant -> final by 60 ms, never overlap.
-  voice.onended=()=>{if(token!==generation)return;if(step<clips.length-1){const gap=clips.length===3&&step===0?90:150;step++;timer=setTimeout(()=>playStep(token),gap);}else{stop();status.textContent='🙋 ✨';}};
-  try{await voice.play();}catch{fail();}
+  if(step<clips.length-1){
+   const gap=clips.length===3&&step===0?90:150;
+   step++;timer=setTimeout(()=>playStep(token),gap);
+  }else{stop();status.textContent='🙋 ✨';}
  }
  function replay(){stop();step=0;playStep(generation);}
  function close(resume=true){const wasOpen=dialog.open;stop();dialog.close();if(wasOpen&&resume)onReturn();}

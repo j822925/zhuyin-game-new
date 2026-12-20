@@ -1,3 +1,5 @@
+import {withDeadline} from './game-requests.js?v=20261220-health1';
+import {decodeSceneImage} from './adventure-image.js';
 // The player's equipped look uses the same artwork in every island release.
 export function heroDetailEnabled(actor) {
  return actor?.kind === 'hero';
@@ -11,10 +13,10 @@ const lastKey=(id,skin)=>id+'/'+skin;
 async function loadLook(id,skin){
  const key=lastKey(id,skin);
  if(!/^[a-z0-9-]+\/[a-z0-9-]+$/.test(key))return null;
- const {heroRects}=await import(new URL(detailRoot+'frames.js',document.baseURI).href);
+ const {heroRects}=await withDeadline(()=>import(new URL(detailRoot+'frames.js',document.baseURI).href));
  const rects=heroRects[key];if(!rects)return null;
  const image=new Image();image.src=new URL(detailRoot+key+'.webp',document.baseURI).href;
- await image.decode();return {image,rects};
+ await decodeSceneImage(image);return {image,rects};
 }
 export function loadHeroDetail(id,skin){
  const key=lastKey(id,skin);

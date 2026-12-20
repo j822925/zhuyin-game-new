@@ -1,5 +1,6 @@
 import { gradeStrokes, HANDWRITING_MODEL_VERSION, HANDWRITING_INPUT_LIMITS } from './hanzi-stroke-core.js';
 
+import {readGameJson} from './game-requests.js?v=20261220-health1';
 const templateCache = new Map();
 const sourceBase = new URL('./data/hanzi-strokes/', import.meta.url);
 let nextInstance = 0;
@@ -7,8 +8,7 @@ let nextInstance = 0;
 async function defaultLoad(character) {
   const key = `U${character.codePointAt(0).toString(16).toUpperCase()}.json`;
   if (!templateCache.has(key)) {
-    const pending = fetch(new URL(key, sourceBase), { credentials: 'same-origin' })
-      .then(response => { if (!response.ok) throw new Error('reference-unavailable'); return response.json(); })
+    const pending = readGameJson(new URL(key, sourceBase), { credentials: 'same-origin' })
       .catch(error => { templateCache.delete(key); throw error; });
     templateCache.set(key, pending);
   }
@@ -120,7 +120,7 @@ export function createHandwriting(container, options = {}) {
   let size = 300, ratio = 1, originTime = performance.now(), demoActive = false;
   let traceGuide = null;
   let gestureSession = null;
-  let raf = 0, lastNotify = 0, demoResolve = null;
+  let raf = 0, inkFrame = 0, lastNotify = 0, demoResolve = null;
   const loadData = options.loadReference || defaultLoad;
 
   // touch-action on the canvas covers one finger. During a stroke, Safari
@@ -268,6 +268,7 @@ export function createHandwriting(container, options = {}) {
   }
 
   function render() {
+    if (inkFrame) { view.cancelAnimationFrame(inkFrame); inkFrame = 0; }
     if (destroyed) return;
     grid(ctx);
     if (traceGuide) {
@@ -296,25 +297,31 @@ export function createHandwriting(container, options = {}) {
     if (destroyed) return;
     const rect = wrapper.getBoundingClientRect();
     if (rect.width < 1) return;
+    const nextRatio = Math.min(3, Math.max(1, view.devicePixelRatio || 1));
+    if (rect.width === size && nextRatio === ratio && canvas.width === Math.round(size * ratio) &&
+        canvas.height === canvas.width && overlay.width === canvas.width && overlay.height === canvas.height) return;
     size = rect.width;
-    ratio = Math.min(3, Math.max(1, view.devicePixelRatio || 1));
-    for (const surface of [canvas, overlay]) { surface.width = Math.round(size * ratio); surface.height = Math.round(size * ratio); }
+    ratio = nextRatio;
+    const pixels = Math.round(size * ratio);
+    for (const surface of [canvas, overlay]) {
+      if (surface.width !== pixels) surface.width = pixels;
+      if (surface.height !== pixels) surface.height = pixels;
+    }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0); demoCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
     render();
     if (demoActive) stopDemo();
   }
 
-  function pointFrom(event) {
-    const rect = canvas.getBoundingClientRect();
+  function pointFrom(event, rect) {
     return { x: Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width))),
       y: Math.max(0, Math.min(1, (event.clientY - rect.top) / Math.max(1, rect.height))),
       t: Math.max(0, Math.round(performance.now() - originTime)),
       pressure: Math.max(0, Math.min(1, Number(event.pressure) || 0.5)) };
   }
 
-  function addPoint(event) {
+  function addPoint(event, rect = canvas.getBoundingClientRect()) {
     if (!activeStroke) return;
-    const point = pointFrom(event), previous = activeStroke.at(-1);
+    const point = pointFrom(event, rect), previous = activeStroke.at(-1);
     if (!previous || Math.hypot(point.x - previous.x, point.y - previous.y) >= 0.001) activeStroke.push(point);
     // Stop explicitly after recording the first over-limit point. This retained
     // evidence cannot be mistaken for a valid truncated answer after reload.
@@ -344,8 +351,12 @@ export function createHandwriting(container, options = {}) {
     if (event.pointerId !== activePointer) return;
     event.preventDefault(); event.stopPropagation();
     const events = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [];
-    for (const sample of events.length ? events : [event]) addPoint(sample);
-    render(); notify();
+    // Keep every sample for grading, but measure once per batch and paint at
+    // most once per display frame. Lifting the pen always paints immediately.
+    const rect = canvas.getBoundingClientRect();
+    for (const sample of events.length ? events : [event]) addPoint(sample, rect);
+    if (!inkFrame) inkFrame = view.requestAnimationFrame(() => { inkFrame = 0; render(); });
+    notify();
   }
 
   function finish(event, interrupted = false) {
@@ -450,6 +461,7 @@ export function createHandwriting(container, options = {}) {
       return Boolean(traceGuide);
     },
     getStrokes() { return traceGuide ? [] : copyStrokes(strokes); },
+    get strokeCount() { return traceGuide ? 0 : strokes.length; },
     restoreStrokes(raw, { inputInterrupted = false } = {}) {
       if (traceGuide) return false;
       const restored = validateRestorableStrokes(raw);
@@ -508,6 +520,7 @@ export function createHandwriting(container, options = {}) {
       });
     },
     destroy() {
+      if (inkFrame) { view.cancelAnimationFrame(inkFrame); inkFrame = 0; }
       stopInput(); stopDemo(); destroyed = true; loadVersion++;
       releaseGestures();
       view.removeEventListener('blur',pageInterrupted);

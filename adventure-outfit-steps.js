@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 import {walkFrame} from './adventure-animation.js';
 
 // Original art is four poses per direction. New half-steps share its foot anchor.
@@ -27,7 +28,7 @@ function getSheet(id,now){
       const im=new Image();
       im.decoding='async';
       im.src='assets/walk-steps-20261213/'+id+'.webp';
-      await im.decode();
+      await decodeSceneImage(im);
       const {naturalWidth:w,naturalHeight:h}=im;
       if(w>0&&h>0&&w%4===0&&h%4===0&&w*5===h*4){
         entry.image=im;

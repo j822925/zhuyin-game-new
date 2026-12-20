@@ -5,7 +5,7 @@ const extract=name=>source.match(new RegExp('(?:async )?function '+name+'\\([^]*
 function setup(selection,question){
  const slots=Object.fromEntries(['initial','final'].map(k=>[k,{text:selection[k],dataset:{blank:String(selection[k]==='')},removed:[],classList:{remove(...names){slots[k].removed.push(...names);}},replaceChildren(){this.text='';},setAttribute(k,v){this[k]=v;}}]));
  const button={},status={},ctx={selected:{...selection},spellingParts,document:{querySelector:s=>s.includes('data-slot')?slots[s.includes('initial')?'initial':'final']:{}},showSpellingTone(){},$:id=>id==='check-spelling'?button:status,
-  AbortController,rounds:[{current:question,locked:false}],active:0,session:1,audioReady:true,audio:{pause(){}},reviewAudio:{},voiceHelp:{stop(){}},tutorButton:{},practiceController:null,setAnswerEnabled(v){ctx.enabled=v;},stopPracticeReview(){}};
+  AbortController,rounds:[{current:question,locked:false}],active:0,session:1,audioReady:true,audio:{pause(){}},promptPlayer:{stop(){}},reviewAudio:{},voiceHelp:{stop(){}},tutorButton:{},practiceController:null,setAnswerEnabled(v){ctx.enabled=v;},stopPracticeReview(){}};
  vm.createContext(ctx);vm.runInContext(extract('clearWrongSpelling')+'\n'+extract('replayWrongSpelling'),ctx);return {ctx,slots,button,status};
 }
 test('clear only wrong initial or final; preserve correct value including intentional blank',()=>{

@@ -1,3 +1,4 @@
+import {readGameJson} from './game-requests.js?v=20261220-health1';
 import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {currentClass,classUrl,classStorageKey} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
@@ -30,7 +31,7 @@ async function call(op,data){
   if(!belongs())throw Error('authentication_required');
   if(!demo)return client.request(op,data);
   if(op==='word-start'){
-    if(!bank){const r=await fetch('./data/word-challenge-bank.json');if(!r.ok)throw Error('network');bank=await r.json();}
+    if(!bank){bank=await readGameJson('./data/word-challenge-bank.json');}
     trial=read(':trial');
     if(!trial||trial.id!==id){trial={...newWordRound(bank),id};save(':trial',trial);}
   }else if(trial.revision===data.revision&&trial.position<5){
@@ -123,7 +124,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)voice.stop(
 function mountHero(){mountCharacter($('hero'),hero);$('hero-name').textContent=hero.name;}
 mountHero();
 if(!demo&&owner){
-  fetch(classUrl(endpoint+'/api'),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({kind:'profile',seat:owner.seat,token:owner.token})}).then(r=>r.json()).then(p=>{
+  readGameJson(classUrl(endpoint+'/api'),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({kind:'profile',seat:owner.seat,token:owner.token})},5000).then(p=>{
     const selected=PROFILE_CHARACTERS.find(c=>c.id===p.avatar);
     if(selected&&belongs()){hero=selected;mountHero();}
   }).catch(()=>{});

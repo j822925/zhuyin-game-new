@@ -2,6 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createApiClient} from '../api-client.js';
 import {loginFeedback} from '../student-auth.js';
+test('a stalled connection or response body that ignores abort releases without resending',async()=>{
+ for(const waitForBody of [false,true]){
+  let calls=0,signal;
+  const client=createApiClient('https://example.test/',{timeoutMs:15,fetchImpl:async(_,options)=>{
+   calls++;signal=options.signal;
+   return waitForBody?{ok:true,json:()=>new Promise(()=>{})}:new Promise(()=>{});
+  }});
+  await assert.rejects(client.post({kind:'login'}),{message:'request_timeout'});
+  assert.equal(signal.aborted,true);assert.equal(calls,1);
+ }
+});
 test('登入與查詢不快取、每次網址不同；密碼只在 POST 本文',async()=>{
  const calls=[];const client=createApiClient('https://example.test/exec',{fetchImpl:async(url,options)=>{calls.push({url,options});return {ok:true,json:async()=>({ok:true})};}});
  await client.post({kind:'login',seat:'15',pin:'0042'});await client.post({kind:'login',seat:'15',pin:'0042'});await client.get({api:'config'});

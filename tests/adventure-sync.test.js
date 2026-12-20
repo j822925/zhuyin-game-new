@@ -1,5 +1,62 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {openForestSync,forestSaveKey} from '../adventure-sync.js';
 const memory=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
+function unreliableDevice(){
+ const storage=memory(),write=storage.setItem,calls=[],events=[],balances=[],key='island-test';
+ storage.setItem=(k,v)=>{if(storage.fail?.(JSON.parse(v)))throw new DOMException('full','QuotaExceededError');write(k,v);};
+ const open=()=>openForestSync({storage,key,fresh:()=>({version:1}),onStatus:(...args)=>events.push(args),onBalance:n=>balances.push(n),
+  send:d=>{
+   if(d.kind==='forest-load')return {enabled:true,revision:0,stars:30};
+   calls.push(structuredClone(d));
+   return storage.reply?.(d)??{enabled:true,revision:d.revision+1,stars:30+d.delta,state:d.state};
+  }});
+ return {storage,open,calls,events,balances,record:()=>JSON.parse(storage.getItem(key))};
+}
+test('failed operation write releases the flight and can be retried without an extra debit',async()=>{
+ const {open,storage,calls,events,record}=unreliableDevice(),a=await open();
+ storage.fail=j=>!!j.operation;
+ assert(a.save({...a.state,stars:20}));assert.equal(await a.flush(),false);
+ assert.equal(calls.length,0);assert.equal(record().dirty,true);
+ assert.deepEqual(events.at(-1),['error','storage_unavailable']);
+ storage.fail=null;
+ assert(await a.flush());assert.equal(a.busy,false);assert.equal(calls.length,1);
+ assert.equal(calls[0].delta,-10);assert.equal(record().dirty,false);
+});
+test('a confirmed payment retries only its local receipt when storage is temporarily full',async()=>{
+ const {open,storage,calls,events,balances,record}=unreliableDevice(),a=await open();
+ storage.fail=j=>!j.dirty;
+ assert(a.save({...a.state,stars:20}));assert.equal(await a.flush(),false);
+ assert.equal(record().operation.operationId,calls[0].operationId);assert(a.busy);
+ storage.fail=null;assert(await a.flush());assert.equal(calls.length,1);
+ assert.deepEqual(balances,[20]);assert.deepEqual(events.at(-1),['saved']);assert.equal(a.busy,false);
+ assert.equal(record().dirty,false);assert.equal(a.revision,1);
+});
+test('a refused local save rolls back and publish can resume when storage is available',async()=>{
+ const {open,storage,calls,events}=unreliableDevice(),a=await open();
+ storage.fail=()=>true;
+ assert.equal(a.save({...a.state,stars:20}),false);assert.equal(a.currentState.stars,30);
+ assert.equal(a.busy,false);assert.equal(calls.length,0);
+ assert.equal(await a.publish(),false);assert.deepEqual(events.at(-1),['error','storage_unavailable']);
+ storage.fail=null;assert(await a.publish());assert.equal(calls.length,1);assert.equal(calls[0].delta,0);
+});
+test('a malformed reply never discards an operation and a synchronous failure is retryable',async()=>{
+ const {open,storage,calls,record}=unreliableDevice(),a=await open();
+ storage.reply=()=>{throw Error('offline');};
+ assert(a.save({...a.state,room:'new'}));assert.equal(await a.flush(),false);
+ storage.reply=()=>({});assert.equal(await a.flush(),false);assert(record().operation);
+ storage.reply=null;assert(await a.flush());assert.equal(calls.length,3);
+ assert.equal(new Set(calls.map(c=>c.operationId)).size,1);
+});
+test('an older tab cannot erase a newer journal while a network request is finishing',async()=>{
+ const {open,storage,record}=unreliableDevice(),a=await open();
+ let resolve;
+ storage.reply=()=>new Promise(done=>{resolve=done;});
+ assert(a.save({...a.state,room:'earlier'}));const first=a.flush();
+ const other={dirty:true,revision:1,state:{room:'other',stars:30},baseStars:30};
+ storage.setItem('island-test',JSON.stringify(other));
+ resolve({enabled:true,stars:30,revision:1});
+ await first;assert.deepEqual(record(),other);
+ assert.equal(a.save({...a.state,room:'stale'}),false);assert.deepEqual(record(),other);
+});
 test('uses real balance without trial grant; pending identical operation survives lost reply/reload',async()=>{
  const storage=memory(),key=forestSaveKey('main','115001');let cloud={state:null,revision:0,stars:38,cards:['rabbit'],enabled:true},seen=new Set(),lose=true,ids=[];
  const send=async d=>{if(d.kind==='forest-load')return structuredClone(cloud);ids.push(d.operationId);if(!seen.has(d.operationId)){seen.add(d.operationId);cloud={...cloud,state:d.state,revision:d.revision+1,stars:cloud.stars+d.delta};}if(lose){lose=false;throw Error('network_error');}return structuredClone(cloud);};

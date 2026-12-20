@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 import {pieceBounds,paintPiece} from './home-piece-art.js';
 import {turnedBounds,drawTurned} from './home-furniture-turns.js';
 import {HOME_SPATIAL_ART} from './data/home-spatial-art.js';
@@ -10,7 +11,7 @@ export async function ensureSpatialArt(art,styles=[]){
  await ensurePaintedFurniture(art,styles);
  await Promise.all([...new Set([...styles,'doors','fixturesFront','fixturesSide'])].filter(key=>HOME_SPATIAL_ART[key]).map(key=>{
   if(art.spatial[key])return; if(cache.has(key))return cache.get(key);
-  const task=(async()=>{const meta=HOME_SPATIAL_ART[key],image=new Image();image.src=adventureMediaUrl(meta.src);await image.decode();art.spatial[key]={image,cells:meta.cells};})();cache.set(key,task);task.catch(()=>cache.delete(key));return task;
+  const task=(async()=>{const meta=HOME_SPATIAL_ART[key],image=new Image();image.src=adventureMediaUrl(meta.src);await decodeSceneImage(image);art.spatial[key]={image,cells:meta.cells};})();cache.set(key,task);task.catch(()=>cache.delete(key));return task;
  }));
 }
 export function spatialSprite(art,f,item={}){

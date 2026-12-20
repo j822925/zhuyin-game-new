@@ -54,7 +54,7 @@ function identity(){
  if($('return-child'))$('return-child').onclick=()=>{if(busy||pending)return;leaveTeacher().catch(e=>toast(e.message));};
  if($('logout'))$('logout').onclick=async()=>{if(busy)return;if(pending){toast('保存尚未確認，請先重試');return;}try{await api('logout',{});}catch{}resetViewSession();loginScreen();};
 }
-function resetViewSession(){loginGeneration++;readSequence++;streamController?.abort();offlineUnsubscribe?.();poller?.stop();session=null;card=null;station=null;handoffChild=null;pending=null;answers=[];cursor=0;cardFingerprint='';draftQuestionKey='';combinedOpen=false;rehearsalResetPending=null;fullEvent=null;accessDrafts={};extensionPlanning=false;$('award-dialog').close();$('unlock-dialog').close();saveTabSession(null);identity();}
+function resetViewSession(){stopQuestionAudio();spinning=false;loginGeneration++;readSequence++;streamController?.abort();offlineUnsubscribe?.();poller?.stop();session=null;card=null;station=null;handoffChild=null;pending=null;answers=[];cursor=0;cardFingerprint='';draftQuestionKey='';combinedOpen=false;rehearsalResetPending=null;fullEvent=null;accessDrafts={};extensionPlanning=false;$('award-dialog').close();$('unlock-dialog').close();saveTabSession(null);identity();}
 function showUnlock(){if(production||busy||pending||session.role!=='student')return;$('unlock-context').textContent=`${card.mode==='rehearsal'?'預演':'正式闖關'} · 學號 ${session.seat} · ${STATIONS.find(s=>s.id===station).name}`;$('unlock-error').textContent='';$('unlock-dialog').showModal();}
 async function leaveTeacher(){
  if(!handoffChild)return;try{await api('lock',{});}catch{}streamController?.abort();session=handoffChild;handoffChild=null;identity();await refresh();subscribe();
@@ -89,6 +89,7 @@ function productionLoginScreen(){
 }
 async function login(details){if(busy)return;busy=true;try{const data=await api('login',{...details,classId:homeClass,year});session=data;saveTabSession(session);station=null;identity();await refresh();subscribe();}catch(e){toast(e.message);}finally{busy=false;}}
 function renderUnavailable(message){
+ stopQuestionAudio();cardFingerprint='';draftQuestionKey='';spinning=false;answers=[];cursor=0;
  card=null;station=null;app.dataset.screen='closed';identity();
  app.innerHTML=hero()+'<section class="panel closed"><div class="big-icon">🌙</div><h2>'+modeName()+'目前無法進入</h2><p>'+escape(message)+'</p><button id="closed-refresh">↻ 重新確認</button><a class="primary preview-open" href="'+homeUrl+'">回池東探險島</a></section>';
  $('closed-refresh').onclick=()=>refresh().catch(e=>toast(e.message));startupReady();
@@ -108,7 +109,8 @@ async function refresh(){
   if(e.status===403){if(session.role==='student')renderUnavailable(e.message);else{station=null;card=null;fullEvent=null;await refresh();toast(e.message);}return;}throw e;
  }
  if(sequence!==readSequence||session!==identityAtStart||modeAtStart!==workingMode||(session.role==='student'?session.seat:target)!==seatAtStart)return;
- const fingerprint=JSON.stringify(data),changed=fingerprint!==cardFingerprint;
+ if(!data?.event||!data.attempts||data.seat!==seatAtStart||data.mode!==modeAtStart||data.event.classId!==homeClass)throw Error('闖關卡資料尚未確認，請更新進度。');
+ const fingerprint=JSON.stringify([active(data.event),data]),changed=!card||fingerprint!==cardFingerprint;
  if(card){const scopeChanged=[card.mode,card.rehearsalRound,card.seat].join(':')!==[data.mode,data.rehearsalRound,data.seat].join(':');const awardChanged=$('award-dialog').open&&(scopeChanged||JSON.stringify([card.attempts[station]?.rounds,card.attempts[station]?.award])!==JSON.stringify([data.attempts[station]?.rounds,data.attempts[station]?.award])||!active(data.event));if(scopeChanged||awardChanged){pending=null;answers=[];cursor=0;draftQuestionKey='';combinedOpen=false;listenDraftKey='';lines=[];stamp='';extensionPlanning=false;$('award-dialog').close();if(scopeChanged)toast('活動已更新，現在使用新一輪闖關卡');else toast('進度已更新，請重新確認分數與簽章');}}
  card=data;event=data.event;cardFingerprint=fingerprint;
  if(changed&&$('award-dialog').open)syncPreferredStamp();
@@ -122,14 +124,19 @@ async function subscribe(){
  catch(e){if(e.name!=='AbortError'&&session===thisSession)toast('即時接題已中斷，請按「更新進度」重新讀取');}
 }
 async function command(type,extra={}){
- if(busy)return;if(pending){toast('剛才的保存尚未確認，請先按重試');return;}busy=true;document.querySelectorAll('[data-command],#submit-answer,#draw-lesson').forEach(b=>b.disabled=true);
+ if(busy||!session||!station||!card)return;
+ if(card.seat!==(session.role==='student'?session.seat:target)||card.mode!==workingMode){toast('請先更新眼前的闖關卡。');return;}
+ if(pending){toast('剛才的保存尚未確認，請先按重試');return;}busy=true;document.querySelectorAll('[data-command],#submit-answer,#draw-lesson').forEach(b=>b.disabled=true);
  const payload={year,mode:card.mode,rehearsalRound:card.rehearsalRound,seat:session.role==='student'?session.seat:target,station,type,revision:card.attempts[station]?.revision||0,...extra,requestId:crypto.randomUUID()};pending=payload;
  try{await sendPending();}catch(e){toast(e.message);render();}finally{busy=false;}
 }
 async function sendPending(){
- if(!pending)return;try{const sent=pending;await api('command',sent);pending=null;answers=[];cursor=0;if(sent.type==='extend'){extensionPlanning=false;listenDraft=[];listenFocus=card.attempts[station]?.rounds.length||0;}if(sent.station==='listen'&&['start','listen-replan'].includes(sent.type))listenReplanning=false;if(handoffChild&&(sent.type==='select'||sent.type==='start'&&station==='read'))await leaveTeacher();else await refresh();}catch(e){if(e.status&&e.status<500){pending=null;await refresh();}throw e;}
+ if(!pending)return;readSequence++;stopQuestionAudio();
+ const sent=pending;try{await api('command',sent);if(pending!==sent)return;pending=null;answers=[];cursor=0;if(sent.type==='extend'){extensionPlanning=false;listenDraft=[];listenFocus=card.attempts[station]?.rounds.length||0;}if(sent.station==='listen'&&['start','listen-replan'].includes(sent.type))listenReplanning=false;if(handoffChild&&(sent.type==='select'||sent.type==='start'&&station==='read'))await leaveTeacher();else await refresh();}catch(e){if(pending===sent&&e.status&&e.status<500){pending=null;await refresh();}throw e;}
 }
 function render(){
+ if(!session||!event||(!card&&session.role==='student'))return;
+ if(!station||!active(event))stopQuestionAudio();
  renderContent();
  const mode=workingMode;
  app.insertAdjacentHTML('afterbegin',`<div class="mode-notice ${mode==='rehearsal'?'rehearsal':'official'}">${!active(event)?'🌙 活動目前關閉':mode==='rehearsal'?'🌱 預演第 '+event.rehearsalRound+' 輪 · 放心練習，這張卡不計入正式闖關':'🏅 正式闖關 · 這次會記在正式闖關卡'}</div>`);
@@ -148,21 +155,44 @@ function renderContent(){
  app.innerHTML=hero()+`<div class="row"><div><span class="eyebrow">${year} · 我的電子闖關卡</span><h2>${production?"冒險家":"示範冒險家"} ${escape(card.seat)}</h2></div><div class="summary"><span>已完成 <strong>${totals.complete}</strong> / 5 關</span><span>得分 <strong>${totals.total}</strong> / 100</span></div></div><div class="progress"><span style="width:${totals.complete*20}%"></span></div><div class="station-grid">${STATIONS.map((s,i)=>{const a=card.attempts[s.id];return `<section class="station"><div class="number">第 ${i+1} 關</div>${image(s.animal)}<h3>${s.name}</h3><p class="subtle">${s.short}</p>${a?.award?`<div class="earned">${image(a.award.stamp)} ${a.award.score} / 20 分</div>`:''}<button data-station="${s.id}" class="${a?.award?'':'primary'}">${a?.award?'看看我的章':a?'接著闖關 →':'到這裡闖關 →'}</button></section>`;}).join('')}</div><div class="toolbar" style="margin-top:22px"><button id="refresh">↻ 更新進度</button><button id="print-card">🖨 列印闖關卡</button></div><p class="history-note">隨時可以回來看看進度。每一枚印章，都記得你的努力。</p>`;
  app.querySelectorAll('[data-station]').forEach(b=>b.onclick=()=>{station=b.dataset.station;answers=[];render();});$('refresh').onclick=()=>refresh().then(()=>subscribe()).catch(e=>toast(e.message));$('print-card').onclick=()=>printCard();
 }
+// Until the new card is confirmed, the visible questions belong to the old
+// selection. A failed switch must never leave those controls bound to a new child.
+async function changeDesk(nextStation,nextSeat=target,mode=workingMode){
+ if(busy||pending||!session)return;
+ const owner=session,previous={station,target,card,cardFingerprint,event,fullEvent,workingMode,rosterPage,extensionPlanning};
+ busy=true;app.inert=true;app.setAttribute('aria-busy','true');stopQuestionAudio();
+ try{
+  if(mode!==workingMode){productionAdapter?.setMode(mode);workingMode=mode;rosterPage=0;card=null;}
+  station=nextStation;target=nextSeat;cardFingerprint='';extensionPlanning=false;
+  await refresh();
+  if(owner===session&&mode!==previous.workingMode){
+   const url=new URL(location.href);url.searchParams.set('mode',mode);history.replaceState(null,'',url);
+  }
+ }catch(error){
+  if(owner!==session)return;
+  if(workingMode!==previous.workingMode)productionAdapter?.setMode(previous.workingMode);
+  ({station,target,card,cardFingerprint,event,fullEvent,workingMode,rosterPage,extensionPlanning}=previous);
+  if($('target'))$('target').value=target;
+  toast(error.message||'讀取失敗，請再試一次。');
+ }finally{
+  busy=false;app.inert=false;app.removeAttribute('aria-busy');
+ }
+}
 async function switchWorkingMode(mode){
- if(busy||pending||mode===workingMode)return;workingMode=mode;productionAdapter?.setMode(mode);const url=new URL(location.href);url.searchParams.set('mode',mode);history.replaceState(null,'',url);station=null;card=null;cardFingerprint='';extensionPlanning=false;rosterPage=0;await refresh();
+ if(mode!==workingMode)await changeDesk(null,target,mode);
 }
 async function saveAccess(button){
  if(session.role!=='organizer'){toast('請由活動管理老師操作');return;}
  if(busy)return;busy=true;button.disabled=true;const draft=accessDraft();
  try{const config=await api('configure',{year,revision:draft.revision,mode:workingMode,actionCount:draft.actionCount,access:{[workingMode]:{enabled:draft.enabled,allStudents:draft.allStudents,seats:[...draft.seats],startsAt:draft.startsAt,endsAt:draft.endsAt}}});fullEvent=config;delete accessDrafts[workingMode];for(const draft of Object.values(accessDrafts)){draft.revision=config.revision;draft.actionCount=config.actionCount;}toast(modeName()+'設定已保存');await refresh();}
- catch(e){toast(e.message);if(e.status===409){accessDrafts={};await refresh();}}
+ catch(e){toast(e.message);if(e.status===409){accessDrafts={};await refresh().catch(error=>toast(error.message));}}
  finally{busy=false;if(button.isConnected)button.disabled=false;}
 }
 function renderTeacherDesk(){
  app.dataset.screen='teacher-desk';const ready=active(event)&&seatsForTeacher().length>0;
  app.innerHTML='<div class="settings-heading"><h1>關主桌</h1><div class="mode-switch" aria-label="選擇闖關模式">'+['rehearsal','official'].map(mode=>'<button type="button" data-working-mode="'+mode+'" class="'+(workingMode===mode?'selected':'')+'" aria-pressed="'+(workingMode===mode)+'">'+(mode==='rehearsal'?'🌱 預演':'🏅 正式闖關')+'</button>').join('')+'</div></div><section class="panel settings-panel" data-panel="teacher-stations"><h2>請選擇要操作的關卡</h2><p class="subtle">'+(ready?'進入後先確認學生，再選題、評分與簽章。':modeName()+'目前未開放或沒有可操作的學生，請活動管理老師確認。')+'</p><div class="station-grid teacher-station-grid">'+permittedStations().map(s=>'<button type="button" data-station="'+s.id+'" class="station-choice" '+(ready?'':'disabled')+'>'+image(s.animal)+'<strong>'+s.name+'</strong><span>'+s.short+'</span></button>').join('')+'</div><p class="subtle">登入一次即可連續操作；先聲奪人也可直接在關主的大屏作答。</p><button id="teacher-desk-refresh">↻ 更新活動與學生</button></section>';
  app.querySelectorAll('[data-working-mode]').forEach(b=>b.onclick=()=>switchWorkingMode(b.dataset.workingMode).catch(e=>toast(e.message)));
- app.querySelectorAll('[data-station]').forEach(b=>b.onclick=async()=>{if(busy||pending)return;station=b.dataset.station;cardFingerprint='';await refresh();});
+ app.querySelectorAll('[data-station]').forEach(b=>b.onclick=()=>changeDesk(b.dataset.station));
  $('teacher-desk-refresh').onclick=()=>refresh().catch(e=>toast(e.message));
 }
 function renderSettings(){
@@ -175,7 +205,7 @@ function renderSettings(){
  if(settingsTab==='stations'){
   const ready=seatsForTeacher().length>0&&active(event);
   section.innerHTML='<h2>'+modeName()+' · 請選擇這次負責的關卡</h2><p class="subtle">'+(ready?'進入後先確認學生，再選題、評分與簽章。':'先在活動設定開啟本模式，並於開放對象選擇學生。')+'</p><div class="station-grid teacher-station-grid">'+STATIONS.map(s=>'<button data-station="'+s.id+'" class="station-choice" '+(ready?'':'disabled')+'>'+image(s.animal)+'<strong>'+s.name+'</strong><span>'+s.short+'</span></button>').join('')+'</div><p class="subtle">關主登入一次即可連續操作；先聲奪人也可直接在關主的大屏作答。</p>';
-  app.querySelectorAll('[data-station]').forEach(b=>b.onclick=async()=>{if(busy||pending)return;station=b.dataset.station;cardFingerprint='';await refresh();});return;
+  app.querySelectorAll('[data-station]').forEach(b=>b.onclick=()=>changeDesk(b.dataset.station));return;
  }
  if(settingsTab==='reset'){
   const allowed=workingMode==='rehearsal'&&active(event);
@@ -197,14 +227,14 @@ function toLocal(value){if(!value)return '';const d=new Date(value);return new D
 function fromLocal(value){return value?new Date(value).valueOf():null;}
 function renderStation(){
  app.dataset.screen='station';app.dataset.station=station;app.dataset.role=session.role;
- {const a=card.attempts[station],r=a?.rounds[a.index],nextKey=JSON.stringify([card.mode,card.rehearsalRound,card.seat,station,a?.index,r?.selected,!!r?.result,r?.result?.tries]);if(nextKey!==draftQuestionKey){draftQuestionKey=nextKey;answers=r?.result?.completed===false?[...r.result.answer]:[];cursor=r?.result?.completed===false?r.result.wrongCharacterIndices?.[0]||0:0;combinedOpen=false;spellingCategory='initial';}}
+ {const a=card.attempts[station],r=a?.rounds[a.index],nextKey=JSON.stringify([card.mode,card.rehearsalRound,card.seat,station,a?.index,r?.selected,r?.options?.[r.selected]?.id,r?.options?.[r.selected]?.text,!!r?.result,r?.result?.tries]);if(nextKey!==draftQuestionKey){stopQuestionAudio();draftQuestionKey=nextKey;answers=r?.result?.completed===false?[...r.result.answer]:[];cursor=r?.result?.completed===false?r.result.wrongCharacterIndices?.[0]||0:0;combinedOpen=false;spellingCategory='initial';}}
  const s=STATIONS.find(s=>s.id===station),a=card.attempts[station],teacher=session.role!=='student',round=a?.rounds[a.index];
  const controls=handoffChild?`<div class="handoff-notice">🔒 關主接手中 · ${escape(card.seat)} · ${s.name}<small>只操作眼前這位孩子；選好題目後會交回孩子作答。</small></div>`:teacher?`<section class="panel teacher-controls"><label>目前學生<select id="target">${seatsForTeacher().map(v=>`<option ${target===v?'selected':''}>${escape(v)}</option>`).join('')}</select></label><label>關主關卡<select id="station-select">${permittedStations().map(v=>`<option value="${v.id}" ${station===v.id?'selected':''}>${v.name}</option>`).join('')}</select></label><div><span class="eyebrow">關主操作畫面</span><p class="subtle">先確認學生，再選題與簽章</p></div></section>`:'';
  app.innerHTML=`<div class="toolbar"><button id="back" class="quiet">← ${handoffChild?'交回孩子':teacher&&session.role==='organizer'?'活動設定':teacher?'關主桌':'我的闖關卡'}</button><button id="refresh">↻ 更新進度</button>${!production&&!teacher&&!a?.award?'<button id="unlock-teacher">🔒 請關主操作</button>':''}${pending?'<button id="retry" class="primary">重試剛才的保存</button>':''}</div>${controls}
  <div class="station-head">${image(s.animal)}<div><span class="eyebrow">第 ${STATIONS.indexOf(s)+1} 關 · ${teacher?'關主操作':'孩子作答'} · ${station==='tone'?(teacher?'大屏共用作答':'iPad／大屏'):production&&teacher?'關主的 iPad':station==='spell'&&teacher&&!handoffChild?'關主的 iPad':'孩子的 iPad'}</span><h1>${s.name}</h1><p class="subtle">${s.description}</p></div></div><section class="panel question-panel"><div class="row question-progress"><span class="pill">🎒 ${escape(card.seat)}</span>${a?`<span>${station==='listen'?'已評 '+a.rounds.filter(r=>r.result).length+' / '+a.rounds.length+' 題':'第 '+(a.index+1)+' / '+a.rounds.length+' 題'}</span>`:''}${teacher&&a?.preferredStamp&&!a.award?`<span class="preferred-stamp-preview" role="status">孩子想選：${image(a.preferredStamp)}${escape(stampById(a.preferredStamp)?.name)}</span>`:''}</div><div id="question" class="question-area"></div></section>`;
  $('question').dataset.panel=station+'-'+(!a?'start':round?.result?'result':teacher?(round?.selected===null?'choose':'waiting'):'answer');
- $('back').onclick=()=>{if(pending)return;if(handoffChild){leaveTeacher().catch(e=>toast(e.message));return;}station=null;answers=[];extensionPlanning=false;if(session.role!=='student')refresh().catch(e=>toast(e.message));else render();};$('refresh').onclick=()=>refresh().then(()=>subscribe()).catch(e=>toast(e.message));if($('unlock-teacher'))$('unlock-teacher').onclick=showUnlock;if($('retry'))$('retry').onclick=async()=>{if(busy)return;busy=true;try{await sendPending();toast('已確認保存');}catch(e){toast(e.message);}finally{busy=false;}};
- if(teacher&&!handoffChild){$('target').onchange=async()=>{if(busy||pending){$('target').value=target;toast('請先重試剛才的保存');return;}target=$('target').value;pending=null;answers=[];await refresh();};$('station-select').onchange=()=>{if(busy||pending){$('station-select').value=station;toast('請先完成眼前的保存');return;}station=$('station-select').value;answers=[];extensionPlanning=false;render();};}
+ $('back').onclick=()=>{if(busy||pending)return;if(handoffChild){leaveTeacher().catch(e=>toast(e.message));return;}if(session.role!=='student')return changeDesk(null);station=null;answers=[];extensionPlanning=false;render();};$('refresh').onclick=()=>refresh().then(()=>subscribe()).catch(e=>toast(e.message));if($('unlock-teacher'))$('unlock-teacher').onclick=showUnlock;if($('retry'))$('retry').onclick=async()=>{if(busy||!pending)return;busy=true;try{await sendPending();if(card&&session)toast('已確認保存');}catch(e){toast(e.message);}finally{busy=false;if(!pending&&$('retry'))render();}};
+ if(teacher&&!handoffChild){$('target').onchange=async()=>{if(busy||pending){$('target').value=target;toast('請先重試剛才的保存');return;}const seat=$('target').value;$('target').value=target;await changeDesk(station,seat);if($('target'))$('target').value=target;};$('station-select').onchange=()=>{if(busy||pending){$('station-select').value=station;toast('請先完成眼前的保存');return;}station=$('station-select').value;answers=[];extensionPlanning=false;render();};}
  if(a?.award){renderAward(a.award);return;}
  if(completeAttempt(a)&&!teacher){renderStudentStamp(a);return;}
  if(completeAttempt(a)&&teacher&&station!=='listen'){if(station==='tone'&&toneStampChoosingKey===toneCompletionKey())renderStudentStamp(a);else renderCompletion(a);return;}
@@ -270,10 +300,24 @@ function renderListeningPlan(a){
  if($('cancel-extend'))$('cancel-extend').onclick=()=>{extensionPlanning=false;listenDraft=[];renderCompletion(a);};
 }
 let questionAudio=null;
-function playQuestionAudio(q){if(!q.audioUrl){toast('請關主朗讀這個詞語');return;}questionAudio?.pause();questionAudio=new Audio(production?new URL(q.audioUrl,'https://j822925.github.io/zhuyin-game-new/').href:q.audioUrl);questionAudio.play().catch(()=>toast('音檔未能播放，請關主朗讀這個詞語'));}
+function stopQuestionAudio(){
+ const previous=questionAudio;questionAudio=null;
+ if(!previous)return;
+ previous.onerror=previous.onended=null;previous.pause();previous.removeAttribute('src');previous.load();
+}
+function playQuestionAudio(q){
+ stopQuestionAudio();
+ if(!q.audioUrl){toast('請關主朗讀這個詞語');return;}
+ const sound=questionAudio=new Audio(production?new URL(q.audioUrl,'https://j822925.github.io/zhuyin-game-new/').href:q.audioUrl);
+ const fail=()=>{if(questionAudio===sound){stopQuestionAudio();toast('音檔未能播放，請關主朗讀這個詞語');}};
+ sound.onerror=fail;sound.onended=()=>{if(questionAudio===sound)stopQuestionAudio();};
+ try{sound.play()?.catch(fail);}catch{fail();}
+}
+window.addEventListener('pagehide',stopQuestionAudio);
 function renderTone(q){
  $('question').dataset.panel='tone';
- if(answers.length!==[...q.text].length)answers=Array(q.text.length).fill(null);
+ const length=[...q.text].length;
+ if(answers.length!==length)answers=Array(length).fill(null);
  $('question').innerHTML=`${retryNotice()}<button id="play-audio" class="quiet">🔊 再聽一次</button><p class="subtle">${retryResult()?'橘框的字再想想，改好後送出。':card.attempts.tone.tonePolicy==='surface'?'請選實際聽到的聲調':'請選每個字原本的聲調'}</p><div class="tone-words">${[...q.text].map((c,i)=>`<div class="tone-character${retryCharacter(i)}"><div class="tone-char">${escape(c)}</div><div class="tone-options">${TONES.map(t=>`<button data-char="${i}" data-tone="${t.value}" aria-label="${escape(c)}的${t.name}" class="${answers[i]===t.value?'selected':''}">${t.mark}</button>`).join('')}</div></div>`).join('')}</div><div class="actions"><button id="submit-answer" class="primary" ${answers.some(v=>v===null)?'disabled':''}>${retryResult()?'再試一次 →':'選好了，送出 →'}</button></div>`;
  if(session.role!=='student')$('question').insertAdjacentHTML('afterbegin','<p class="shared-tone-hint">👆 孩子可以直接點大屏，也可以用自己的平板作答</p>');
  $('play-audio').onclick=()=>playQuestionAudio(q);
@@ -281,7 +325,8 @@ function renderTone(q){
 }
 function renderSpelling(q){
  $('question').dataset.panel='spell';
- if(answers.length!==q.text.length)answers=Array(q.text.length).fill('');
+ const length=[...q.text].length;
+ if(answers.length!==length)answers=Array(length).fill('');
  const categories=[['initial','聲符',INITIALS],['final','韻符',FINALS],['combined','結合韻',COMBINED],['tone','聲調',TONES]],current=categories.find(v=>v[0]===spellingCategory)||categories[0];
  const pieces=current[0]==='tone'?TONES.map(t=>'<button data-tone-piece="'+t.value+'" aria-label="'+t.name+'">'+t.mark+'<small>'+t.name+'</small></button>').join(''):current[2].map(v=>'<button data-piece="'+v+'" data-part="'+(current[0]==='initial'?'initial':'final')+'">'+v+'</button>').join('');
  $('question').innerHTML=retryNotice()+'<div class="spelling-wordline"><strong>'+escape(q.text)+'</strong><span>正在拼第 '+(cursor+1)+' 個字</span><button type="button" id="spell-audio" class="quiet">🔊 聽詞語</button></div><div class="syllable-list">'+[...q.text].map((c,i)=>'<button data-syllable="'+i+'" class="'+(i===cursor?'selected':'')+retryCharacter(i)+'" aria-label="拼出'+escape(c)+(retryCharacter(i)?'，請再試一次':'')+'"><small>'+escape(c)+'</small><span>'+ (escape(answers[i])||'＿')+'</span></button>').join('')+'</div><div class="helper"><nav class="screen-tabs" aria-label="拼音積木分類">'+categories.map(([id,label])=>'<button type="button" data-helper-category="'+id+'" class="'+(current[0]===id?'selected':'')+'" aria-pressed="'+(current[0]===id)+'">'+label+'</button>').join('')+'</nav><div class="helper-pieces '+(current[0]==='tone'?'tone-pieces':'')+'" data-category="'+current[0]+'">'+pieces+'</div></div><div class="actions spell-actions"><button id="clear-syllable" class="quiet">⌫ 清除此字</button><button id="next-syllable" '+(cursor>=q.text.length-1?'disabled':'')+'>下一個字 →</button><button id="submit-answer" class="primary" '+(answers.some(v=>!v)?'disabled':'')+'>'+(retryResult()?'再試一次 →':'拼好了，送出 →')+'</button></div>';
@@ -296,7 +341,7 @@ function renderWheel(){
  const used=new Set(card.attempts.read.rounds.filter(r=>r.result).map(r=>Number(r.options[r.selected]?.lesson)||Number(r.options[r.selected]?.text?.match(/[0-9]+/)?.[0])));
  $('question').dataset.panel='read-wheel';
  $('question').innerHTML=`<h2>九課幸運輪</h2><p>從尚未讀過的課次中抽一課，點一下開始！</p><div class="wheel ${spinning?'spinning':''}">${Array.from({length:9},(_,i)=>`<span style="--i:${i}" class="${used.has(i+1)?'used-lesson':''}" aria-label="第${i+1}課${used.has(i+1)?'已抽過':''}">${i+1}</span>`).join('')}</div><button id="draw-lesson" class="primary" ${spinning?'disabled':''}>🎡 ${spinning?'轉呀轉…':'轉一轉，抽一課'}</button>`;
- $('draw-lesson').onclick=async()=>{if(busy||spinning)return;spinning=true;renderWheel();const start=Date.now();await command('draw');setTimeout(()=>{spinning=false;render();},Math.max(0,1300-(Date.now()-start)));};
+ $('draw-lesson').onclick=async()=>{if(busy||spinning)return;spinning=true;renderWheel();const start=Date.now(),owner=session;await command('draw');setTimeout(()=>{if(owner!==session)return;spinning=false;if(station==='read'&&card)render();},Math.max(0,1300-(Date.now()-start)));};
 }
 function signatureSvg(value){return `<svg class="signature-view" viewBox="0 0 400 120" aria-label="關主手寫簽名">${value.map(line=>`<polyline fill="none" stroke="#294b45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${line.map(([x,y])=>`${x*400},${y*120}`).join(' ')}"/>`).join('')}</svg>`;}
 function renderAward(award){
@@ -353,14 +398,14 @@ function printCard(){
 systemSetup().catch(()=>window.dispatchEvent(new Event('annual-load-error')));
 async function systemSetup(){
  $('home-link').onclick=e=>{if(pending){e.preventDefault();toast('保存尚未確認，請先重試原本的保存');}};
- if(previewAdapter||production)document.querySelector('.brand').onclick=async e=>{e.preventDefault();if(busy||pending)return;if(handoffChild)await leaveTeacher();station=null;answers=[];if(session&&session.role!=='student')await refresh();else if(session&&card)render();else if(session)await refresh();else loginScreen();};
+ if(previewAdapter||production)document.querySelector('.brand').onclick=async e=>{e.preventDefault();if(busy||pending)return;try{if(handoffChild)await leaveTeacher();if(session&&session.role!=='student')return changeDesk(null);station=null;answers=[];if(session&&card)render();else if(session)await refresh();else loginScreen();}catch(error){toast(error.message);}};
  $('cancel-unlock').onclick=()=>{if(!busy)$('unlock-dialog').close();};$('unlock-dialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  $('confirm-unlock').onclick=async()=>{if(production||busy)return;busy=true;$('confirm-unlock').disabled=true;try{const grant=await api('unlock',{year,mode:card.mode,rehearsalRound:card.rehearsalRound,station});handoffChild=session;target=session.seat;streamController?.abort();session=grant;$('unlock-dialog').close();await refresh();subscribe();}catch(e){$('unlock-error').textContent=e.message;}finally{busy=false;$('confirm-unlock').disabled=false;}};
  $('close-award').onclick=()=>{if(pending){toast('保存尚未確認，請先重試原本的簽章');return;}if(!busy)$('award-dialog').close();};$('award-dialog').addEventListener('cancel',e=>{if(busy||pending)e.preventDefault();});$('award-dialog').addEventListener('close',()=>{if(session&&card&&station)render();});$('clear-signature').onclick=()=>{if(busy||pending)return;lines=[];drawCanvas();};
  document.querySelectorAll('[data-sign-panel]').forEach(b=>b.onclick=()=>{if(!busy&&!pending)showSignPanel(b.dataset.signPanel);});
  $('award-next').onclick=()=>{if(!busy&&!pending)awardNext();};$('award-previous').onclick=()=>{if(!busy&&!pending)showAwardStep(1);};
  $('award-form').onsubmit=async e=>{e.preventDefault();if(busy)return;if(awardStep!==2){awardNext();return;}const award={score:Number($('award-score').value),stamp,signature:structuredClone(lines),note:$('award-note').value};busy=true;$('save-award').disabled=true;
-  try{const payload=pending?.type==='award'?pending:{year,mode:card.mode,rehearsalRound:card.rehearsalRound,seat:target,station,type:'award',revision:card.attempts[station].revision,requestId:crypto.randomUUID(),award};pending=payload;await api('command',payload);pending=null;$('award-dialog').close();if(handoffChild)await leaveTeacher();else await refresh();toast('印章、分數和簽名已保存');}catch(err){$('award-error').textContent=err.message;if(err.status&&err.status<500)pending=null;$('award-form').querySelectorAll('input,textarea,[data-stamp],[data-score],[data-sign-panel],#award-next,#award-previous,#clear-signature').forEach(b=>b.disabled=!!pending);$('save-award').textContent=pending?'重試確認剛才的保存':'確認分數，蓋章保存';if(err.status===409)await refresh();}finally{busy=false;$('save-award').disabled=false;if($('award-dialog').open)syncPreferredStamp();}};
+  try{const payload=pending?.type==='award'?pending:{year,mode:card.mode,rehearsalRound:card.rehearsalRound,seat:target,station,type:'award',revision:card.attempts[station].revision,requestId:crypto.randomUUID(),award};pending=payload;await api('command',payload);pending=null;$('award-dialog').close();if(handoffChild)await leaveTeacher();else await refresh();toast('印章、分數和簽名已保存');}catch(err){$('award-error').textContent=err.message;if(err.status&&err.status<500)pending=null;$('award-form').querySelectorAll('input,textarea,[data-stamp],[data-score],[data-sign-panel],#award-next,#award-previous,#clear-signature').forEach(b=>b.disabled=!!pending);$('save-award').textContent=pending?'重試確認剛才的保存':'確認分數，蓋章保存';if(err.status===409)await refresh().catch(e=>toast(e.message));}finally{busy=false;$('save-award').disabled=false;if($('award-dialog').open)syncPreferredStamp();}};
  if(production){
   document.querySelector('.preview-note').textContent='年度注音闖關 · 預演與正式成績分開保存';
   $('confirm-unlock').hidden=true;
@@ -368,12 +413,19 @@ async function systemSetup(){
   try{
    const bootController=new AbortController(),bootMessage='登入準備逾時，請確認網路後按「重新載入」再試。';let bootTimer;
    try{
-    const ready=await Promise.race([(async()=>{const helpers=await import('./annual-challenge-production.js?v=20261202-annual2');if(bootController.signal.aborted)throw Error(bootMessage);const adapter=await helpers.createProductionAdapter({year,signal:bootController.signal,onExpired:()=>{resetViewSession();loginScreen();toast('關主登入已到期，請重新登入');}});if(bootController.signal.aborted)throw Error(bootMessage);return {helpers,adapter};})(),new Promise((resolve,reject)=>{bootTimer=setTimeout(()=>{bootController.abort();reject(Error(bootMessage));},15000);})]);
+    const ready=await Promise.race([(async()=>{const helpers=await import('./annual-challenge-production.js?v=20261220-health1');if(bootController.signal.aborted)throw Error(bootMessage);const adapter=await helpers.createProductionAdapter({year,signal:bootController.signal,onExpired:()=>{resetViewSession();loginScreen();toast('關主登入已到期，請重新登入');}});if(bootController.signal.aborted)throw Error(bootMessage);return {helpers,adapter};})(),new Promise((resolve,reject)=>{bootTimer=setTimeout(()=>{bootController.abort();reject(Error(bootMessage));},15000);})]);
     liveHelpers=ready.helpers;productionAdapter=ready.adapter;
    }finally{clearTimeout(bootTimer);}
    poller=liveHelpers.createStationPoller({read:refresh,eligible:()=>!!session&&!!station&&active(event)&&!busy&&!pending&&!spinning&&document.visibilityState==='visible'&&navigator.onLine!==false,onError:(error,count)=>{if(count===1)toast(error.message);}});
-   const resume=()=>{if(session&&document.visibilityState==='visible'&&navigator.onLine!==false&&!busy)refresh().catch(error=>toast(error.message));poller.wake();};
-   document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);
+   let resuming=false;
+   const resume=()=>{
+    if(document.visibilityState!=='visible'||navigator.onLine===false){poller.stop();stopQuestionAudio();return;}
+    if(!session)return;
+    if(station&&active(event)){poller.start();poller.wake();return;}
+    if(resuming||busy||pending)return;
+    resuming=true;refresh().catch(error=>toast(error.message)).finally(()=>{resuming=false;});
+   };
+   document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);window.addEventListener('offline',()=>poller.stop());
    window.addEventListener('pagehide',()=>{poller.stop();if(productionAdapter.teacher)void productionAdapter.logout();});
    window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
    try{session=await productionAdapter.restore();}catch(error){toast(liveHelpers.annualError(error));}

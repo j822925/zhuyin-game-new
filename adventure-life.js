@@ -1,3 +1,4 @@
+import {hideIf,updateData} from './adventure-frames.js';
 import {ensureHomeArt} from './adventure-home-art.js';
 import {commitLifeChange} from './adventure-life-transaction.js';
 import {completeAction} from './adventure-action-feedback.js';
@@ -125,16 +126,37 @@ export function createLife(api){
  }
  function position(now){const s=scene();if(!s)return;let changed=false;for(const [id,e]of s.farmEffects||[]){if(farmProgress(e,now)<1)continue;s.farmEffects.delete(id);if(s.area==='farm')completeAction(e.type,{detail:e.type==='harvest'?CROPS[e.crop].name+' +'+CROP_HARVEST_YIELD:e.type==='water'?'👂 → ✅ 70% → 🧺':undefined});if(e.type==='grow'){const p=state().life.plots[id];if(p?.plantId===e.plantId&&p.ready&&!p.growthSeen){p.growthSeen=true;changed=true;}}}if(changed)save();
  const fishEffect=s.fishingEffect;if(s.fishingView&&fishEffect&&!fishEffect.feedbackDone&&now-fishEffect.start>=fishEffect.duration){fishEffect.feedbackDone=true;completeAction(fishEffect.type==='reel'?'fish':'cast',{detail:fishEffect.fish?FISH[fishEffect.fish].name+' +1':undefined});}
- if(!dialog.open&&!s.farmEffects?.size)s.farmFocus=null;if(!s.fishingView)$('world').dataset.fishing='idle';
- $('world').dataset.farmEffect=[...(s.farmEffects?.values()||[])].map(e=>e.type).join(',');
- const blocked=api.blocked();for(const [id,x,y,visible]of [['pond-sign',925,570,s.area==='forest'],['farm-sign',450,678,s.area==='forest'],['farm-exit',625,746,s.area==='farm']]){const el=$(id),at=s.toScreen(x,y);const edge=id==='farm-exit';el.style.left=(edge?Math.max(44,Math.min(s.width-44,at.x)):at.x)+'px';el.style.top=(edge?Math.max(150,Math.min(s.height-110,at.y)):at.y)+'px';el.hidden=!visible||blocked||(!edge&&(at.x<40||at.x>s.width-40||at.y<145||at.y>s.height-100));}
- FARM_PLOTS.forEach(p=>{const el=$('farm-plot-'+p.id),at=s.toScreen(p.x,p.y+20);el.style.left=at.x+'px';el.style.top=at.y+'px';el.hidden=s.area!=='farm'||blocked||at.x<35||at.x>s.width-35||at.y<140||at.y>s.height-140;const planted=state().life.plots[p.id],stage=plotStage(planted);el.textContent=stage==='empty'?'＋':stage==='seed'?'💧':stage==='growing'?'♫':'🧺';el.dataset.ready=String(stage==='ready');el.setAttribute('aria-label',`田裡第 ${p.id+1} 處：${stage==='empty'?'播種':stage==='seed'?'澆水':stage==='growing'?'玩關卡':'採收'}`);});
+ if(!dialog.open&&!s.farmEffects?.size)s.farmFocus=null;if(!s.fishingView)updateData($('world'),'fishing','idle');
+ updateData($('world'),'farmEffect',s.farmEffects?.size?[...s.farmEffects.values()].map(e=>e.type).join(','):'');
+ const blocked=api.blocked();
+ for(const [id,x,y,visible]of [['pond-sign',925,570,s.area==='forest'],['farm-sign',450,678,s.area==='forest'],['farm-exit',625,746,s.area==='farm']]){
+  const el=$(id);
+  if(!visible){hideIf(el,true);continue;}
+  const at=s.toScreen(x,y),edge=id==='farm-exit';
+  // Offscreen entrance coordinates tell the guide which way to move the stick.
+  hideIf(el,blocked||!edge&&(at.x<40||at.x>s.width-40||at.y<145||at.y>s.height-100));
+  el.style.left=(edge?Math.max(44,Math.min(s.width-44,at.x)):at.x)+'px';
+  el.style.top=(edge?Math.max(150,Math.min(s.height-110,at.y)):at.y)+'px';
+ }
+ for(const p of FARM_PLOTS){
+  const el=$('farm-plot-'+p.id);
+  if(s.area!=='farm'||blocked){hideIf(el,true);continue;}
+  const at=s.toScreen(p.x,p.y+20);
+  if(hideIf(el,at.x<35||at.x>s.width-35||at.y<140||at.y>s.height-140))continue;
+  el.style.left=at.x+'px';el.style.top=at.y+'px';
+  const stage=plotStage(state().life.plots[p.id]);
+  if(el.dataset.plotStage===stage)continue;
+  el.dataset.plotStage=stage;
+  el.textContent=stage==='empty'?'＋':stage==='seed'?'💧':stage==='growing'?'♫':'🧺';
+  updateData(el,'ready',stage==='ready');
+  el.setAttribute('aria-label',`田裡第 ${p.id+1} 處：${stage==='empty'?'播種':stage==='seed'?'澆水':stage==='growing'?'玩關卡':'採收'}`);
+ }
  // On a direct return the tutorial can mount before the first field frame.
  if(guideAwaitingPlots&&s.area==='farm'&&!blocked&&FARM_PLOTS.some(p=>!$('farm-plot-'+p.id).hidden)){
   guideAwaitingPlots=false;
   document.dispatchEvent(new Event('adventure-ui-ready'));
  }
- if(now-lastTick<200)return;lastTick=now;if(!dialog.open)return;if(mode==='pond'){const stage=fishingStage(state().life.fishing,s.fishingEffect,now);$('world').dataset.fishing=stage;if(stage!==lastStage)render();}else if(mode==='plot'){const p=state().life.plots[plotId],stage=plotStage(p);if(stage!==lastStage)render();}
+ if(now-lastTick<200)return;lastTick=now;if(!dialog.open)return;if(mode==='pond'){const stage=fishingStage(state().life.fishing,s.fishingEffect,now);updateData($('world'),'fishing',stage);if(stage!==lastStage)render();}else if(mode==='plot'){const p=state().life.plots[plotId],stage=plotStage(p);if(stage!==lastStage)render();}
  }
  $('pond-sign').onclick=()=>visit('pond');$('farm-sign').onclick=()=>visit('farm');$('farm-exit').onclick=()=>{if(api.blocked())return;api.switchArea('forest');};
  for(const p of FARM_PLOTS){const b=document.createElement('button');b.id='farm-plot-'+p.id;b.className='plot-hotspot';b.hidden=true;b.onclick=()=>plot(p.id);$('map-stage').append(b);}

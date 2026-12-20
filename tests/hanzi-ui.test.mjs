@@ -18,7 +18,7 @@ const screenshotDirectory = process.env.HANZI_SCREENSHOT_DIR || path.join(root, 
 
 async function state(page, offline = true) {
   return page.evaluate(offline => {
-    const key = Object.keys(sessionStorage).find(key => key.includes('hanzi.round.') && (!offline || key.startsWith('hanzi.offline.')));
+    const key = Object.keys(sessionStorage).find(key => key.includes('hanzi.round.') && !key.includes(':exams:') && (!offline || key.startsWith('hanzi.offline.')));
     return key ? JSON.parse(sessionStorage.getItem(key)) : null;
   }, offline);
 }
@@ -89,14 +89,26 @@ test('unmodified student app completes a real fixture assignment, exam and idemp
   try {
     const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
     const errors = [], external = [], apiStatuses = [];
+    let submittedExam;
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url());
       if (url.origin !== origin) { external.push(url.href); await route.abort(); return; }
       if (url.pathname === '/hanzi-fixture/session') { await route.fulfill({ contentType: 'application/json', body: JSON.stringify(fixture.student) }); return; }
       if (url.pathname === '/api') { await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ avatar: 'rabbit', nickname: '本機測試夥伴' }) }); return; }
+      // This in-memory fixture predates copy lessons and exam history.
+      // Replay only a successful response from this student's actual exam submit.
+      if(url.pathname==='/hanzi/copy/bootstrap'){await route.fulfill({json:{nameReady:false,copyReady:false}});return;}
+      if(url.pathname==='/hanzi/exam-results'){
+        const requestId=request.postDataJSON().examId;
+        if(!submittedExam||requestId!=='ui-exam'||submittedExam.examId!==requestId||submittedExam.seat!==fixture.student.seat){
+          await route.fulfill({status:404,json:{code:'no_result'}});return;
+        }
+        await route.fulfill({json:{run:submittedExam}});return;
+      }
       if (url.pathname.startsWith('/hanzi/')) {
         const response = await fixture.api.fetch(new Request(url.href, { method: request.method(), headers: request.headers(), body: request.postData() }), fixture.env);
+        if(url.pathname==='/hanzi/exam-submit'&&response.ok)submittedExam=(await response.clone().json()).run;
         apiStatuses.push({ path: url.pathname, status: response.status });
         await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) }); return;
       }
@@ -107,11 +119,11 @@ test('unmodified student app completes a real fixture assignment, exam and idemp
     });
     await page.goto(origin + '/hanzi.html?fixture=1');
     await page.locator('#entry').waitFor({ state: 'visible' });
-    assert.equal(await page.locator('#identity').textContent(), fixture.student.seat + ' 號');
+    page.setDefaultTimeout(12000);
+    assert.match(await page.locator('#preview-note').textContent(), /虛構學生/);
     assert.equal(await page.locator('#hero-name').textContent(), '本機測試夥伴');
-    await page.locator('#tasks-button').click();
-    await page.locator('#task-list .task-card').first().waitFor();
-    await page.locator('#task-list .task-card').filter({ hasText: '瀏覽器測試作業' }).getByRole('button').click();
+    const taskLink=id=>origin+'/hanzi.html?fixture=1&task='+id;
+    await page.goto(taskLink('ui-assignment'));
     await page.locator('#play').waitFor({ state: 'visible' });
     await page.waitForFunction(() => {
       const monster = document.querySelector('.monster-canvas'), hero = document.querySelector('#hero canvas');
@@ -128,6 +140,8 @@ test('unmodified student app completes a real fixture assignment, exam and idemp
       assert.equal(drawing.opacity, 1, selector); assert.ok(drawing.width > 50 && drawing.opaque > 100, selector + JSON.stringify(drawing));
     }
     let saved = await state(page, false);
+    assert.equal(saved.activeTask.id,'ui-assignment');
+    assert.equal(saved.activeTask.title,'瀏覽器測試作業');
     await chooseReading(page, splitBopomofo(saved.round.questions[0].bopomofo));
     await page.locator('#submit').click(); await page.locator('#next').click();
     await page.waitForFunction(() => !document.querySelector('#again').disabled);
@@ -135,13 +149,14 @@ test('unmodified student app completes a real fixture assignment, exam and idemp
     assert.match(await page.locator('#save-status').textContent(), /紀錄已儲存/);
     const homework = fixture.sqlite.prepare("SELECT result FROM hanzi_runs WHERE assignment_id='ui-assignment'").get();
     assert.equal(JSON.parse(homework.result).correct, 1);
-    await page.locator('#again').click(); await page.locator('#tasks-button').click();
-    const homeworkCard = page.locator('#task-list .task-card').filter({ hasText: '瀏覽器測試作業' });
-    await homeworkCard.waitFor(); assert.equal(await homeworkCard.getByRole('button').isDisabled(), true);
-    assert.match(await homeworkCard.textContent(), /已完成 1 \/ 1 回/);
-    await page.locator('#task-list .task-card').filter({ hasText: '瀏覽器測試小考' }).getByRole('button').click();
+    const submissionCount=fixture.sqlite.prepare("SELECT COUNT(*) AS n FROM hanzi_runs WHERE assignment_id='ui-assignment'");
+    assert.equal(submissionCount.get().n,1);
+    await page.locator('#again').click();
+    await page.goto(taskLink('ui-exam'));
     await page.locator('#play').waitFor({ state: 'visible' });
     saved = await state(page, false);
+    assert.equal(saved.activeTask.id,'ui-exam');
+    assert.equal(saved.activeTask.title,'瀏覽器測試小考');
     await chooseReading(page, splitBopomofo(saved.round.questions[0].bopomofo));
     await page.locator('#submit').click(); await page.locator('#next').click();
     await page.waitForFunction(() => !document.querySelector('#again').disabled);
@@ -149,8 +164,9 @@ test('unmodified student app completes a real fixture assignment, exam and idemp
     await page.waitForFunction(() => document.querySelector('#card-reward').textContent.includes('已加入收藏'));
     assert.equal(fixture.sqlite.prepare('SELECT COUNT(*) AS count FROM hanzi_card_ownership').get().count, 1);
     assert.equal(fixture.sqlite.prepare('SELECT character FROM hanzi_card_ownership').get().character, rewardId);
-    await page.locator('#again').click(); await page.locator('#tasks-button').click();
-    await page.locator('#task-list .task-card').filter({ hasText: '瀏覽器測試小考' }).getByRole('button', { name: '查看成績與卡片' }).click();
+    await page.locator('#again').click();
+    assert.equal(submittedExam?.examId,'ui-exam');assert.equal(submittedExam?.seat,fixture.student.seat);
+    await page.goto(taskLink('ui-exam'));
     await page.locator('#result').waitFor({ state: 'visible' });
     await page.locator('#card-reward').getByRole('button', { name: /領取小考卡片/ }).click();
     await page.waitForFunction(() => document.querySelector('#card-reward').textContent.includes('已加入收藏'));

@@ -1,5 +1,5 @@
 import {optimizedImage} from './data/portrait-thumbnails.js?v=20261123-starenvoys1';
-import './asset-cache.js?v=20260928-all1';
+import './asset-cache.js?v=20261220-health1';
 import {STAR_CARDS,starCardName} from './data/star-cards.js?v=20261123-starenvoys1';
 import {starEgg,createStarPrize} from './star-prize.js?v=20261123-starenvoys1';
 import {within} from './reward-request.js?v=20260928-all1';
@@ -18,10 +18,10 @@ export function createStarCollection({root,request}){
  }
  function lock(on){busy=on;refresh.disabled=on;tickets.querySelectorAll('button').forEach(b=>b.disabled=on);}
  async function load(){if(busy)return;const v=++version;lock(true);try{const out=await request({kind:'star-list'});if(v===version){render(out);if(out.tickets.length&&out.owned.length<out.total)tickets.scrollIntoView({block:'start'});}}catch{status.textContent='收藏讀取失敗，請重新讀取；若登入過期，請回上一頁重新登入。';}finally{lock(false);}}
- async function draw(examId){if(busy)return;lock(true);prize??=createStarPrize();prize.start();reveal.hidden=true;status.textContent='正在確認滿分資格與保存獎品…';let saved=false;
-  try{const out=await request({kind:'star-draw',examId});if(out.complete){prize.message('已集滿本期星使，這次資格已保留。');}else{const c=STAR_CARDS.find(x=>x.id===out.character);if(!c)throw Error('unknown_card');saved=true;reveal.hidden=false;reveal.replaceChildren(el('h3','🎉 '+starCardName(c)),imageCard(c),el('p','已保存到你的收藏！'));await prize.reveal(c);}
+ async function draw(examId){if(busy)return;lock(true);reveal.hidden=true;status.textContent='正在確認滿分資格與保存獎品…';let saved=false;
+  try{prize??=createStarPrize();prize.start();const out=await request({kind:'star-draw',examId});if(out.complete){prize.message('已集滿本期星使，這次資格已保留。');}else{const c=STAR_CARDS.find(x=>x.id===out.character);if(!c)throw Error('unknown_card');saved=true;reveal.hidden=false;reveal.replaceChildren(el('h3','🎉 '+starCardName(c)),imageCard(c),el('p','已保存到你的收藏！'));await prize.reveal(c);}
    try{render(await request({kind:'star-list'}));}catch{status.textContent=saved?'角色已保存！收藏清單暫時讀取失敗，請按重新讀取確認。':'收藏清單暫時讀取失敗，請重新讀取確認資格。';}
-  }catch{status.textContent='連線尚未確認。請按重新讀取；若已領到會出現在收藏，未領到可再按同一場抽卡，不會重複扣資格。';prize.message('📶 尚未確認抽卡結果。請回到收藏，按重新讀取確認。');}finally{lock(false);}
+  }catch{status.textContent='連線尚未確認。請按重新讀取；若已領到會出現在收藏，未領到可再按同一場抽卡，不會重複扣資格。';prize?.message('📶 尚未確認抽卡結果。請回到收藏，按重新讀取確認。');}finally{lock(false);}
  }
  refresh.onclick=load;return {load};
 }

@@ -1,3 +1,5 @@
+import {decodeSceneImage} from './adventure-image.js';
+import {measuredCells} from './data/adventure-atlas-cells.js';
 import {homeHeight} from './home-floor-space.js';
 import {drawSeatedPlayer} from './home-seats.js';
 import {drawHomeRest,drawHomePlay} from './adventure-rest-art.js';
@@ -22,8 +24,11 @@ function ellipse(c,x,y,rx,ry,color){c.fillStyle=color;c.beginPath();c.ellipse(x,
 function line(c,points,color,width){c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();}
 export function star(c,x,y,r,color,rotation=0){c.save();c.translate(x,y);c.rotate(rotation);c.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,d=i%2?r*.46:r;i?c.lineTo(Math.cos(a)*d,Math.sin(a)*d):c.moveTo(Math.cos(a)*d,Math.sin(a)*d);}c.closePath();c.fillStyle=color;c.fill();c.restore();}
 export async function loadAtlas(src,columns,boundaries,{adaptiveRows=false}={}){
-  const image=new Image();image.src=mediaUrl(src);await image.decode();
+  const url=mediaUrl(src),image=new Image();image.src=url;await decodeSceneImage(image);
+  const measured=measuredCells(url,image,columns,boundaries,adaptiveRows);
+  if(measured)return {image,cells:measured};
   const scan=document.createElement('canvas');scan.width=image.width;scan.height=image.height;
+  try{
   const ctx=scan.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
   const pixels=ctx.getImageData(0,0,image.width,image.height).data;
   const rows=boundaries.map(v=>Math.round(v*image.height));
@@ -55,6 +60,7 @@ export async function loadAtlas(src,columns,boundaries,{adaptiveRows=false}={}){
     cells.push(best);
   }
   return {image,cells};
+  }finally{scan.width=scan.height=1;}
 }
 export async function loadArt(){
   const [rabbit,forest,furniture,walk,sideWalk,frontBackWalk,life,fish,terrain,seedling,cooking]=await Promise.all([
@@ -74,7 +80,9 @@ export async function loadArt(){
   // Register full lower-body poses at the collar, keeping a shared head.
   // Never resize or rotate individual limbs.
   for(const atlas of [rabbit,walk,sideWalk,frontBackWalk]){
+  if(atlas.cells.every(s=>s.neck!==undefined))continue;
   const scan=document.createElement('canvas');scan.width=atlas.image.width;scan.height=atlas.image.height;
+  try{
   const ctx=scan.getContext('2d',{willReadFrequently:true});ctx.drawImage(atlas.image,0,0);
   const pixels=ctx.getImageData(0,0,scan.width,scan.height).data;
   for(const s of atlas.cells){
@@ -88,6 +96,7 @@ export async function loadArt(){
     for(let yy=0;yy<neck;yy++)for(let xx=0;xx<s.w;xx++)if(pixels[((s.y+yy)*scan.width+s.x+xx)*4+3]>150){left=Math.min(left,xx);right=Math.max(right,xx);}
     s.neck=neck;s.neckCenter=neckCenter;s.headWidth=right-left+1;s.headCenter=(left+right)/2;
   }
+  }finally{scan.width=scan.height=1;}
   }
   return {rabbit,forest,furniture,walk,sideWalk,frontBackWalk,life,fish,terrain,seedling,cooking};
 }
@@ -161,7 +170,7 @@ export function drawDoll(canvas,art,options){
   const pose={x:canvas.width*.5,y:canvas.height*.94,height:canvas.height*.88,walking:false,...options};
   if(clothingCharacter(options.outfit)){
     if(drawClothing(c,art,pose))return;
-    return ensureClothingArt(options.outfit).then(()=>{if(dollRequests.get(canvas)===request){c.clearRect(0,0,canvas.width,canvas.height);drawClothing(c,art,pose);}}).catch(()=>{if(dollRequests.get(canvas)===request){c.fillStyle='#536c50';c.font='16px sans-serif';c.fillText('圖片待載入',8,canvas.height/2);}});
+    return ensureClothingArt(options.outfit).then(()=>{if(dollRequests.get(canvas)===request){c.clearRect(0,0,canvas.width,canvas.height);drawClothing(c,art,pose);}}).catch(()=>{if(dollRequests.get(canvas)===request){c.fillStyle='#536c50';c.font='16px sans-serif';c.fillText('圖片待載入',8,canvas.height/2);}return false;});
   }
   drawRabbit(c,art,pose);
 }
@@ -172,7 +181,18 @@ export class ForestScene{
     this.canvas=canvas;this.c=canvas.getContext('2d');this.art=art;this.ground=art.terrain.village;this.roomGround=createRoomGround();this.area='forest';this.editing=false;this.placement=null;this.player={...SPAWN,direction:0,moving:false,phase:0};
     this.monster={...MONSTER_HOME,visible:true,hp:3,direction:0,phase:0,moving:false,wait:1.1,route:[]};this.camera={x:0,y:0,scale:1};this.marker=null;this.castAt=0;this.last=0;this.reduced=matchMedia('(prefers-reduced-motion: reduce)');
   }
-  resize(){const rect=this.canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);const w=Math.round(rect.width*dpr),h=Math.round(rect.height*dpr);if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}this.width=rect.width;this.height=rect.height;this.dpr=dpr;}
+  resize(){
+    const dpr=Math.min(devicePixelRatio||1,2);
+    if(!this.sizeObserver&&typeof ResizeObserver!=='undefined'){
+      this.sizeObserver=new ResizeObserver(()=>{this.needsResize=true;});
+      this.sizeObserver.observe(this.canvas);
+    }
+    if(this.sizeObserver&&!this.needsResize&&this.width&&this.height&&this.dpr===dpr)return;
+    const rect=this.canvas.getBoundingClientRect();
+    const w=Math.round(rect.width*dpr),h=Math.round(rect.height*dpr);
+    if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
+    this.width=rect.width;this.height=rect.height;this.dpr=dpr;this.needsResize=false;
+  }
   toWorld(x,y){const r=this.canvas.getBoundingClientRect(),cam=this.camera;return {x:(x-r.left)/cam.scale+cam.x,y:(y-r.top)/cam.scale+cam.y};}
   toScreen(x,y){return {x:(x-this.camera.x)*this.camera.scale,y:(y-this.camera.y)*this.camera.scale};}
   render(now,state,battle){
@@ -211,7 +231,11 @@ export class ForestScene{
       if(view){Object.assign(view,bounded);if(view.free)Object.assign(this.camera,bounded);}
     }
     if(this.wasDining!==!!this.dining){this.camera.x=desired.x;this.camera.y=desired.y;this.wasDining=!!this.dining;}
-    this.camera.scale=scale;for(const axis of ['x','y'])this.camera[axis]=Math.abs(desired[axis]-this.camera[axis])<.1?desired[axis]:this.camera[axis]+(desired[axis]-this.camera[axis])*(this.reduced.matches?1:.13);
+    // Preserve the old 60 Hz easing over real time at lower idle frame rates.
+    const frames=this.last?Math.max(0,Math.min(6,(now-this.last)*.06)):1;
+    this.last=now;
+    const follow=this.reduced.matches?1:1-Math.pow(.87,frames);
+    this.camera.scale=scale;for(const axis of ['x','y'])this.camera[axis]=Math.abs(desired[axis]-this.camera[axis])<.1?desired[axis]:this.camera[axis]+(desired[axis]-this.camera[axis])*follow;
     if(this.area==='island')Object.assign(this.camera,islandCamera(this.camera,this.width,this.height));
 
     if(this.area==='farm'){this.camera.x=Math.max(0,Math.min(WORLD.width-viewW,this.camera.x));this.camera.y=Math.max(0,Math.min(WORLD.height-viewH,this.camera.y));}

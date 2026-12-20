@@ -10,6 +10,7 @@ import {ZONES} from '../data/adventure-zones.js';
 import {ZONE_SHOPS} from '../data/zone-shops.js';
 import {SHOP_ROOMS} from '../data/adventure-shop-rooms.js';
 import {empressBattleLayout,empressHeight} from '../adventure-battle-layout.js';
+import {QUESTS} from '../adventure-chapter-model.js';
 
 test('every resident, guardian and shopkeeper has a cast voice and the catalog ships complete',()=>{
  for(const z of ZONES){
@@ -19,9 +20,20 @@ test('every resident, guardian and shopkeeper has a cast voice and the catalog s
    assert(recordedLines.has(cueId(dialogueVoice(n.resident),invitationReply(outcome,z.level))));
  }
  for(const shop of [...ZONE_SHOPS,...Object.values(SHOP_ROOMS)])assert(dialogueCast.has(shop.owner),shop.owner);
- const cues=islandVoiceLines();
- assert.deepEqual(recordedLines,new Set(cues.map(c=>c.id)));
- for(const {id} of cues){
+ const cues=islandVoiceLines(),current=new Set(cues.map(c=>c.id));
+ // The nine rewritten Baisha fog errands use the device voice for both
+ // their guardian and narrator. Never play the retired story over new text.
+ const device=new Set(QUESTS.flatMap(q=>{
+  const voice=dialogueVoice(ZONES.find(z=>z.id===q.id).boss);
+  return [cueId(voice,q.request),cueId(voice,q.ending),cueId(dialogueVoice(''),q.ending)];
+ }));
+ assert.equal(device.size,24);
+ assert.deepEqual(new Set([...current].filter(id=>!recordedLines.has(id))),device);
+ const retired=new Set('f-15riw4b f-1e0dq1f f-1gdfys8 f-1k8p64c f-1ncq3uc f-1ou1v9m f-1snbnc6 f-1wz3sa4 f-93mfaj f-9risq f-owst1a f-yb2k4a m-120tmq m-148agia m-15riw4b m-15u8k5c m-178k4cy m-1e0dq1f m-1gdfys8 m-1ou1v9m m-1snbnc6 m-9risq m-jdp1ea m-o2v0a2'.split(' '));
+ assert.deepEqual(new Set([...recordedLines].filter(id=>!current.has(id))),retired);
+ assert.equal(recordedLines.size,235);
+ assert.equal(current.size,235);
+ for(const id of recordedLines){
   const buf=readFileSync(new URL('../assets/island-voices-v1/'+id+'.mp3',import.meta.url));
   assert(buf.length>1000 && (buf.toString('ascii',0,3)==='ID3'||buf[0]===255),id);
  }

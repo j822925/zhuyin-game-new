@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 import {walkingPose} from './adventure-walking-pose.js';
 import {drawIslandLandscape} from './adventure-island-sea.js';
 import {mapFollowers} from './adventure-party-art.js';
@@ -18,7 +19,7 @@ export async function ensureExplorationArt(art,area){
    if(art.exploration[key])return;
    if(!jobs.has(key)){
      const image=new Image();image.src=url;
-     const ready=image.decode().then(()=>{art.exploration[key]=image;}).finally(()=>jobs.delete(key));
+     const ready=decodeSceneImage(image).then(()=>{art.exploration[key]=image;}).finally(()=>jobs.delete(key));
      jobs.set(key,ready);
    }
    return jobs.get(key);

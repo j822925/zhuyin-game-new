@@ -4,7 +4,7 @@ import {createReadingFarm} from '../reading-farm.js';
 import {readingLaunchPlan} from '../reading-launch.js';
 import {freshState} from '../adventure-model.js';
 const clone=x=>JSON.parse(JSON.stringify(x));
-const memory=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)};};
+const memory=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
 const round=(correct=5)=>({kind:'round',mode:'reading',seat:'115901',roundId:'test-round-0001',total:5,mistakes:5-correct,results:Array.from({length:5},(_,i)=>({firstCorrect:i<correct}))});
 function fixture(cls='main'){
  const state=freshState();state.life.farmUnlocked=true;state.life.learningOwner=JSON.stringify([cls,'live','115901']);
@@ -46,6 +46,31 @@ test('unconfirmed or three correct never matures; four correct qualifies',async(
 test('lost save reply resumes across reload with identical operation and no duplicate growth or star delta',async()=>{
  const f=fixture(),b=f.make(),p=round();await b.begin(p);f.failOnce();await assert.rejects(b.complete(p,{confirmed:true}),/network_error/);
  assert.equal(f.remote.revision,8);const out=await f.make().complete(p,{confirmed:true});assert.equal(out.grown,1);assert.equal(f.remote.revision,8);assert.equal(f.calls.filter(c=>c.kind==='forest-save').length,2);
+});
+test('after a saved reading grade only the original plant operation needs to be retried',async()=>{
+ const f=fixture(),b=f.make(),p={...round(),farmReading:1};
+ await b.begin(p);f.failOnce();
+ let count=0;
+ const send=async()=>{count++;return {saved:true,awards:[{stars:2}]};};
+ await assert.rejects(b.deliver(p,send),/farm_save_pending/);
+ assert.equal(b.hasScore(p),true);assert.equal(f.remote.revision,8);
+ const {saved,farm}=await b.deliver(p,send);
+ assert.equal(count,1);assert.equal(saved.awards[0].stars,2);assert.equal(farm.grown,1);
+ assert.equal(f.remote.revision,8);assert.equal(b.has(p),true);
+ b.acknowledge(p);assert.equal(b.hasScore(p),false);assert.equal(b.has(p),false);
+});
+test('a lost reading ticket cannot start another crop or leave the saved score stuck',async()=>{
+ const f=fixture(),b=f.make(),p={...round(),farmReading:1};
+ await assert.rejects(b.deliver(p,()=>({saved:false})),/unconfirmed/);
+ assert.equal(b.hasScore(p),false);
+ const result=await b.deliver(p,()=>({saved:true}));
+ assert.equal(result.farm.status,'missing');assert.equal(result.farm.grown,0);
+ assert.equal(f.calls.length,0);
+});
+test('older practice records can still be delivered without a Safari farm id',async()=>{
+ const b=fixture().make();
+ const result=await b.deliver({...round(),roundId:'old'},()=>({saved:true}));
+ assert.equal(result.farm,null);assert.equal(result.saved.saved,true);
 });
 test('concurrent save is reloaded and unrelated changes survive',async()=>{
  const f=fixture(),b=f.make(),p=round();await b.begin(p);f.conflictOnce();assert.equal((await b.complete(p,{confirmed:true})).grown,1);assert.deepEqual(f.remote.state.futureField,{keep:'new concurrent change'});

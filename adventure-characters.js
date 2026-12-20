@@ -125,7 +125,7 @@ export async function loadWalker(id){
       atlas={...atlas,poseImages:Object.fromEntries(role.walk.registeredPosePatches.map(p=>[p.index,image]))};
     }
     return {role,atlas,rows,registration,side,front,regions,cycle,humanFront,full,sideLayers,intactSide,backCycle,frontCycle,appearance,bearSide};
-  }).catch(error=>{cache.delete(id);throw error;});
+  }).catch(error=>{if(cache.get(id)===pending)cache.delete(id);throw error;});
   cache.set(id,pending);
   // Bound decoded images for mobile devices. Existing scene keeps its own ref.
   if(cache.size>5)cache.delete(cache.keys().next().value);

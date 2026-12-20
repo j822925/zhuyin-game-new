@@ -118,20 +118,22 @@ async function finishRound(f,{start=0,wrongAt=-1}={}){const s=await f.draft(),to
 
 test('six real pages grow only their own crop after saved complete receipts; first answers, iPad layout and resume are preserved',{timeout:180000},async()=>{
  const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
- try{for(const lesson of Object.values(LESSON_CROPS).map(c=>c.lesson)){
+ // The existing copy tickets are still valid after peanut and taro moved to listening and spelling.
+ const lessonFor=([id,c])=>({peanut:'hanzi-copy',taro:'name-copy'})[id]??c.lesson;
+ try{for(const lesson of Object.entries(LESSON_CROPS).map(lessonFor)){
   const f=await fixture(browser,lesson,{classId:lesson==='name-copy'?'grade2':'main'});
   try{
    await enter(f);assert.deepEqual(grown(await f.read()),[]);assert(await f.page.locator('#farm-learning-return').isHidden(),'farm banner must not cover the writing area');
    await nextAnswer(f,{wrong:lesson==='arithmetic'});
    // Resume does not create another start ticket or erase the first-answer result.
    const starts=f.calls.filter(c=>c.endsWith('/start')||c.endsWith('practice-start')).length;
-   await f.page.reload();if(f.f!=='copy')await f.page.locator('#resume').click();await f.page.locator(f.f==='copy'?'#practice':'#play').waitFor({state:'visible'});assert.equal((await f.draft()).index,1);
+   await f.page.reload();if(f.f==='arithmetic')await f.page.locator('#resume').click();await f.page.locator(f.f==='copy'?'#practice':'#play').waitFor({state:'visible'});assert.equal((await f.draft()).index,1);
    assert.equal(f.calls.filter(c=>c.endsWith('/start')||c.endsWith('practice-start')).length,starts);
    f.setReject(true);
    await finishRound(f,{start:1});
    const retry=f.f==='copy'?'#retry':'#retry-save';await f.page.locator(retry).waitFor({state:'visible'});assert.deepEqual(grown(await f.read()),[]);f.setReject(false);await f.page.locator(retry).click();
    await f.page.locator('#farm-result-return').waitFor({state:'visible'});
-   const expected=Object.keys(LESSON_CROPS).find(id=>LESSON_CROPS[id].lesson===lesson);assert.deepEqual(grown(await f.read()),[expected]);assert.equal((await f.read()).stars,51);
+   const expected=Object.keys(LESSON_CROPS).find(id=>lessonFor([id,LESSON_CROPS[id]])===lesson);assert.deepEqual(grown(await f.read()),[expected]);assert.equal((await f.read()).stars,51);
    const back=new URL(await f.page.locator('#farm-result-return').getAttribute('href'));assert.equal(back.searchParams.get('class'),f.classId);assert.equal(back.searchParams.get('returnFarm'),'1');
    assert(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(f.errors,[]);assert.deepEqual(f.outside,[]);
    if(lesson==='arithmetic')assert.match(await f.page.locator('#result-score').textContent(),/4 \/ 5/);

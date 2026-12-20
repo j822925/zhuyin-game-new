@@ -1,4 +1,4 @@
-import {beginFarmRound,settleFarmRound,farmRoundScore,CROP_ACCURACY} from './adventure-life-model.js';
+import {beginFarmRound,settleFarmRound,farmRoundScore,CROP_ACCURACY} from './farm-rounds.js';
 
 // Safari and the installed iPad app do not share a reliable local save or tab.
 // Use the existing authenticated forest API, never an account/token in a URL.
@@ -9,6 +9,7 @@ export function createReadingFarm({href,storage,request,uuid=()=>crypto.randomUU
  const key=p=>'zhuyin.reading-farm.v1:'+JSON.stringify([classId,String(p.seat),p.roundId]);
  const owner=p=>JSON.stringify([classId,'live',String(p.seat)]);
  const valid=p=>p?.mode==='reading'&&/^\d{1,6}$/.test(String(p.seat))&&typeof p.roundId==='string'&&/^[-a-zA-Z0-9]{8,80}$/.test(p.roundId);
+ const confirmedScores=new Map();
  function read(p){try{return JSON.parse(storage.getItem(key(p))||'null');}catch{return null;}}
  function write(p,value){try{storage.setItem(key(p),JSON.stringify(value));}catch{throw Error('farm_storage');}}
  async function send(p,data){const r=await request({...data,seat:p.seat});if(!r||r.error)throw Error(r?.error||'farm_response');return r;}
@@ -26,6 +27,32 @@ export function createReadingFarm({href,storage,request,uuid=()=>crypto.randomUU
    write(p,{ticket});return true;
   },
   has(p){return valid(p)&&read(p)?.ticket?.owner===owner(p);},
+  hasScore(p){return valid(p)&&confirmedScores.has(key(p));},
+  async deliver(p,submitScore){
+   if(!valid(p)&&p?.farmReading===1)throw Error('farm_identity');
+   const id=key(p);
+   const saved=confirmedScores.get(id)??await submitScore(p);
+   if(saved?.saved!==true)throw Error(saved?.error||'unconfirmed');
+   let farm=null;
+   if(p.farmReading===1||this.has(p)){
+    confirmedScores.set(id,saved);
+    try{
+     // Storage access being denied is recoverable. A confirmed absence of the
+     // original planting ticket cannot be repaired by crediting today's crop.
+     const raw=storage.getItem(id);
+     farm=raw==null?{status:'missing',grown:0}:await this.complete(p,{confirmed:true});
+    }catch{throw Error('farm_save_pending');}
+   }
+   return {saved,farm};
+  },
+  acknowledge(p){
+   if(!valid(p))return;
+   confirmedScores.delete(key(p));
+   const journal=read(p);
+   if(journal?.ticket?.owner===owner(p)&&journal.result&&!journal.operation){
+    try{storage.removeItem(key(p));}catch{/* A completed receipt is harmless on reload. */}
+   }
+  },
   async complete(p,{confirmed=false}={}){
    if(!confirmed)return {status:'pending',grown:0};
    if(!valid(p))throw Error('farm_identity');
@@ -62,6 +89,6 @@ export function renderReadingFarm(result,back,root=document.getElementById('resu
  let panel=document.getElementById('reading-farm-result');
  if(!panel){panel=document.createElement('aside');panel.id='reading-farm-result';panel.className='panel';root.insertBefore(panel,root.querySelector('#return-guide'));}
  panel.replaceChildren();const text=document.createElement('p');text.setAttribute('role','status');
- text.textContent=result.grown?'🌱 作物長大了！':result.status==='practice'?'🌱 再練一次，答對 4 題就能長大。':'🌱 回農場查看作物';
+ text.textContent=result.grown?'🌱 作物長大了！':result.status==='practice'?'🌱 再練一次，答對 4 題就能長大。':result.status==='missing'?'朗讀已記分，找不到原來的種植紀錄，請回農場查看。':'🌱 回農場查看作物';
  const a=document.createElement('a');a.className='primary';a.href=back;a.textContent=result.grown?'🌱 回農場收成':'🌱 回農場';panel.append(text,a);
 }

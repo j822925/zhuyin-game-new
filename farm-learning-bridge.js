@@ -1,7 +1,8 @@
-import {forestSaveKey} from './adventure-sync.js';
-import {SAVE_KEY,sanitizeState} from './adventure-model.js';
-import {isVariableFarmLesson,farmLessonRequirement} from './data/farm-lessons.js';
-import {CROPS,CROP_LESSONS,CROP_ACCURACY,beginFarmRound,settleFarmRound,farmRoundScore} from './adventure-life-model.js';
+import {forestSaveKey,SAVE_KEY} from './adventure-save-keys.js';
+import {farmSnapshot} from './farm-snapshot.js';
+import {CROP_LESSONS,isVariableFarmLesson,farmLessonRequirement} from './data/farm-lessons.js';
+import {CROPS,CROP_ACCURACY,beginFarmRound,settleFarmRound,farmRoundScore} from './farm-rounds.js';
+import {createFarmProgressRetry} from './farm-progress-retry.js';
 
 const TICKETS='zhuyin.farm-learning-rounds.v1',TRIP='zhuyin.farm-learning-trip.v1';
 // Lessons only change farm ownership and the captured plants. Preserve the raw
@@ -27,7 +28,8 @@ export function createFarmLearningBridge({storage,tabStorage,href}){
  function begin(payload,{demo=false,verified=false,confirmLegacyUpgrade=()=>false}={}){
   if(!verified||!/^\d{1,6}$/.test(String(payload.seat))||!payload.roundId||!Object.hasOwn(CROP_LESSONS,payload.mode))return false;
   const recordKey=demo?SAVE_KEY:forestSaveKey(classId,String(payload.seat)),record=read(recordKey,null),raw=demo?record:record?.state;if(!raw)return false;
-  const state=sanitizeState(raw),intent=trip(),identity=owner(payload.seat,demo),tickets=read(TICKETS,{});
+  if(raw.version!==1||!demo&&record.operation)return false;
+  const state={life:farmSnapshot(raw.life,CROPS)},intent=trip(),identity=owner(payload.seat,demo),tickets=read(TICKETS,{});
   const key=identity+':'+payload.roundId;if(tickets[key])return tickets[key].mode===payload.mode&&(!isVariableFarmLesson(payload.mode)||tickets[key].expectedTotal===payload.expectedTotal);
   const explicitTrip=intent?.classId===classId&&intent?.demo===demo&&intent?.mode===payload.mode;
   // Never treat a different modern account as the owner of this local farm.
@@ -35,14 +37,26 @@ export function createFarmLearningBridge({storage,tabStorage,href}){
   if(explicitTrip&&isLegacyFarmUpgrade(state.life.learningOwner,identity)&&confirmLegacyUpgrade()===true)state.life.learningOwner=identity;
   const ticket=beginFarmRound(state,{...payload,owner:identity,allowClaim:intent?.classId===classId&&intent?.demo===demo});
   if(!ticket)return false;
-  try{const stored=mergeFarmProgress(raw,state);storage.setItem(recordKey,JSON.stringify(demo?stored:{...record,state:stored,dirty:true}));storage.setItem(TICKETS,JSON.stringify(Object.fromEntries([...Object.entries(tickets),[key,ticket]].slice(-200))));return true;}catch{return false;}
+  try{
+   // An established farm needs a ticket only. Marking an unchanged island
+   // dirty here would cause a full save even for unfinished practice.
+   if(raw.life.learningOwner!==state.life.learningOwner||state.life.plots.some((p,i)=>p&&!raw.life.plots?.[i]?.plantId)){
+    const stored=mergeFarmProgress(raw,state);
+    storage.setItem(recordKey,JSON.stringify(demo?stored:{...record,state:stored,dirty:true}));
+   }
+   storage.setItem(TICKETS,JSON.stringify(Object.fromEntries([...Object.entries(tickets),[key,ticket]].slice(-200))));
+   return true;
+  }catch{return false;}
  }
  function complete(payload,{demo=false,confirmed=false}={}){
   if(!confirmed)return {grown:0,status:'pending'};
   const identity=owner(payload.seat,demo),ticket=read(TICKETS,{})[identity+':'+payload.roundId];
   if(!ticket)return {grown:0,status:'unlinked'};
   const recordKey=demo?SAVE_KEY:forestSaveKey(classId,String(payload.seat)),record=read(recordKey,null),raw=demo?record:record?.state;if(!raw)return {grown:0,status:'unlinked'};
-  const state=sanitizeState(raw),score=farmRoundScore(payload);if(!score||isVariableFarmLesson(payload.mode)&&ticket.expectedTotal!==score.total)return {grown:0,status:'incomplete'};
+  if(raw.version!==1||ticket.owner!==identity||ticket.mode!==payload.mode||!Array.isArray(ticket.plantIds))return {grown:0,status:'unlinked'};
+  if(!demo&&record.operation)return {grown:0,status:'storage-error'};
+  const state={life:farmSnapshot(raw.life,CROPS)},score=farmRoundScore(payload);if(!score||isVariableFarmLesson(payload.mode)&&ticket.expectedTotal!==score.total)return {grown:0,status:'incomplete'};
+  if(state.life.learningOwner!==identity)return {grown:0,status:'unlinked'};
   const cropIds=[...new Set(state.life.plots.filter(p=>p&&!p.ready&&ticket.plantIds.includes(p.plantId)).map(p=>p.crop))];
   const grown=settleFarmRound(state,ticket,payload);
   if(grown)try{const stored=mergeFarmProgress(raw,state);storage.setItem(recordKey,JSON.stringify(demo?stored:{...record,state:stored,dirty:true}));}catch{return {grown:0,status:'storage-error'};}
@@ -73,6 +87,26 @@ export function createFarmLearningBridge({storage,tabStorage,href}){
 let instance;
 function bridge(){try{return instance??=createFarmLearningBridge({storage:localStorage,tabStorage:sessionStorage,href:location.href});}catch{return null;}}
 export function getIslandFarmContext(){return bridge()?.context()||null;}
+export function practiceFarmProgress(auth,demo){
+ if(demo)return {confirmed(){},restore(){}};
+ const scope=new URL('.',location.href).pathname+':'+(new URL(location.href).searchParams.get('class')||'main');
+ let storage;try{storage=sessionStorage;}catch{}
+ return createFarmProgressRetry({
+  scope,storage,owner:()=>auth.currentSeat(),
+  apply:payload=>completeIslandFarmRound(payload,{confirmed:true}),
+  notify:retry=>{
+   document.getElementById('farm-result-retry')?.remove();
+   if(!retry)return;
+   const button=document.createElement('button');
+   button.id='farm-result-retry';button.type='button';button.className='primary';
+   button.textContent='🌱 重新儲存農場';
+   button.onclick=()=>{button.remove();retry();};
+   const panel=['farm-lesson-start','farm-result-notice','farm-learning-return','result','home','entry']
+    .map(id=>document.getElementById(id)).find(e=>e&&!e.closest('[hidden],dialog:not([open])'));
+   (panel||document.body).append(button);
+  }
+ });
+}
 export function beginIslandFarmRound(payload,options){try{const linked=bridge()?.begin(payload,{...options,confirmLegacyUpgrade:()=>window.confirm('這是改用學號前，你原本的農場嗎？\n按「確定」沿用這座農場，原有作物與物品都會保留。\n如果這是其他同學的農場，請按「取消」。')});if(linked===false&&bridge()?.returnUrl()){const notice=document.getElementById('farm-learning-status');if(notice)notice.textContent='這回合尚未連結農場，原有作物仍保留。請回農場確認登入與澆水後，再進入關卡。';}return linked;}catch{return false;}}
 export function completeIslandFarmRound(payload,options){
  let result;try{result=bridge()?.complete(payload,options);}catch{result={grown:0,status:'storage-error'};}if(!result)return result;

@@ -1,3 +1,4 @@
+import {hideIf,updateData} from './adventure-frames.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 import {ISLAND_WORLD} from './adventure-exploration-model.js';
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
@@ -53,5 +54,16 @@ export function installMapZoom({stage,canvas,scene,enabled,stop,tap,hideOffer}){
  stage.addEventListener('wheel',e=>{if(!e.ctrlKey||!surface(e.target)||!enabled())return;consume(e);halt();zoom(scene().camera,scene().camera.scale*Math.exp(-clamp(e.deltaY,-80,80)*.01),point(e));},{passive:false});
  function reset(){gesture.reset();stage.classList.remove('island-pinching');}
  window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
- return {reset,get active(){return gesture.active;},update(){const s=scene(),visible=s?.area==='island'&&enabled();toolbar.hidden=!visible;stage.classList.toggle('island-overview',s?.area==='island'&&s.camera.scale<islandZoomLimits(s.width,s.height).normal*.65);if(!visible){reset();return;}const limits=islandZoomLimits(s.width,s.height);minus.disabled=s.camera.scale<=limits.min+.001;plus.disabled=s.camera.scale>=limits.max-.001;canvas.dataset.zoom=s.camera.scale.toFixed(3);}};
+ return {reset,get active(){return gesture.active;},update(){
+  const s=scene(),onMap=s?.area==='island',visible=onMap&&enabled();
+  const limits=onMap?islandZoomLimits(s.width,s.height):null;
+  const overview=onMap&&s.camera.scale<limits.normal*.65;
+  if(stage.classList.contains('island-overview')!==overview)stage.classList.toggle('island-overview',overview);
+  hideIf(toolbar,!visible);
+  if(!visible){if(gesture.active)reset();return;}
+  const atMin=s.camera.scale<=limits.min+.001,atMax=s.camera.scale>=limits.max-.001;
+  if(minus.disabled!==atMin)minus.disabled=atMin;
+  if(plus.disabled!==atMax)plus.disabled=atMax;
+  updateData(canvas,'zoom',s.camera.scale.toFixed(3));
+ }};
 }

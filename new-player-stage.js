@@ -1,3 +1,4 @@
+import {withDeadline} from './game-requests.js?v=20261220-health1';
 import {destination} from './new-player-model.js?v=20261220-guidepath3';
 import {mountHints} from './new-player-ui.js?v=20261220-guidepath3';
 import {narrateIsland} from './new-player-voice.js?v=20261220-guidepath3';
@@ -20,9 +21,12 @@ function containTrial(trial){
  };
 }
 async function template({id,page}){
- const res=await fetch('./'+page+'?v=20261219-inline1',{cache:'no-cache'});
- if(!res.ok)throw Error('template');
- const src=new DOMParser().parseFromString(await res.text(),'text/html');
+ const html=await withDeadline(async signal=>{
+  const res=await fetch('./'+page+'?v=20261220-health1',{cache:'no-cache',signal});
+  if(!res.ok)throw Error('template');
+  return res.text();
+ });
+ const src=new DOMParser().parseFromString(html,'text/html');
  src.querySelectorAll('script,base,link[rel="manifest"]').forEach(node=>node.remove());
  const styles=[...src.head.querySelectorAll('style,link[rel="stylesheet"]')];
  if(id==='island'){
@@ -75,18 +79,18 @@ export async function openLesson(lesson,trial){
    }catch{return false;}
   }};
   await import('./adventure-boot.js?v=20261013-entry2');
-  await import('./adventure-gallery-door.js?v=20261215-homeorder1');
+  await import('./adventure-gallery-door.js?v=20261220-health1');
   bindExit(id);
-  await import('./adventure-guide.bundle.js?v=20261220-guidepath3');
+  await import('./adventure-guide.bundle.js?v=20261220-health1');
   narrateIsland(trial);
   if(trial.claimed().length===6)trial.disk.setItem('islandIntro','yes');
   return;
  }
  mountHints(lesson,trial,farm);
  if(id==='tone'){
-  await import('./tone.js?v=20261219-guidefarm1');
+  await import('./tone.js?v=20261220-health1');
  }else if(id==='reading'){
-  await import('./reading.js?v=20261219-guidefarm1');
+  await import('./reading.js?v=20261220-health1');
   const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
   if(installed||!(globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition)){
    const mode=document.getElementById('input-mode-intro');
@@ -95,14 +99,14 @@ export async function openLesson(lesson,trial){
   }
  }else if(id==='arithmetic'){
   await import('./split-box.js');
-  await import('./arithmetic.js?v=20261219-guidefarm1');
+  await import('./arithmetic.js?v=20261220-health1');
  }else if(id==='hanzi'){
   if(handwriting){
-   await import('./hanzi-copy.js?v=20261219-guidefarm1');
+   await import('./hanzi-copy.js?v=20261220-health1');
    document.getElementById('camp').hidden=true;
   }else{
    await import('./hanzi-board-fit.js?v=20261123-phone');
-   await import('./hanzi.js?v=20261219-guidefarm1');
+   await import('./hanzi.js?v=20261220-health1');
   }
  }
  for(const note of document.querySelectorAll('#demo-note,#preview-note,#identity,#home-message,#preview')){

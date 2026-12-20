@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 import {walkOutfit} from './data/walk-outfits.js?v=outfits-v55';
 import {cleanOutfitEdgeRGB} from './adventure-outfit-edges.js?v=outfits-v54a';
 import {walkFrame} from './adventure-animation.js';
@@ -25,9 +26,9 @@ export async function loadOutfitArt(id,candidate=null){
   const job=(async()=>{
     const image=new Image();let stableWalk=false;
     if(stableWalking&&!candidate&&stablePaths[id]){
-      try{image.src=stablePaths[id];await image.decode();stableWalk=image.naturalWidth===1600&&image.naturalHeight===2000;}catch{}
+      try{image.src=stablePaths[id];await decodeSceneImage(image);stableWalk=image.naturalWidth===1600&&image.naturalHeight===2000;}catch{}
     }
-    if(!stableWalk){image.src=item.image;await image.decode();}
+    if(!stableWalk){image.src=item.image;await decodeSceneImage(image);}
     const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
     const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(image,0,0);
     const pixels=c.getImageData(0,0,canvas.width,canvas.height).data,rows=[];
@@ -42,7 +43,7 @@ export async function loadOutfitArt(id,candidate=null){
       }
       rows.push({cells,top,bottom,height:bottom-top});
     }
-    const idleImage=new Image();idleImage.src=item.idleImage;await idleImage.decode();
+    const idleImage=new Image();idleImage.src=item.idleImage;await decodeSceneImage(idleImage);
     canvas.width=idleImage.width;canvas.height=idleImage.height;c.drawImage(idleImage,0,0);
     const ip=c.getImageData(0,0,canvas.width,canvas.height).data,idle=[];
     for(let d=0;d<4;d++){
@@ -57,7 +58,7 @@ export async function loadOutfitArt(id,candidate=null){
     for(const patch of stableWalk?[]:(item.posePatches||[])){
       if(item.sideReview&&(patch.direction===1||patch.direction===3)&&item.sideReview.frames.includes(patch.frame))continue;
       let source=images.get(patch.image);
-      if(!source){const img=new Image();img.src=patch.image;await img.decode();canvas.width=img.width;canvas.height=img.height;c.drawImage(img,0,0);const original=c.getImageData(0,0,canvas.width,canvas.height),clean=cleanOutfitEdgeRGB(original.data,img.width,img.height),display=document.createElement('canvas');display.width=img.width;display.height=img.height;const dc=display.getContext('2d');dc.drawImage(img,0,0);const overlay=document.createElement('canvas');overlay.width=img.width;overlay.height=img.height;const op=new Uint8ClampedArray(original.data.length);for(let k=0;k<op.length;k+=4)if(clean.pixels[k]!==original.data[k]||clean.pixels[k+1]!==original.data[k+1]||clean.pixels[k+2]!==original.data[k+2]){op[k]=clean.pixels[k];op[k+1]=clean.pixels[k+1];op[k+2]=clean.pixels[k+2];op[k+3]=255;}overlay.getContext('2d').putImageData(new ImageData(op,img.width,img.height),0,0);dc.globalCompositeOperation='source-atop';dc.drawImage(overlay,0,0);source={image:display,pixels:original.data,edgePixels:clean.changed};images.set(patch.image,source);}
+      if(!source){const img=new Image();img.src=patch.image;await decodeSceneImage(img);canvas.width=img.width;canvas.height=img.height;c.drawImage(img,0,0);const original=c.getImageData(0,0,canvas.width,canvas.height),clean=cleanOutfitEdgeRGB(original.data,img.width,img.height),display=document.createElement('canvas');display.width=img.width;display.height=img.height;const dc=display.getContext('2d');dc.drawImage(img,0,0);const overlay=document.createElement('canvas');overlay.width=img.width;overlay.height=img.height;const op=new Uint8ClampedArray(original.data.length);for(let k=0;k<op.length;k+=4)if(clean.pixels[k]!==original.data[k]||clean.pixels[k+1]!==original.data[k+1]||clean.pixels[k+2]!==original.data[k+2]){op[k]=clean.pixels[k];op[k+1]=clean.pixels[k+1];op[k+2]=clean.pixels[k+2];op[k+3]=255;}overlay.getContext('2d').putImageData(new ImageData(op,img.width,img.height),0,0);dc.globalCompositeOperation='source-atop';dc.drawImage(overlay,0,0);source={image:display,pixels:original.data,edgePixels:clean.changed};images.set(patch.image,source);}
       const {image:img,pixels:px}=source,[x0,y0,x1,y1]=patch.rect.map((v,i)=>Math.round(v*(i%2?img.height:img.width)));
       let l=x1,t=y1,r=x0,b=y0;
       for(let yy=y0;yy<y1;yy++)for(let xx=x0;xx<x1;xx++)if(px[(yy*img.width+xx)*4+3]>96){l=Math.min(l,xx);r=Math.max(r,xx);t=Math.min(t,yy);b=Math.max(b,yy);}
@@ -66,7 +67,7 @@ export async function loadOutfitArt(id,candidate=null){
       patches.set(patch.direction+':'+patch.frame,{image:img,x:l,y:t,w:r-l+1,h:b-t+1,neckY:patch.neckY,targetNeck:patch.targetNeck,offsetX:patch.offsetX||0,headOverlap:patch.headOverlap||0});
     }
     let sideReviewImage;
-    if(!stableWalk&&item.sideReview){sideReviewImage=new Image();sideReviewImage.src=item.sideReview.image;await sideReviewImage.decode();}
+    if(!stableWalk&&item.sideReview){sideReviewImage=new Image();sideReviewImage.src=item.sideReview.image;await decodeSceneImage(sideReviewImage);}
     const legacy=stableWalking&&!candidate&&neutralStride.has(id);
     const fabric=legacy&&stableWalk?prepareFabric(id,image):null;
     return {item,image,rows,idleImage,idle,stableWalk,legacy,fabric,idleHeight:Math.max(...idle.map(c=>c.h)),patches,sideReviewImage};

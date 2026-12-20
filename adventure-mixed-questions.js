@@ -1,11 +1,12 @@
-import {questionsFor,studentAccess,taughtReading} from './adventure-learning-access.js';
-import {createCatalog,normalizeConfig,optionsFor,poolFor,shuffle,spellingChoices,spellingParts} from './core.js';
-import {battleWordPool,weeklyExample} from './adventure-word-context.js';
+import {approvedWords,questionsFor,studentAccess} from './adventure-learning-access.js';
+import {createCatalog,normalizeConfig,optionsFor,poolFor,shuffle,spellingParts} from './core.js';
+import {tileChoices} from './practice-pools.js?v=20261220-health1';
+import {weeklyExample} from './adventure-word-context.js';
 import {teacherToneDeck,toneTargetLabel} from './adventure-tone-question.js';
 import {islandMathQuestions} from './adventure-arithmetic-scope.js';
 import {createQuestionLoader} from './adventure-question-loader.js';
 
-const catalog=createQuestionLoader('data/syllables.json?v=20261128-pou3-off1',createCatalog);
+const catalog=createQuestionLoader('data/syllables.json?v=20261212-retakes1',createCatalog);
 export const battleModes=['single','spelling','tone','reading','writing','name','weekly','math'];
 // Defer one third of name draws. Other modes keep their shuffled order, and
 // a class with only name writing available can still practice it.
@@ -18,21 +19,37 @@ export function battleModeOrder(rng=Math.random){
  return order;
 }
 export function mixedSource(access=studentAccess(),rng=Math.random){
- const cache=new Map(),pick=items=>items[Math.floor(rng()*items.length)];
+ const cache=new Map(),prepared=new Map(),pick=items=>items[Math.floor(rng()*items.length)];
+ function derive(key,prepare){
+  if(!prepared.has(key))prepared.set(key,prepare());
+  return prepared.get(key);
+ }
  async function read(route,signal){
+  if(signal.aborted||!access.current())throw Error('請重新進入挑戰。');
   const entry=cache.get(route);
-  if(entry&&Date.now()-entry.time<60000)return entry.data;
+  const age=entry?Date.now()-entry.time:Infinity;
+  if(age>=0&&age<60000)return entry.data;
   const data=await access.read(route,signal);
+  // A timed-out fetch can finish after the retry. Never let its old scope
+  // overwrite the fresh one, or reuse a question from another student.
+  if(signal.aborted||!access.current())throw Error('請重新進入挑戰。');
+  if(entry)prepared.clear();
   cache.set(route,{time:Date.now(),data});return data;
+ }
+ async function settings(signal){
+  const scope=await read('config',signal);
+  return derive('config',()=>normalizeConfig(scope));
  }
  async function question(mode,signal){
   if(mode==='single'||mode==='spelling'){
-   const config=normalizeConfig(await read('config',signal));
+   const config=await settings(signal);
    if(mode==='spelling'&&!config.spellingApproved)return;
-   const pool=poolFor(mode,config,mode==='single'?[]:await catalog()).filter(q=>!q.reviewRequired);
+   const rows=mode==='single'?[]:await catalog();
+   if(signal.aborted||!access.current())throw Error('請重新進入挑戰。');
+   const pool=derive(mode,()=>poolFor(mode,config,rows).filter(q=>!q.reviewRequired));
    const q=pick(pool);if(!q)return;
    if(mode==='single')return {mode,prompt:'聽一聽，選出注音',audio:q.audio,choices:optionsFor(q,pool,4,rng).map(x=>x.label),answer:q.label};
-   const parts=spellingParts(q);return {mode,prompt:'聽一聽，拼出注音',audio:q.audio,parts:spellingChoices(q,pool,rng),initial:parts.initial,final:parts.final};
+   const parts=spellingParts(q);return {mode,prompt:'聽一聽，拼出注音',audio:q.audio,parts:tileChoices(q,pool,rng),initial:parts.initial,final:parts.final};
   }
   if(mode==='tone'){
    const {deck:[q]}=await teacherToneDeck(1,rng);
@@ -45,9 +62,9 @@ export function mixedSource(access=studentAccess(),rng=Math.random){
   if(mode==='weekly'){
    const cards=(await read('hanzi/weekly-set',signal)).cards||[];
    if(!cards.length)return;
-   const bank=await read('hanzi/bootstrap',signal),config=normalizeConfig(await read('config',signal));
-   const taught=battleWordPool(bank,'reading').filter(q=>taughtReading(q.bopomofo,config));
-   const eligible=cards.map(c=>weeklyExample(c,taught)).filter(Boolean);
+   const bank=await read('hanzi/bootstrap',signal),config=await settings(signal);
+   const taught=derive('reading',()=>approvedWords('reading',bank,config));
+   const eligible=derive('weekly',()=>cards.map(c=>weeklyExample(c,taught)).filter(Boolean));
    const q=pick(eligible);
    if(q)return {...q,mode};
    return;
@@ -60,8 +77,10 @@ export function mixedSource(access=studentAccess(),rng=Math.random){
    if(q)return {mode,character:q.character,prompt:q.reading};
    return;
   }
-  const config=mode==='reading'?normalizeConfig(await read('config',signal)):undefined;
-  const q=pick(questionsFor(mode,await read('hanzi/bootstrap',signal),config));if(q)return {...q,mode};
+  const config=mode==='reading'?await settings(signal):undefined;
+  const bank=await read('hanzi/bootstrap',signal);
+  const pool=derive(mode,()=>approvedWords(mode,bank,config));
+  const q=pick(questionsFor(mode,bank,config,pool));if(q)return {...q,mode};
  }
  return {current:access.current,async next(signal,preferHanzi=false){
   const order=battleModeOrder(rng);

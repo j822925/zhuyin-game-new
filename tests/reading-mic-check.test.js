@@ -38,3 +38,17 @@ test('selected microphone is requested exactly instead of silently recording a v
 test('missing selected microphone reports an error without falling back to the default',async()=>{
  const h=harness({error:{name:'OverconstrainedError'}});await h.check.start({deviceId:'disconnected'});assert.deepEqual(h.states,['permission','missing']);assert.equal(h.requests.length,1);assert.deepEqual(h.clips,[]);assert.deepEqual(h.streams,[]);
 });
+test('failed or missing recorder stop releases the input once and allows another try',async()=>{
+ for(const broken of ['throws','silent']){
+  const h=harness();await h.check.start();
+  const old=h.recorder;
+  old.stop=()=>{if(broken==='throws')throw Error('disconnected');};
+  [...h.timers.values()][0]();
+  assert.equal(h.track.stopped,1);
+  if(broken==='silent')[...h.timers.values()][0]();
+  assert.equal(h.states.at(-1),'error');assert.equal(h.check.busy,false);
+  assert.equal(h.timers.size,0);assert.equal(h.track.stopped,1);
+  await h.check.start();old.onstop();
+  assert(h.check.busy);assert.deepEqual(h.clips,[]);h.check.cancel();
+ }
+});

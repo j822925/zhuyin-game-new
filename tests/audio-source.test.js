@@ -25,8 +25,9 @@ test('all game, tutor, sample and exam audio players use the corrected cache ver
 
 test('all 22 compound recordings refresh cached and saved paths without changing question IDs',()=>{
  for(let i=1;i<=22;i++){
-  const file='audio/compound/c'+String(i).padStart(2,'0')+'.mp3',supplied=SUPPLIED_LISTENING_AUDIO[file],fresh='audio/teacher-20261018/L'+String(i+37).padStart(3,'0')+'.mp3';
+  const file='audio/compound/c'+String(i).padStart(2,'0')+'.mp3',supplied=SUPPLIED_LISTENING_AUDIO[file],fresh=(i===22?'audio/teacher-20261212/L':'audio/teacher-20261018/L')+String(i+37).padStart(3,'0')+'.mp3';
   assert.equal(audioSource(file),fresh);assert.equal(audioSource(fresh),fresh);
+  assert.equal(audioSource(supplied),fresh);
   assert.equal(audioSource(file+'?x=1&v=old#play'),fresh+'?x=1&v=old#play');
  }
  for(const other of ['audio/compound/c00.mp3','audio/compound/c23.mp3','audio/compound/c1.mp3','https://example.com/audio/compound/c01.mp3'])assert.equal(audioSource(other),other);

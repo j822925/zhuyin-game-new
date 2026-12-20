@@ -8,6 +8,8 @@ test('uncollected gallery and redemption preview hide portrait colors and detail
  assert.doesNotMatch(css,/\.owned img\{filter:brightness\(0\)/);
  assert.match(read('index.html'),/child-ui.css\?v=[a-zA-Z0-9-]+/);
  const rewards=read('rewards.js');
- assert.match(rewards,/w\.owned\.includes\(c.id\)\?'owned':'locked'/);
+ assert.match(rewards,/const owned=w\.owned\.includes\(c\.id\),secret=c\.hiddenUntilOwned&&!owned/);
+ assert.match(rewards,/className='character-card '\+\(owned\?'owned':'locked'\)/);
+ assert.match(rewards,/if\(secret\).*egg\.textContent='🥚'/);
  assert.match(rewards,/\$\('gacha-reveal'\)\.innerHTML=portrait\(c\)/);
 });

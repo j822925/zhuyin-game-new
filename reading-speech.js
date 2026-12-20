@@ -8,12 +8,18 @@ export function supportsReadingAudioTrack({userAgent='',platform='',maxTouchPoin
 export function createReadingSpeech({Recognition,onState,onResult,onError,getAudioStream,continuous=false,finalGraceMs=0,stopDelayMs=0,onInput=()=>{},setTimer=setTimeout,clearTimer=clearTimeout}){
  let active=null;
  function clear(run){clearTimer(run.timer);clearTimer(run.deadline);}
- function close(run){run.stream?.getTracks().forEach(t=>t.stop());run.stream=null;}
+ function close(run){run.stream?.getTracks().forEach(t=>{try{t.stop();}catch{}});run.stream=null;}
  function cancel(){const run=active;if(!run)return;active=null;clear(run);try{run.recognition.abort();}catch{}close(run);onState('idle');}
  function start({deviceId='',autoFinish=false}={}){
   if(active)return false;
-  const recognition=new Recognition(),run={recognition,autoFinish:!!autoFinish,started:false,capturing:false,heard:false,released:false,ended:false,transcript:'',finals:new Map(),resultEvents:0,hadInterim:false};active=run;
-  recognition.lang='zh-TW';recognition.continuous=continuous&&!run.autoFinish;recognition.interimResults=true;recognition.maxAlternatives=1;
+  let recognition;
+  try{
+   recognition=new Recognition();
+   recognition.lang='zh-TW';recognition.continuous=continuous&&!autoFinish;recognition.interimResults=true;recognition.maxAlternatives=1;
+  }catch(e){
+   onState('idle');onError(e.name==='NotAllowedError'?'not-allowed':'audio-capture',{capturing:false,autoFinish:!!autoFinish});return false;
+  }
+  const run={recognition,autoFinish:!!autoFinish,started:false,capturing:false,heard:false,released:false,ended:false,transcript:'',finals:new Map(),resultEvents:0,hadInterim:false};active=run;
   const current=()=>active===run;
   const emptyReason=()=>!run.capturing?'mic-not-ready':run.heard?'no-result':'no-speech';
   const diagnostics=()=>({capturing:run.capturing,stopRequested:run.released,resultEvents:run.resultEvents,hadInterim:run.hadInterim,autoFinish:run.autoFinish});
@@ -40,7 +46,7 @@ export function createReadingSpeech({Recognition,onState,onResult,onError,getAud
   if(getAudioStream){
    // This promise belongs to this run; permission may resolve after cancel/leave.
    Promise.resolve().then(()=>current()?getAudioStream(deviceId):null).then(stream=>{
-    if(!stream)return;
+    if(!stream){if(current())fail('audio-capture');return;}
     if(!current()){stream.getTracks().forEach(t=>t.stop());return;}
     run.stream=stream;const track=stream.getAudioTracks()[0];
     if(!track||track.kind!=='audio'||track.readyState!=='live'){fail('audio-capture');return;}

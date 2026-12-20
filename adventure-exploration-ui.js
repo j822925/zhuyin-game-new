@@ -1,3 +1,4 @@
+import {hideIf,updateData} from './adventure-frames.js';
 import {PAINTED_ISLAND} from './adventure-island-pilot.js';
 import {STUDY_BEASTS,beastPosition} from './adventure-island-actors.js';
 import {DESTINATIONS,GROVE_ENTRY,GROVE_EXIT,modeIcon,destinationOpen} from './adventure-exploration-model.js';
@@ -49,12 +50,13 @@ export function createExplorationUI(api){
  function measureBar(){safeTop=Math.max(48,(bar?.getBoundingClientRect().bottom||0)-stage.getBoundingClientRect().top+32);}
  const layoutObserver=new ResizeObserver(measureBar);layoutObserver.observe(stage);if(bar)layoutObserver.observe(bar);
  function pin(b,p,visible,edge=false){
+  if(!visible||api.blocked()){hideIf(b,true);return;}
   const s=api.scene(),at=s.toScreen(p.x,p.y),w=s.width,h=s.height;
-  b.hidden=!visible||api.blocked()||!edge&&(at.x<45||at.x>w-45||at.y<150||at.y>h-100);if(b.hidden)return;
+  if(hideIf(b,!edge&&(at.x<45||at.x>w-45||at.y<150||at.y>h-100)))return;
   const top=Math.min(safeTop,h*.42),bottom=Math.max(top,h-Math.min(145,h*.20));
   b.style.left=(edge?Math.max(48,Math.min(w-48,at.x)):at.x)+'px';
   b.style.top=(edge?Math.max(top,Math.min(bottom,at.y)):at.y)+'px';
-  b.dataset.offscreen=String(edge&&(at.x<48||at.x>w-48||at.y<top||at.y>bottom));
+  updateData(b,'offscreen',edge&&(at.x<48||at.x>w-48||at.y<top||at.y>bottom));
  }
  function position(){const s=api.scene();if(!s)return;if(stage.scrollLeft||stage.scrollTop){stage.scrollLeft=0;stage.scrollTop=0;}
   if(offer){
@@ -62,35 +64,37 @@ export function createExplorationUI(api){
    const walkedAway=gate?!atDistrictGate(s.player,gate):offer.nearby&&Math.hypot(s.player.x-d.entry.x,s.player.y-d.entry.y)>160;
    if(s.area!=='island'||api.blocked()||walkedAway)hideOffer();
   }
-  pin(back,GROVE_ENTRY,s.area==='grove',true);pin(onward,GROVE_EXIT,s.area==='grove',true);if(!PAINTED_ISLAND){DESTINATIONS.forEach((d,i)=>{pin(nodes[i],{x:d.x,y:d.y+22},s.area==='island');const locked=d.kind==='shop'&&!destinationOpen(api.state(),d.id);nodes[i].dataset.locked=String(locked);const html=`${d.icon}<small>${d.name}${locked?` · 🔒 ${d.price}`:d.ready?'':' · ⋯'}</small>`;if(nodes[i].dataset.label!==html){nodes[i].dataset.label=html;nodes[i].innerHTML=html;}});
-  enemies.forEach((b,i)=>{const m=s.encounters?.[i];if(!m){b.hidden=true;return;}const p=s.toScreen(m.x,m.y);pin(b,{x:m.x,y:m.y-118},s.area==='grove'&&m.visible&&p.x>50&&p.x<s.width-50&&p.y>240&&p.y<s.height-60);const label='挑戰'+m.name;if(b.getAttribute('aria-label')!==label){b.setAttribute('aria-label',label);b.innerHTML=modeIcon(m.mode)+' <small>挑戰</small>';}});
+  pin(back,GROVE_ENTRY,s.area==='grove',true);pin(onward,GROVE_EXIT,s.area==='grove',true);if(!PAINTED_ISLAND){DESTINATIONS.forEach((d,i)=>{pin(nodes[i],{x:d.x,y:d.y+22},s.area==='island');const locked=d.kind==='shop'&&!destinationOpen(api.state(),d.id);updateData(nodes[i],'locked',locked);const html=`${d.icon}<small>${d.name}${locked?` · 🔒 ${d.price}`:d.ready?'':' · ⋯'}</small>`;if(nodes[i].dataset.label!==html){nodes[i].dataset.label=html;nodes[i].innerHTML=html;}});
+  enemies.forEach((b,i)=>{const m=s.encounters?.[i];if(!m){hideIf(b,true);return;}const p=s.toScreen(m.x,m.y);pin(b,{x:m.x,y:m.y-118},s.area==='grove'&&m.visible&&p.x>50&&p.x<s.width-50&&p.y>240&&p.y<s.height-60);const label='挑戰'+m.name;if(b.getAttribute('aria-label')!==label){b.setAttribute('aria-label',label);b.innerHTML=modeIcon(m.mode)+' <small>挑戰</small>';}});
    return;
   }
   const active=s.area==='island'&&!api.blocked();
   DESTINATIONS.forEach((d,i)=>{
-   const node=nodes[i],marker=d.threshold||d.entry,pt=s.toScreen(marker.x,marker.y);
-   node.hidden=!active||pt.x<0||pt.y<0||pt.x>s.width||pt.y>s.height;
-   if(node.hidden)return;
+   const node=nodes[i];
+   if(!active){hideIf(node,true);return;}
+   const marker=d.threshold||d.entry,pt=s.toScreen(marker.x,marker.y);
+   if(hideIf(node,pt.x<0||pt.y<0||pt.x>s.width||pt.y>s.height))return;
    const gate=districtGates.get(d.id);
-   node.dataset.near=String(gate?atDistrictGate(s.player,gate):Math.hypot(s.player.x-d.entry.x,s.player.y-d.entry.y)<190);
+   updateData(node,'near',gate?atDistrictGate(s.player,gate):Math.hypot(s.player.x-d.entry.x,s.player.y-d.entry.y)<190);
    const size=Math.max(36,Math.min(48,72*s.camera.scale));
    node.style.width=size+'px';node.style.height=size+'px';
    node.style.left=pt.x+'px';node.style.top=pt.y+'px';
   });
   function overhead(button,actor,height,available){
    const visible=available&&Math.hypot(actor.x-s.player.x,actor.y-s.player.y)<=145;
-   button.hidden=!visible;if(!visible)return;
+   if(!visible){hideIf(button,true);return;}
    const pt=s.toScreen(actor.x,actor.y-height);
-   button.hidden=pt.x<18||pt.x>s.width-18||pt.y<38||pt.y>s.height;
+   if(hideIf(button,pt.x<18||pt.x>s.width-18||pt.y<38||pt.y>s.height))return;
    button.style.left=pt.x+'px';button.style.top=pt.y+'px';
   }
   const t=s.reduced.matches?0:performance.now()/1000;
   challenges.forEach((button,i)=>{
+   if(!active){hideIf(button,true);return;}
    const beast=STUDY_BEASTS[i];
    overhead(button,beastPosition(beast,t),94,active&&!s.studyBeastCooldown?.has(beast.id));
   });
   enemies.forEach((button,i)=>{
-   const actor=s.encounters?.[i];if(!actor){button.hidden=true;return;}
+   const actor=s.encounters?.[i];if(!actor){hideIf(button,true);return;}
    const label='挑戰'+actor.name;if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label);
    overhead(button,actor,actor.level===2?128:104,s.area==='grove'&&actor.visible&&!api.blocked());
   });

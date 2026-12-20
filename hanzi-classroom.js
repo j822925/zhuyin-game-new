@@ -1,8 +1,9 @@
+import {readGameJson,classroomRequest} from './game-requests.js?v=20261220-health1';
 import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {showNameWritingPrompt} from './hanzi-name-prompt.js';
 import {currentClass,classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
-import {createHandwriting} from './hanzi-handwriting.js?v=20261127-alltrace1';
+import {createHandwriting} from './hanzi-handwriting.js?v=20261220-health1';
 import {gradeStrokes} from './hanzi-stroke-core.js';
 import {gradeCopy,copyFeedback} from './hanzi-copy-core.js?v=20261118-ink2';
 import {gradeReading} from './hanzi-bank.js';
@@ -13,18 +14,21 @@ import {phonetic} from './hanzi-covers.js?v=20261118-ink2';
 const $=id=>document.getElementById(id),demo=new URLSearchParams(location.search).get('demo')==='1';
 const base=new URL('.',location.href).pathname, local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 const endpoint=local?location.origin:'https://zhuyin-api.j822925.workers.dev';
-const sessions=createStudentSession({storage:sessionStorage,key:classStorageKey('zhuyin.student-session.v1:'+base+':live')});
+let tab;try{tab=sessionStorage;}catch{}
+const sessions=createStudentSession({storage:tab,key:classStorageKey('zhuyin.student-session.v1:'+base+':live')});
 const owner=sessions.read(), key=classStorageKey('hanzi.classroom:'+base+':'+(demo?'demo':owner?.seat));
 const labels={imitate:'生字模仿',write:'看注音寫國字',read:'看國字寫注音'};
+const trialCounts=new Map();
+function rememberAnswer(value){try{if(value)tab?.setItem(key,JSON.stringify(value));else tab?.removeItem(key);}catch{/* A retry still uses the in-memory answer. */}}
 const options=new Map();let board,ref,mode,item,pending,busy=false,syllable='',tone=null,interrupted=false,tooComplex=false,drawing=false;
 $('camp').href=classUrl('hanzi.html'+(demo?'?demo=1':''));
 $('preview').hidden=!demo;$('heading').replaceChildren(phonetic('上課選字'));
 function validSession(){const s=sessions.read();return demo||!!owner&&s?.seat===owner.seat&&s.token===owner.token&&s.expires>Date.now();}
 async function api(op,data){
   if(!validSession())throw Error('請回學習廣場重新登入。');
-  const response=await fetch(new URL('/hanzi/copy/'+op,endpoint),{method:'POST',cache:'no-store',credentials:'omit',
+  const value=await classroomRequest(new URL('/hanzi/copy/'+op,endpoint),{method:'POST',cache:'no-store',credentials:'omit',
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+owner.token},body:JSON.stringify({...data,classId:currentClass})});
-  const value=await response.json();if(!response.ok)throw Object.assign(Error(value.error),{code:value.code});return value;
+  if(!validSession())throw Error('請回學習廣場重新登入。');return value;
 }
 function screen(id){for(const p of ['choose','exercise','result'])$(p).hidden=p!==id;$('message').textContent='';}
 function updateChoice(){
@@ -61,8 +65,8 @@ async function openExercise(){
   screen('exercise');$('exercise').dataset.mode=mode;$('instruction').replaceChildren(phonetic(labels[mode]));$('board').replaceChildren();$('model').replaceChildren();
   updateTraceControls();$('symbols').hidden=mode!=='read';$('undo').textContent=mode==='read'?'退一格':'退一筆';
   try{if(mode==='read'){$('model').replaceChildren(readingPrompt(item));editReading();keypad();}
-    else{const resp=await fetch('data/hanzi-strokes/U'+item.character.codePointAt(0).toString(16).toUpperCase()+'.json');if(!resp.ok)throw Error('暫時無法載入這個字的筆順，請再試一次。');
-      ref=await resp.json();
+    else{try{ref=await readGameJson('data/hanzi-strokes/U'+item.character.codePointAt(0).toString(16).toUpperCase()+'.json');}
+      catch{throw Error('暫時無法載入這個字的筆順，請再試一次。');}
       if(mode==='imitate')$('model').append(example(ref));
       else if(/^name:\d+$/.test(item.id))showNameWritingPrompt($('model'),item.reading);
       else {
@@ -80,7 +84,7 @@ async function start(){
   try{await openExercise();}finally{busy=false;}
 }
 async function demonstrateAndRetry(feedback){
-  pending=null;sessionStorage.removeItem(key);$('retry').hidden=true;
+  pending=null;rememberAnswer(null);$('retry').hidden=true;
   if(!board||$('exercise').hidden){
     updateChoice();await openExercise();
   }
@@ -103,18 +107,18 @@ async function finish(){if(busy||board?.isTracePractice())return;busy=true;$('me
         if(grade.correct!==true){await demonstrateAndRetry(copyFeedback(grade));return;}
       }
       pending={choiceId:item.id,mode,character:item.character,reading:item.reading,answer,requestId:crypto.randomUUID()};
-      sessionStorage.setItem(key,JSON.stringify(pending));
+      rememberAnswer(pending);
     }
     let out;
     if(demo){const correct=mode==='read'?gradeReading({bopomofo:item.reading},pending.answer).correct:
       (mode==='imitate'?gradeCopy(pending.answer.strokes,ref):gradeStrokes(pending.answer.strokes,ref,{gradingPolicy:'automatic-v1'})).correct;
       if(correct===null)throw Object.assign(Error('請重新寫完整的字。'),{code:'writing_incomplete'});
-      const date=new Date(Date.now()+28800000).toISOString().slice(0,10),k=key+':'+date+':'+mode+':'+item.character,count=Number(sessionStorage.getItem(k)||0);
-      out={correct,stars:count<3?1:0};sessionStorage.setItem(k,String(count+out.stars));
+      const date=new Date(Date.now()+28800000).toISOString().slice(0,10),k=key+':'+date+':'+mode+':'+item.character,count=trialCounts.get(k)??(()=>{try{return Number(tab?.getItem(k)||0);}catch{return 0;}})();
+      out={correct,stars:count<3?1:0};trialCounts.set(k,count+out.stars);try{tab?.setItem(k,String(count+out.stars));}catch{}
     }else out=await api('classroom-finish',pending);
-    const receipt=pending.requestId;pending=null;sessionStorage.removeItem(key);$('retry').hidden=true;showResult(out);
+    const receipt=pending.requestId;pending=null;rememberAnswer(null);$('retry').hidden=true;showResult(out);
     celebrateReward('star',out.stars,receipt,{anchor:$('feedback')});
-  }catch(e){if(e.code==='correction_required'&&mode==='imitate'){await demonstrateAndRetry('請留意字形和位置。');return;}if(['writing_incomplete','invalid_answer','choice_unavailable'].includes(e.code)){pending=null;sessionStorage.removeItem(key);if(e.code==='choice_unavailable'){board?.destroy();await load();}}
+  }catch(e){if(e.code==='correction_required'&&mode==='imitate'){await demonstrateAndRetry('請留意字形和位置。');return;}if(['writing_incomplete','invalid_answer','choice_unavailable'].includes(e.code)){pending=null;rememberAnswer(null);if(e.code==='choice_unavailable'){board?.destroy();await load();}}
     $('message').textContent=e.message||'連線中斷，請再試一次。';if(pending){screen(null);$('message').textContent='答案已保留。'+e.message;$('retry').hidden=false;}
   }finally{busy=false;}
 }
@@ -122,7 +126,8 @@ async function load(){
   try{const {groups}=demo?{groups:[{label:'試玩姓名',items:[{id:'name:0',character:'林',reading:'ㄌㄧㄣˊ',canWrite:true}]},{label:'試玩課次',items:[{id:'demo-spring',character:'春',reading:'ㄔㄨㄣ',canWrite:true}]}]}:await api('classroom-choices',{});
     options.clear();$('character').replaceChildren();for(const g of groups){const group=document.createElement('optgroup');group.label=g.label;for(const i of g.items){options.set(i.id,i);group.append(new Option(i.character+'　'+i.reading+(targetOf(i)&&i.word!==i.character?'（'+i.word+'）':''),i.id));}$('character').append(group);}
     $('retry').hidden=true;screen('choose');updateChoice();
-    const saved=sessionStorage.getItem(key);if(saved&&!demo){pending=JSON.parse(saved);if(options.has(pending.choiceId))$('character').value=pending.choiceId;$('mode').value=pending.mode;item={id:pending.choiceId,character:pending.character,reading:pending.reading};mode=pending.mode;screen(null);$('message').textContent='上一次的答案等待儲存。';$('retry').hidden=false;}
+    let saved;try{saved=JSON.parse(tab?.getItem(key)||'null');}catch{}
+    if(saved?.choiceId&&saved.requestId&&Object.hasOwn(labels,saved.mode)&&!demo){pending=saved;if(options.has(pending.choiceId))$('character').value=pending.choiceId;$('mode').value=pending.mode;item={id:pending.choiceId,character:pending.character,reading:pending.reading};mode=pending.mode;screen(null);$('message').textContent='上一次的答案等待儲存。';$('retry').hidden=false;}
   }catch(e){$('message').textContent=e.message;$('retry').hidden=false;}
 }
 $('character').onchange=updateChoice;$('start').onclick=start;$('finish').onclick=finish;$('again').onclick=()=>{updateChoice();return start();};

@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 import {mediaUrl} from './media-url.js';
 import {loadAtlas} from './walk-preview-art.js?v=walk-approved-v36';
 // Register intact poses by the head, not the moving cape / tail silhouette.
@@ -20,7 +21,7 @@ export function collarMetrics(atlas,cell,fraction){
   return {y,x:median(centers)};
 }
 export async function loadPoseAtlas(src,columns=5,rows=3){
-  const image=new Image();image.src=mediaUrl(src);await image.decode();
+  const image=new Image();image.src=mediaUrl(src);await decodeSceneImage(image);
   const cv=document.createElement('canvas');cv.width=image.width;cv.height=image.height;
   const c=cv.getContext('2d',{willReadFrequently:true});c.drawImage(image,0,0);
   const pixels=c.getImageData(0,0,cv.width,cv.height).data,w=cv.width,h=cv.height;

@@ -1,3 +1,4 @@
+import {islandFrameClock,updateData} from './adventure-frames.js';
 import {islandWardrobe,outfitAsset} from './data/island-wardrobe.js';
 import {renderDialogue,stopDialogueVoice} from './adventure-dialogue.js';
 import {getShopRoom,getShopRoomArt} from './adventure-zone-shop-data.js';
@@ -15,7 +16,7 @@ import {markWaypoint} from './adventure-wayfinding.js';
 import {zoneById} from './data/adventure-zones.js';
 
 export function createShopRoom(api){
- let root=null,raf=0,position={...SHOP_START},target=null,arrival=null,keys=new Set(),joystick=null,last=0,room=null,active=null,viewVersion=0,direction=2;
+ let root=null,raf=0,position={...SHOP_START},target=null,arrival=null,keys=new Set(),joystick=null,frameTime=null,room=null,active=null,viewVersion=0,direction=2;
  const button=(label,fn,cls='')=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.onclick=fn;return b;};
  function unmount(){if(root)stopDialogueVoice(root);viewVersion++;cancelAnimationFrame(raf);root=null;keys.clear();joystick=null;target=null;arrival=null;}
  function walkTo(point,fn=null){target=shopPoint(point,room?.bounds);arrival=fn;keys.clear();joystick=null;root?.focus({preventScroll:true});}
@@ -32,15 +33,17 @@ export function createShopRoom(api){
   renderDialogue(root.querySelector('.shop-room-talk'),{name,text,speakerName:room.owner,actions,focus:actions[0]});
  }
  function draw(now){
-  if(!root?.isConnected)return;const dt=Math.min(.05,(now-last)/1000||0);last=now;if(document.hidden){raf=requestAnimationFrame(draw);return;}
+  if(!root?.isConnected)return;
+  const dt=frameTime(now,keys.size||joystick||target?60:5);
+  if(!dt||document.hidden){raf=requestAnimationFrame(draw);return;}
   let dx=(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0),dy=(keys.has('ArrowDown')||keys.has('s')?1:0)-(keys.has('ArrowUp')||keys.has('w')?1:0),moving=false;
   if(joystick){dx=joystick.x;dy=joystick.y;}if(dx||dy){target=null;arrival=null;clearTalk();position=shopStep(position,dx,dy,dt,room.bounds);moving=true;}else if(target){dx=target.x-position.x;dy=target.y-position.y;if(Math.hypot(dx,dy)<.8){position=target;target=null;const fn=arrival;arrival=null;fn?.();if(!root?.isConnected)return;}else {const next=shopStep(position,dx,dy,dt,room.bounds);position=next;moving=true;}}
   if(moving)direction=Math.abs(dx)>Math.abs(dy)?dx<0?3:1:dy<0?2:0;
-  const canvas=root.querySelector('.shop-room-player'),c=canvas.getContext('2d');canvas.style.left=position.x+'%';canvas.style.top=position.y+'%';canvas.style.zIndex=Math.round(position.y);c.clearRect(0,0,180,220);api.scene().drawPlayer(c,api.art(),{x:90,y:212,height:185,outfit:api.state().outfit,wand:api.state().wand,direction,walking:moving&&!api.scene().reduced.matches,phase:now/100});root.dataset.playerX=position.x.toFixed(1);root.dataset.playerY=position.y.toFixed(1);
+  const canvas=root.querySelector('.shop-room-player'),c=canvas.getContext('2d');canvas.style.left=position.x+'%';canvas.style.top=position.y+'%';canvas.style.zIndex=Math.round(position.y);c.clearRect(0,0,180,220);api.scene().drawPlayer(c,api.art(),{x:90,y:212,height:185,outfit:api.state().outfit,wand:api.state().wand,direction,walking:moving&&!api.scene().reduced.matches,phase:now/100});updateData(root,'playerX',position.x.toFixed(1));updateData(root,'playerY',position.y.toFixed(1));
   if(moving&&Math.hypot(position.x-SHOP_EXIT.x,position.y-SHOP_EXIT.y)<3){api.leave();return;}raf=requestAnimationFrame(draw);
  }
  async function mount(host,id,{reset=false}={}){
-  unmount();const token=viewVersion;active=id;room=getShopRoom(id);if(!room)return;if(reset)position={...SHOP_START};last=performance.now();direction=2;
+  unmount();const token=viewVersion;active=id;room=getShopRoom(id);if(!room)return;if(reset)position={...SHOP_START};frameTime=islandFrameClock();direction=2;
   root=document.createElement('section');root.className='shop-room';root.dataset.shop=id;root.dataset.regional=String(!!room.regional);root.tabIndex=0;root.ariaLabel='可以自由走動的'+api.name();root.innerHTML='<div class="shop-room-scene"><div class="shop-room-world"><canvas class="shop-room-player" width="180" height="220" aria-label="我的角色"></canvas></div></div><aside class="shop-room-talk" aria-live="polite" hidden></aside>';host.append(root);const world=root.querySelector('.shop-room-world');world.style.backgroundImage=`url("${getShopRoomArt(id).src}")`;
   const counter=document.createElement('canvas');counter.width=290;counter.height=180;counter.className='shop-room-counter';counter.ariaHidden='true';if(!room.paintedCounter){world.append(counter);drawFurnitureThumb(counter,api.art(),'table');}
   const owner=button('',()=>{clearTalk();walkTo(room.paintedCounter?{x:54,y:66}:room.counter||SHOP_COUNTER,()=>talk(room.owner,room.greeting,true));},'shop-room-owner');owner.ariaLabel='與'+room.owner+'對話';const img=document.createElement('img');const hostRole=islandWardrobe.find(r=>r.counter&&r.name===room.owner);

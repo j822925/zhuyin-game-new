@@ -1,6 +1,6 @@
 import {audioSource} from './audio-source.js?v=20261212-retakes1';
 import {BASE} from './core.js?v=20261009-accounts1';
-import {tutorClips} from './little-teacher.js?v=20261212-retakes1';
+import {tutorClips} from './little-teacher.js?v=20261220-health1';
 // Answers are supplied only after submission. Empty parts have no sound.
 export function reviewClips(value){
  if(value.mode!=='spelling')return [value.audio];
@@ -55,5 +55,14 @@ export function createExamReview({audio,button,status,onDone,gapMs=150}){
   finally{if(v===generation){running=false;button.disabled=false;button.textContent=count>=2?'✓ 接續小考':`🔊 繼續聽第 ${count+1} 遍`;}}
  }
  button.onclick=play;
- return {stop,show(value){stop();review=value;count=0;step=0;clips=reviewClips(value);button.textContent='🔊 一起再聽兩遍';button.disabled=false;void play();}};
+ function interrupt(){
+  if(!review||!running||count>=2)return;
+  controller?.abort();audio.pause();
+ }
+ return {stop,interrupt,show(value,{autoplay=true}={}){
+  stop();review=value;count=0;step=0;clips=reviewClips(value);
+  button.textContent='🔊 一起再聽兩遍';button.disabled=false;
+  if(autoplay)void play();
+  else status.textContent='點喇叭，聽兩遍再繼續。';
+ }};
 }

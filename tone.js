@@ -1,19 +1,22 @@
+import {readGameJson} from './game-requests.js?v=20261220-health1';
 import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {showRoundOutcome} from './round-outcome.js?v=20261127-defeat1';
-import {createToneRecorder} from './tone-record-client.js?v=20261011-stars1';
+import {createToneRecorder} from './tone-record-client.js?v=20261220-health1';
 import {TONES,validateBank,poolFor,makeDeck,grade,summarize} from './tone-core.js?v=20261217-polyphone2';
 import {createToneAudio} from './tone-audio.js?v=20261011-teacher1';
 import {classUrl,classStorageKey} from './class-context.js?v=20261023-exam1';
-import {createStudentAuth} from './student-auth.js?v=20261009-accounts1';
-import {createApiClient} from './api-client.js?v=20260928-all1';
-import {warmAudio} from './asset-cache.js?v=20260928-all1';
+import {createStudentAuth} from './student-auth.js?v=20261220-health1';
+import {createApiClient} from './api-client.js?v=20261220-health1';
+import {warmAudio} from './asset-cache.js?v=20261220-health1';
 const $=id=>document.getElementById(id),demo=new URLSearchParams(location.search).get('demo')==='1';
 const client=createApiClient('https://zhuyin-api.j822925.workers.dev/api');
 const REWARD_RULE='tone-stars-20261011-v2',reported=new Set(),reporting=new Set();
 let roundId='',startedAt=0,catalogPage=0;
 let config,bank,seat='',mode='basic',length='all',deck=[],index=0,answers=[],results=[],active=0,busy=false,heard=false,submitted=false,reviewDone=false,epoch=0,starting=false;
 const auth=createStudentAuth({demo,getConfig:()=>config,post:p=>client.post(p)}),audio=createToneAudio();
-const recorder=createToneRecorder({demo,storage:sessionStorage,key:()=>classStorageKey('zhuyin.tone.pending.v1:'+new URL('.',location.href).pathname+':'+seat),send:p=>auth.request({...p,seat}),status:(message,retry)=>{$('save-status').textContent=message;$('save-retry').hidden=!retry;},onSaved:(payload,out)=>{const farm=toneFarmResult(payload,bank,seat);if(farm)completeIslandFarmRound(farm,{confirmed:true});if(payload.roundId===roundId){$('award').textContent=out.stars>0?'⭐ 獲得 '+out.stars+' 顆星星！':'再接再厲！';celebrateReward('star',out.stars,roundId,{anchor:$('award')});}}});
+const farmProgress=practiceFarmProgress(auth,demo);
+let toneStorage;try{toneStorage=sessionStorage;}catch{}
+const recorder=createToneRecorder({demo,storage:toneStorage,key:()=>classStorageKey('zhuyin.tone.pending.v1:'+new URL('.',location.href).pathname+':'+seat),send:p=>auth.request({...p,seat}),status:(message,retry)=>{$('save-status').textContent=message;$('save-retry').hidden=!retry;},onSaved:(payload,out)=>{const farm=toneFarmResult(payload,bank,seat);if(farm)farmProgress.confirmed(farm);if(payload.roundId===roundId){$('award').textContent=out.stars>0?'⭐ 獲得 '+out.stars+' 顆星星！':'再接再厲！';celebrateReward('star',out.stars,roundId,{anchor:$('award')});}}});
 $('save-retry').onclick=()=>recorder.flush();
 const homeUrl=()=>classUrl(demo?'./?demo=1':'./');$('back').href=homeUrl();$('credits').href=classUrl('tone-credits.html');
 const key=()=>classStorageKey('zhuyin.tone.practice.v1:'+new URL('.',location.href).pathname+':'+(demo?'demo':'live')+':'+seat);
@@ -49,11 +52,19 @@ function entry(){stop();show('entry');updateChoices();}
 $('entry-back').onclick=entry;$('again').onclick=entry;
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;updateChoices();});
 document.querySelectorAll('[data-length]').forEach(b=>b.onclick=()=>{length=b.dataset.length;updateChoices();});
-async function loadBank(){const response=await fetch('tone-questions.json?v=20261011-teacher1',{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('題庫暫時無法載入，請稍後再試。');return validateBank(await response.json());}
+let bankLoadedAt=0;
+async function loadBank(){
+ // The immutable, versioned bank was already validated when the menu opened.
+ if(bank&&performance.now()-bankLoadedAt<300000)return bank;
+ try{
+  const rows=await readGameJson('tone-questions.json?v=20261011-teacher1',{cache:'no-store'},15000);
+  const loaded=validateBank(rows);bankLoadedAt=performance.now();return loaded;
+ }catch{throw Error('題庫暫時無法載入，請稍後再試。');}
+}
 $('start').onclick=async()=>{
  if(starting)return;if(!validSeat()){location.href=homeUrl();return;}
  starting=true;updateChoices();
- try{bank=await loadBank();deck=makeDeck(poolFor(bank,mode,length));if(!deck.length)throw Error('這個範圍暫時沒有題目，請換一種挑戰。');stop();roundId=crypto.randomUUID();startedAt=Date.now();beginIslandFarmRound({roundId,mode:'tone',seat},{demo,verified:!demo&&validSeat()});index=0;results=[];answers=Array(deck[0].text.length).fill(null);submitted=false;save();
+ try{bank=await loadBank();if(!validSeat()){location.href=homeUrl();return;}deck=makeDeck(poolFor(bank,mode,length));if(!deck.length)throw Error('這個範圍暫時沒有題目，請換一種挑戰。');stop();roundId=crypto.randomUUID();startedAt=Date.now();beginIslandFarmRound({roundId,mode:'tone',seat},{demo,verified:!demo&&validSeat()});index=0;results=[];answers=Array(deck[0].text.length).fill(null);submitted=false;save();
   if(mode!=='basic'){show('intro');$('intro-status').textContent='';}else begin();
  }catch(e){$('error').textContent=e.message;}finally{starting=false;updateChoices();}
 };
@@ -105,7 +116,7 @@ async function reviewTwice(){
 $('retry').onclick=reviewTwice;
 $('submit').onclick=()=>{if(busy||submitted||!heard||answers.some(v=>v===null))return;results.push(grade(deck[index],answers));submitted=true;save();displayFeedback();if(results.at(-1).wholeCorrect){reviewDone=true;$('review-status').textContent='';render();}else reviewTwice();};
 function advance(){if(index+1<deck.length){index++;begin();return;}stop();show('result');const s=summarize(results);if(demo&&results.length===deck.length&&results.length)document.dispatchEvent(new CustomEvent('guide-practice-complete',{detail:{stage:'tone',round:roundId,rows:results.map(r=>({firstCorrect:r.wholeCorrect})),correct:s.whole,total:results.length,advanced:deck.some(q=>q.text.length>=3||q.mode==='sandhi')}}));showRoundOutcome($('result'),s.whole,s.total,roundId);$('whole-score').textContent=`整題全對 ${s.whole} / ${s.total} 題`;$('character-score').textContent=`字的聲調答對 ${s.correct} / ${s.characters} 字`;$('award').textContent=demo?'教師試玩，不發正式星星。':'星星結算中…';recorder.enqueue({kind:'tone-record',rewardRule:REWARD_RULE,roundId,bankVersion:bank.version,drillMode:mode,length,seconds:Math.max(0,Math.round((Date.now()-startedAt)/1000)),results:results.map(r=>({id:r.id,answers:r.answers}))});clear();}
-$('next').onclick=()=>{if(!busy&&reviewDone)advance();};
+$('next').onclick=()=>{if(busy||!reviewDone||$('play').hidden||$('next').hidden)return;reviewDone=false;advance();};
 function updateReport(){const id=deck[index]?.id;$('report').disabled=reported.has(id)||reporting.has(id);$('report').textContent=reported.has(id)?'✓ 已回報':reporting.has(id)?'回報中…':'🙋 錯題回報';}
 $('report').onclick=async()=>{
  const q=deck[index],id=q.id;if(reported.has(id)||reporting.has(id))return;
@@ -129,16 +140,16 @@ function renderCatalog(){
   article.append(title,listen,detail);$('catalog-list').append(article);
  }
 }
-$('login-button').onclick=async()=>{seat=$('seat').value;if(await auth.ensure(seat)){auth.setPrimary(seat);$('identity').textContent=seat+' 號・聲調小劇場';$('login').hidden=true;entry();void recorder.flush();}};
+$('login-button').onclick=async()=>{seat=$('seat').value;if(await auth.ensure(seat)){auth.setPrimary(seat);$('identity').textContent=seat+' 號・聲調小劇場';$('login').hidden=true;entry();farmProgress.restore();void recorder.flush();}};
 async function initialize(){try{
  bank=await loadBank();$('load-status').textContent='';
  if(demo){seat='teacher-preview';$('identity').textContent='教師試玩・不記正式成績';entry();return;}
- seat=auth.currentSeat();if(seat){$('identity').textContent=seat+' 號・聲調小劇場';entry();void recorder.flush();return;}
+ seat=auth.currentSeat();if(seat){$('identity').textContent=seat+' 號・聲調小劇場';entry();farmProgress.restore();void recorder.flush();return;}
  config=await client.get({api:'config'});if(!Array.isArray(config.seats))throw Error('暫時讀不到座號，請回首頁重新登入。');$('seat').replaceChildren(...config.seats.map(s=>new Option(s+' 號',s)));$('login').hidden=false;
  }catch(e){$('error').textContent=e.message+' 可重新整理再試。';$('load-status').textContent='';}}
 window.addEventListener('online',()=>{if(seat&&auth.verified(seat))void recorder.flush();});
 window.addEventListener('pagehide',stop);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;stop();if(!$('play').hidden){if(submitted&&!reviewDone){$('retry').hidden=false;$('review-status').textContent='播放已暫停，請重新聽兩遍。';}render();}});
 mountFarmReturn();void initialize();
-import {beginIslandFarmRound,completeIslandFarmRound,mountFarmReturn} from './farm-learning.bundle.js?v=20261122-farm6';
+import {beginIslandFarmRound,practiceFarmProgress,mountFarmReturn} from './farm-learning.bundle.js?v=20261220-health1';
 import {toneFarmResult} from './adventure-tone-farm.js';

@@ -1,3 +1,4 @@
+import {hideIf} from './adventure-frames.js';
 import {isSeat} from './home-floor-space.js';
 import {useSeat,restApproach,seatHitPath} from './home-seats.js';
 import {furnitureVisualBounds} from './home-spatial-art.js';
@@ -38,7 +39,7 @@ export function createHomeRest(api){
    if(icon)b.innerHTML='<span>'+icon+'</span>';b.onclick=()=>use(item.id);box.append(b);
   }position();
  }
- function position(){if(!scene()||!box.children.length)return;const scale=scene().camera.scale,layout=visibleHomeLayout(s(),null,scene().area);for(const b of box.children){const item=layout.find(p=>p.id===b.dataset.item);if(!item){b.hidden=true;continue;}const f=restFurniture(item.id),r=furnitureVisualBounds(api.art(),f,item),at=scene().toScreen(r.x+r.w/2,r.y+r.h);b.hidden=scene().editing||!!scene().homeRest||api.blocked();b.style.left=at.x+'px';b.style.top=at.y+'px';b.style.width=Math.max(48,r.w*scale)+'px';b.style.height=Math.max(48,r.h*scale)+'px';b.style.zIndex=1+layout.indexOf(item);
+ function position(){if(!scene()||!box.children.length)return;const scale=scene().camera.scale,layout=visibleHomeLayout(s(),null,scene().area);for(const b of box.children){const item=layout.find(p=>p.id===b.dataset.item);if(!item){hideIf(b,true);continue;}const f=restFurniture(item.id),r=furnitureVisualBounds(api.art(),f,item),at=scene().toScreen(r.x+r.w/2,r.y+r.h);if(hideIf(b,scene().editing||!!scene().homeRest||api.blocked()))continue;b.style.left=at.x+'px';b.style.top=at.y+'px';b.style.width=Math.max(48,r.w*scale)+'px';b.style.height=Math.max(48,r.h*scale)+'px';b.style.zIndex=1+layout.indexOf(item);
  if(r.parts)b.style.clipPath='polygon(0 0,17% 0,17% 99%,83% 99%,83% 0,100% 0,100% 100%,0 100%)';
  if(isSeat(f))b.style.clipPath=seatHitPath(f,item);}}
  function tick(now){const e=scene()?.homeRest;if(e&&(e.area!==scene().area||now-e.start>=e.duration)){cancel();if(e.area===scene().area)completeAction(e.kind,{detail:'⚡ +'+e.gain+(e.kind==='toilet'?'　🚽 '+e.remaining+'/5':'　✓ 今日完成')});update();}const play=scene()?.homePlay;if(play&&now-play.start>play.duration){scene().homePlay=null;completeAction(play.kind);}}

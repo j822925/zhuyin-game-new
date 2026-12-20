@@ -68,6 +68,17 @@ test('draft identity changes for equal-length questions, new rehearsals, student
  for(const change of [c=>c.attempts.spell.index=1,c=>c.rehearsalRound=2,c=>c.seat='990002',c=>c.attempts.spell.rounds[0].result={answered:true},c=>c.mode='official']){const next=structuredClone(initial);change(next);assert.notEqual(key,annualQuestionKey(next,'spell'));}
  const next=card();next.rehearsalRound=2;assert.notEqual(annualScopeKey(initial),annualScopeKey(next));
 });
+test('a stalled response body does not hold an annual command or repeat the write',async()=>{
+ let writes=0,signal;
+ const send=createAnnualTransport({context:{teacher:false,origin:'https://example.invalid',classId:'main'},
+  getToken:()=>Promise.resolve('test-token'),timeoutMs:12,
+  fetchImpl:async(_url,options)=>{
+   writes++;signal=options.signal;
+   return {ok:true,json:()=>new Promise(()=>{})};
+  }});
+ await assert.rejects(send('command',{type:'answer',requestId:'test-request'}),error=>/逾時/.test(error.message)&&error.status===undefined);
+ assert.equal(signal.aborted,true);assert.equal(writes,1);
+});
 test('polling skips inactive pages, never overlaps reads and stops after logout',async()=>{
  let active=false,reads=0,finish;const timers=new Map();let sequence=0;
  const poller=createStationPoller({eligible:()=>active,read:async()=>{reads++;await new Promise(resolve=>finish=resolve);},setTimer:(fn,delay)=>{timers.set(++sequence,{fn,delay});return sequence;},clearTimer:id=>timers.delete(id)});

@@ -4,6 +4,7 @@ import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
 import {recordingKey} from './pronunciation-context.js?v=20261217-polyphone2';
 import {weeklyReadings,weeklyAudio} from './weekly-word-readings.js?v=20261217-polyphone2';
+import {createBattlePlayer as createClipPlayer,withDeadline} from './game-requests.js?v=20261220-health1';
 const get=id=>document.getElementById(id), content=get('content'), params=new URLSearchParams(location.search);
 const demo=params.get('demo')==='1', quiz=params.get('mode')==='challenge';
 const base=new URL('.',location.href).pathname;
@@ -16,21 +17,26 @@ get('home').href=classUrl('hanzi.html'+(demo?'?demo=1':''));
 get('title').textContent=quiz?'七字認字挑戰':'每週認字';
 get('note').textContent=(demo?'教師試玩 · ':'')+(quiz?'中途離開要從第 1 題重來。七題全對拿 7 顆星，每週最多 70 顆。':'選一個字，點一點，聽讀音和造詞。');
 let edition,round,busy=false,timer,spoken=0,audio=new Audio();
+const player=createClipPlayer(audio);
+let loading=false;
 function element(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,cls){const b=element('button',text,cls);b.type='button';b.onclick=fn;return b;}
-function resetSound(){spoken++;audio.onerror=null;audio.pause();window.speechSynthesis?.cancel();}
+function resetSound(){spoken++;player.stop();window.speechSynthesis?.cancel();}
 function speak(text,reading,word){
  resetSound();const id=spoken;get('status').textContent='';
  function voice(){
    if(id!==spoken)return;
    if(word){get('status').textContent='請再點一次，或聽完整詞語。';return;}
-   if(!window.speechSynthesis){get('status').textContent='這台裝置沒有中文朗讀語音。';return;}
+   if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){get('status').textContent='這台裝置沒有中文朗讀語音。';return;}
    const u=new SpeechSynthesisUtterance(text),voices=speechSynthesis.getVoices();
    u.lang='zh-TW';u.voice=voices.find(v=>/zh[-_]TW|cmn[-_]TW/i.test(v.lang))||voices.find(v=>/^zh|^cmn/.test(v.lang))||null;u.rate=.82;
    u.onerror=e=>{if(id===spoken&&!['interrupted','canceled'].includes(e.error))get('status').textContent='播放失敗，請再點一次，或檢查裝置的中文語音。';};speechSynthesis.speak(u);
  }
  const path=reading ? HANZI_AUDIO[recordingKey(reading)] : weeklyAudio[text];
- if(path){let used=false;const fallback=()=>{if(!used&&id===spoken){used=true;voice();}};audio.onerror=fallback;audio.src=new URL(path,import.meta.url);audio.play().catch(fallback);}else voice();
+ if(path){
+  audio.src=new URL(path,import.meta.url);
+  void player.play().then(ok=>{if(!ok&&id===spoken)voice();});
+ }else voice();
 }
 window.addEventListener('pagehide',resetSound);
 function read(key){try{return JSON.parse(storage?.getItem(key)||'null');}catch{return null;}}
@@ -46,11 +52,13 @@ async function request(op,data={}){
    const result={correct,stars:correct===7&&earned<70?7:0};receipts[data.roundId]=result;write(k,receipts);return result;
  }
  const session=sessions.read();if(!owner||session?.seat!==owner)throw Error('請從學習廣場重新登入。');
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),14000);
- try{
-   const r=await fetch(new URL('/hanzi/'+op,api),{method:'POST',cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.token},body:JSON.stringify({...data,classId:currentClass})});
-   const value=await r.json();if(!r.ok)throw Error(value.code==='week_changed'?'week_changed':value.error||'無法讀取，請再試一次。');return value;
- }finally{clearTimeout(timeout);}
+ return withDeadline(async signal=>{
+   const r=await fetch(new URL('/hanzi/'+op,api),{method:'POST',cache:'no-store',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.token},body:JSON.stringify({...data,classId:currentClass})});
+   const value=await r.json();
+   if(sessions.read()?.token!==session.token)throw Error('請從學習廣場重新登入。');
+   if(!r.ok||value?.error)throw Error(value?.code==='week_changed'?'week_changed':'無法讀取，請再試一次。');
+   return value;
+ },14000);
 }
 function shuffled(list){const out=[...list];for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;}
 function study(i=0,play=false){
@@ -98,25 +106,46 @@ async function submit(){
  if(busy)return;busy=true;content.replaceChildren(element('p','正在核對七個字…'));
  try{
    const r=await request('weekly-submit',{weekId:round.weekId,roundId:round.roundId,answers:round.answers});
+   if(!Number.isInteger(r?.correct)||r.correct<0||r.correct>7||!Number.isInteger(r.stars))throw Error('尚未確認結果，請再試一次。');
    write(saveKey,null);get('status').textContent='';
    const panel=element('article',undefined,'card');panel.append(element('h2','答對 '+r.correct+'／7 個字','score'),element('p',r.stars?'得到 '+r.stars+' 顆'+(demo?'試玩星星！':'星星！'):r.correct===7?'這週已集滿 70 顆星星！':'七個字全對就能拿星星。'));
    for(const a of round.answers){const c=edition.cards.find(v=>v.char===a.char);if(c&&c.reading!==a.reading.replace(/ˉ$/,''))panel.append(button(c.char+'　'+c.reading,()=>speak(c.char,c.reading)));}
    panel.append(element('p'),button('再挑戰一次',()=>load(true),'primary'));content.replaceChildren(panel);
    celebrateReward('star',r.stars,round.roundId,{anchor:panel});
  }catch(e){if(e.message==='week_changed'){write(saveKey,null);get('status').textContent='新的一週到了，一起看看新的七個字！';content.replaceChildren(button('看這週的字',()=>load(true)));}else retry(e,submit);}
- finally{busy=false;}
+ finally{busy=false;schedule();}
 }
-function retry(e,fn){get('status').textContent=/fetch|abort|network/i.test(e.message)?'連線中斷，請再試一次。':e.message;content.replaceChildren(button('重新連線',fn));}
+function retry(e,fn){get('status').textContent=/fetch|abort|network|timeout/i.test(e.message)||e instanceof SyntaxError?'連線中斷，請再試一次。':e.message;content.replaceChildren(button('重新連線',fn));}
+function pendingRound(saved){
+ if(!saved?.weekId||!saved.roundId||!Array.isArray(saved.order)||saved.order.length!==7||
+    !Array.isArray(saved.answers)||saved.answers.length!==7||new Set(saved.order).size!==7)return false;
+ return saved.answers.every((a,i)=>typeof a?.char==='string'&&saved.order[i]===a.char&&
+  typeof a.reading==='string'&&/^[ㄅ-ㄩ˙ˉˊˇˋ]{1,5}$/.test(a.reading));
+}
+function schedule(){
+ clearTimeout(timer);
+ if(!edition||document.hidden||busy||loading)return;
+ // A tablet clock ahead of the server must not poll continuously.
+ const until=edition.changesAt-Date.now();
+ const wait=until>0?Math.min(2147483647,until+250):60000;
+ timer=setTimeout(()=>{if(Date.now()>=edition.changesAt)void load();else schedule();},wait);
+}
 async function load(fresh=false){
- clearTimeout(timer);resetSound();get('status').textContent='';
+ if(busy||loading)return;
+ loading=true;clearTimeout(timer);resetSound();get('status').textContent='正在讀取…';
+ content.replaceChildren();
  try{
-   edition=await request('weekly-set');const until=new Date(edition.changesAt).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric'});
+   const next=await request('weekly-set');
+   if(!next?.weekId||!Number.isFinite(next.changesAt)||!Array.isArray(next.cards)||next.cards.length!==7||
+      next.cards.some(c=>!c?.char||!c.reading||!Array.isArray(c.words)))throw Error('這週的字還沒準備好，請再試一次。');
+   edition=next;get('status').textContent='';
+   const until=new Date(edition.changesAt).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric'});
    get('edition').textContent='下次換字 '+until;
    const saved=read(saveKey);
-   if(quiz){if(!fresh&&saved?.order?.length===7&&saved.answers?.length===7){round=saved;question();}else newRound();}
+   if(quiz){if(!fresh&&pendingRound(saved)){round=saved;question();}else newRound();}
    else study();
-   timer=setTimeout(()=>{if(!busy)load();},Math.max(1500,edition.changesAt-Date.now()+250));
- }catch(e){retry(e,()=>load());}
+ }catch(e){edition=null;retry(e,()=>load(fresh));}
+ finally{loading=false;schedule();}
 }
 function abandonPartialRound(){
  if(!quiz||!round||round.answers.length===7)return;
@@ -125,8 +154,13 @@ function abandonPartialRound(){
 function returnToChallenge(){
  if(quiz&&!round&&edition&&!busy&&Date.now()<edition.changesAt)newRound();
 }
-window.addEventListener('pagehide',abandonPartialRound);
-window.addEventListener('pageshow',e=>{if(e.persisted)returnToChallenge();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)abandonPartialRound();else returnToChallenge();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&edition&&Date.now()>=edition.changesAt)load();});
+function leave(){clearTimeout(timer);resetSound();abandonPartialRound();}
+function resume(){
+ if(document.hidden||loading||busy||!edition)return;
+ if(Date.now()>=edition.changesAt)void load();
+ else{returnToChallenge();schedule();}
+}
+window.addEventListener('pagehide',leave);
+window.addEventListener('pageshow',e=>{if(e.persisted)resume();});
+document.addEventListener('visibilitychange',()=>document.hidden?leave():resume());
 load();

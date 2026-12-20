@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 import {furnitureFor} from './data/home-furniture.js';
 import { turnPaintings } from './data/home-turn-art.js';
 import { adventureMediaUrl } from './adventure-media.js';
@@ -15,7 +16,7 @@ function paintedView(furniture, turn) {
     image = new Image();
     image.src = adventureMediaUrl('assets/home-turns/' + key + '.webp');
     images.set(key, image);
-    image.onerror = () => setTimeout(() => images.delete(key), 30000);
+    image.onerror = () => setTimeout(() => {if(images.get(key)===image)images.delete(key);}, 30000);
   }
   if (!image.complete || !image.naturalWidth) return null;
   const side = turn === 2 || turn === 6;
@@ -31,7 +32,8 @@ export function prepareTurns(items){
   return Promise.all(items.filter(p=>p.turn).map(p=>{
     const f=furnitureFor(p.id),meta=turnPaintings[f?.id];if(!meta||f.flat||f.corner)return;
     paintedView(f,p.turn);
-    return images.get(meta.asset||f.id)?.decode().catch(()=>{});
+    const key=meta.asset||f.id, image=images.get(key);
+    if(image)return decodeSceneImage(image).catch(()=>{if(images.get(key)===image)images.delete(key);});
   }));
 }
 

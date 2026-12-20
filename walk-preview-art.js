@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 // Walking-only copy of the approved rabbit renderer; forest assets are not loaded.
 import {mediaUrl} from './media-url.js';
 import {walkFrame,walkPosture} from './adventure-animation.js';
@@ -14,7 +15,7 @@ function ellipse(c,x,y,rx,ry,color){c.fillStyle=color;c.beginPath();c.ellipse(x,
 function line(c,points,color,width){c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();}
 export function star(c,x,y,r,color,rotation=0){c.save();c.translate(x,y);c.rotate(rotation);c.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,d=i%2?r*.46:r;i?c.lineTo(Math.cos(a)*d,Math.sin(a)*d):c.moveTo(Math.cos(a)*d,Math.sin(a)*d);}c.closePath();c.fillStyle=color;c.fill();c.restore();}
 export async function loadAtlas(src,columns,boundaries,{adaptiveRows=false}={}){
-  const image=new Image();image.src=mediaUrl(rabbitMedia[src]??src);await image.decode();
+  const image=new Image();image.src=mediaUrl(rabbitMedia[src]??src);await decodeSceneImage(image);
   const scan=document.createElement('canvas');scan.width=image.width;scan.height=image.height;
   const ctx=scan.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
   const pixels=ctx.getImageData(0,0,image.width,image.height).data;

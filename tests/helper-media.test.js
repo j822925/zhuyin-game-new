@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {readGameJson,withDeadline} from '../game-requests.js';
 import {createHelperSpeech} from '../helper-speech.js';
 
 const original = readFileSync(new URL('../zhuyin-helper.js', import.meta.url), 'utf8');
@@ -91,6 +92,7 @@ async function fixture({holdDictionary = false} = {}) {
     play(steps) { calls.push({kind: 'play', steps}); activePlay = deferred(); return activePlay.promise; }
   };
   const context = {
+    withDeadline,readGameJson:(url,options,timeout)=>readGameJson(url,options,timeout,context.fetch),
     console, URL, AbortController, setTimeout, clearTimeout, Promise, Map,
     document: dom.doc, window: {addEventListener() {}},
     location: {reload: () => reloads.push(true)}, innerWidth: 1024,

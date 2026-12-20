@@ -27,7 +27,7 @@ test('real browser retains original ink, resizes, undoes, cancels demos, and rec
       if (!pathname) {
         await route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width"><div id="board" style="width:440px;max-width:100%"></div>' }); return;
       }
-      if (!/^(hanzi-(handwriting|stroke-core)\.js|data\/hanzi-strokes\/U[0-9A-F]+\.json)$/.test(pathname)) { await route.fulfill({ status: 404 }); return; }
+      if (!/^(game-requests\.js|hanzi-(handwriting|stroke-core)\.js|data\/hanzi-strokes\/U[0-9A-F]+\.json)$/.test(pathname)) { await route.fulfill({ status: 404 }); return; }
       const file = path.join(root, pathname);
       if (!fs.existsSync(file)) { await route.fulfill({ status: 404 }); return; }
       await route.fulfill({ contentType: file.endsWith('.js') ? 'text/javascript' : 'application/json', body: fs.readFileSync(file) });

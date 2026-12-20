@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 import {HOME_STYLES,furnitureFor} from './data/home-furniture.js';
 import {ZONE_SHOPS} from './data/zone-shops.js';
 import {REFERENCE_ROOMS,referenceRoom} from './data/home-reference-plans.js';
@@ -92,7 +93,7 @@ export function openHomeReference(state,area,options={}){
        }else if(room!=='corner'&&save)message.textContent=room!==area?'到'+REFERENCE_ROOMS[room]+'就能照圖擺放。':'先在物品裡換上'+label+'風格。';
      }
      if(room==='corner'){
-       const image=new Image();image.src='assets/home-guides-20261212/'+style+'-corner.webp';await image.decode();if(current===serial)paint(image);return;
+       const image=new Image();image.src='assets/home-guides-20261212/'+style+'-corner.webp';await decodeSceneImage(image);if(current===serial)paint(image);return;
      }
      if(!preview){const img=await albumImage(style);if(current===serial)paint(img,frameFor(style,room));return;}
      if(!sample)action('返回圖鑑',()=>show());

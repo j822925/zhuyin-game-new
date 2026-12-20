@@ -22,15 +22,25 @@ new MutationObserver(() => {
 document.addEventListener('adventure-ui-ready', syncDoor);
 syncDoor();
 
+let galleryFailures=0;
 async function enterGallery() {
   if (door.disabled || world.dataset.area !== 'kitchen') return;
   door.disabled = true;
+  let timer;
   try {
     const trial = document.querySelector('link[href*="adventure-candidate-baisha-v1.css"]');
-    const {openGallery} = trial
-      ? await import('./adventure-gallery.bundle.js?v=20261215-homeorder1')
-      : await import('./adventure-gallery-stride.bundle.js?v=20261215-homeorder1');
-    await openGallery(globalThis.ForestStudent);
+    const path = trial ? './adventure-gallery.bundle.js?v=20261220-health1' : './adventure-gallery-stride.bundle.js?v=20261220-health1';
+    const next = galleryFailures ? path+'&retry='+galleryFailures : path;
+    const {openGallery} = await Promise.race([
+      import(next),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('gallery_timeout')),15000);})
+    ]);
+    clearTimeout(timer);
+    galleryFailures=0;
+    if(world.dataset.area!=='kitchen')return;
+    const resources={};
+    document.dispatchEvent(new CustomEvent('gallery-request-art',{detail:resources}));
+    await openGallery(globalThis.ForestStudent,resources.art);
     const gallery=document.querySelector('dialog.gallery-room[open]');
     if(!gallery)return;
     const map=document.createElement('button');
@@ -45,9 +55,11 @@ async function enterGallery() {
     doorLabel.textContent = ' 展示室';
     door.setAttribute('aria-label', '展示室');
   } catch {
+    galleryFailures++;
     doorLabel.textContent = ' 重試展示室';
     door.setAttribute('aria-label', '重試展示室');
   } finally {
+    clearTimeout(timer);
     door.disabled = false;
   }
 }

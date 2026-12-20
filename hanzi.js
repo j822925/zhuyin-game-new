@@ -1,16 +1,17 @@
+import {readGameJson} from './game-requests.js?v=20261220-health1';
 import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {mountExamReview,createExamHistory,scoreLabel} from './hanzi-exam-review.js?v=20261205-name1';
 import {createExamRoundStore} from './hanzi-session-store.js?v=20261124-exams1';
 import {showRoundOutcome} from './round-outcome.js?v=20261127-defeat1';
-import {createFarmLessonLink,requestedFarmLesson} from './farm-lesson-link.js?v=20261122-farm6';
-import {attachCopyEntries} from './hanzi-copy-entry.js?v=20261129-words1';
+import {createFarmLessonLink,requestedFarmLesson} from './farm-lesson-link.js?v=20261220-health1';
+import {attachCopyEntries} from './hanzi-copy-entry.js?v=20261220-health1';
 import {PRACTICE_RULE,bonusQuestion} from './hanzi-practice.js?v=20261115-hanzi2';
 import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
 import {currentClass,classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {validateBank,questionPool,splitBopomofo,gradeReading} from './hanzi-bank.js?v=20261217-polyphone2';
 import {createHanziClient,createHanziDemo,resultRows,taskState,compactAnswers} from './hanzi-client.js?v=20261217-polyphone2';
-import {createHandwriting} from './hanzi-handwriting.js?v=20261201-exam1';
+import {createHandwriting} from './hanzi-handwriting.js?v=20261220-health1';
 import {gradeStrokes} from './hanzi-stroke-core.js';
 import {mountCharacter} from './character-motion.js?v=20261127-defeat1';
 import {createOpponent,updateOpponent,createBattle} from './character-battle.js?v=20261127-defeat1';
@@ -65,7 +66,7 @@ async function gradeInk(q,answer,{exam=false}={}){const ref=await template(q.cha
 function drawScope(){scopeCount();}
 function scopeCount(){const ids=getLessons();$('scope-description').textContent=ids.length?'':'老師還沒有開放課次。';document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=!ids.length||busy);}
 
-function persist(){if(restoringInk)return;if(round){storageHealthy=roundStore.save({round,index,answers,feedbacks,submitted,currentAnswer,correctionPhase,hintBeforeFirst,strokes:ink?.getStrokes()||draftStrokes,hintUsed,inputInterrupted,inputTooComplex,activeTask,submitRequestId,correctCount,wrongCount});if(!storageHealthy)$('storage-warning').textContent='這台裝置暫時無法保存進度。請保持本頁開啟，完成後送出；重新整理會遺失未送出的答案。';}}
+function persist(points){if(restoringInk)return;if(round){storageHealthy=roundStore.save({round,index,answers,feedbacks,submitted,currentAnswer,correctionPhase,hintBeforeFirst,strokes:points||ink?.getStrokes()||draftStrokes,hintUsed,inputInterrupted,inputTooComplex,activeTask,submitRequestId,correctCount,wrongCount});if(!storageHealthy)$('storage-warning').textContent='這台裝置暫時無法保存進度。請保持本頁開啟，完成後送出；重新整理會遺失未送出的答案。';}}
 function renderSavedRounds(){
  const saved=roundStore.list();$('resume').hidden=!saved.length;$('resume').textContent=saved.length?'繼續：'+(saved.at(-1).activeTask?.title||'上次練習'): '繼續上次練習';
  let list=$('saved-rounds');if(!list){list=node('div');list.id='saved-rounds';$('resume').after(list);}list.replaceChildren();
@@ -88,6 +89,7 @@ async function drawQuestion(restored=false){
   const generation=++questionGeneration,activeRound=round,activeIndex=index;
   let board=null;
   const current=()=>generation===questionGeneration&&round===activeRound&&index===activeIndex&&screen==='play'&&(!board||ink===board);
+  $('ink-reload').hidden=true;
   stopCorrectionAudio();questionLoading=true;restoringInk=true;referenceReady=false;demoPlaying=false;alternatives=[];
   ink?.destroy();ink=null;battle.reset();show('play');
   try{
@@ -106,7 +108,7 @@ async function drawQuestion(restored=false){
         // older question loads must never persist into the new question.
         if(!board||!current())return;
         inputInterrupted=!!info.inputInterrupted||!!info.isDrawing;inputTooComplex=!!info.inputTooComplex;
-        updateInkStatus(info);if(!submitted)persist();updateSubmit();
+        updateInkStatus(info);if(!submitted)persist(info.strokes);updateSubmit();
       }});
       ink=board;updateInkStatus({strokeCount:0});
       const ref=await board.load(q.character);if(!current())return false;
@@ -123,12 +125,23 @@ async function drawQuestion(restored=false){
   }finally{
     if(current()){
       questionLoading=false;restoringInk=false;
-      if(board)updateInkStatus({strokeCount:board.getStrokes().length,inputInterrupted,inputTooComplex});
+      if(board)updateInkStatus({strokeCount:board.strokeCount,inputInterrupted,inputTooComplex});
       updateSubmit();persist();
     }
   }
 }
-function updateInkStatus(info){$('ink-status').textContent=questionLoading?'正在準備書寫資料…':!referenceReady?'書寫資料暫時無法讀取，請回營地再接續。':info.inputTooComplex?'請按重寫，再寫一次。':info.inputInterrupted?'這一筆中斷了，請按上一筆或重寫。':'';}
+function updateInkStatus(info){
+ const message=questionLoading?'正在準備書寫資料…':!referenceReady?'書寫資料暫時無法讀取，請再試一次。':info.inputTooComplex?'請按重寫，再寫一次。':info.inputInterrupted?'這一筆中斷了，請按上一筆或重寫。':'';
+ const status=$('ink-status');
+ if(status.textContent!==message)status.textContent=message;
+ const retry=$('ink-reload'),hidden=questionLoading||referenceReady||submitted;
+ if(retry.hidden!==hidden)retry.hidden=hidden;
+}
+$('ink-reload').onclick=async()=>{
+ if(busy||questionLoading||restoringInk||referenceReady||submitted||questionMode()!=='writing'||screen!=='play')return;
+ if(ink)draftStrokes=ink.getStrokes();
+ await drawQuestion(true);
+};
 
 function renderReading(){
   $('answer-slots').replaceChildren();for(const part of ['initial','rime','tone']){const button=node('button',undefined,'answer-slot');button.setAttribute('aria-pressed',String(part===activePart));button.setAttribute('aria-label','選擇'+labels[part]);const answer=currentAnswer[part];button.append(node('small',labels[part]),node('strong',answer===undefined?'？':answer===''?'—':part==='tone'?tones.find(t=>t[0]===answer)?.[1]:answer));button.onclick=()=>{activePart=part;renderReading();};button.disabled=submitted||correctionPhase==='watch'||demoPlaying;$('answer-slots').append(button);}
@@ -142,12 +155,13 @@ function renderReading(){
   }
 }
 function updateSubmit(){
- const loading=busy||questionLoading||restoringInk,locked=submitted||demoPlaying||correctionPhase==='watch',ready=questionMode()==='writing'?referenceReady&&!!ink?.getStrokes().length&&!inputInterrupted&&!inputTooComplex:['initial','rime','tone'].every(k=>currentAnswer[k]!==undefined);
+ const loading=busy||questionLoading||restoringInk,locked=submitted||demoPlaying||correctionPhase==='watch',ready=questionMode()==='writing'?referenceReady&&!!ink?.strokeCount&&!inputInterrupted&&!inputTooComplex:['initial','rime','tone'].every(k=>currentAnswer[k]!==undefined);
  const tracing=!!ink?.isTracePractice(), toggle=$('trace-ink');
  toggle.hidden=isExam()||questionMode()!=='writing'||submitted||correctionPhase==='watch';
  toggle.disabled=toggle.hidden||loading||locked||!referenceReady||inputInterrupted;
- toggle.setAttribute('aria-pressed',String(tracing));
- toggle.textContent=tracing?'關閉底字，自己寫':'開啟淡色底字';
+ if(toggle.getAttribute('aria-pressed')!==String(tracing))toggle.setAttribute('aria-pressed',String(tracing));
+ const traceLabel=tracing?'關閉底字，自己寫':'開啟淡色底字';
+ if(toggle.textContent!==traceLabel)toggle.textContent=traceLabel;
  $('demo-ink').hidden=isExam()||tracing;
  $('submit').disabled=tracing||loading||locked||!ready;for(const id of ['undo-ink','clear-ink'])$(id).disabled=locked||loading;
  $('next').disabled=loading||!submitted||demoPlaying;$('resume').disabled=loading;$('back-entry').disabled=loading;
@@ -238,7 +252,20 @@ document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>star
 async function launchFromPlaza(){
  const taskId=params.get('task'),review=params.get('review');
  if(params.get('from')==='exam-history'){await examHistory?.load();$('exam-history').scrollIntoView({block:'start'});return;}
- if(taskId){const [a,e]=await Promise.all([client.request('assignments'),client.request('exams')]);const tasks=[...(a.assignments||[]).map(t=>({...t,kind:'assignment'})),...(e.exams||[]).map(t=>({...t,kind:'exam'}))],task=tasks.find(t=>t.id===taskId);if(!task)throw Error('exam_closed');if(task.kind==='exam'&&task.attempt?.status&&task.attempt.status!=='started'){const out=await client.request('exam-results',{examId:task.id});roundStore.clear(out.run.id);renderResult(out.run);}else await start(task.mode,task);}
+ if(taskId){
+  const fromExams=params.get('from')==='exams';
+  // The exam link already identifies its service. A missing homework service
+  // should never prevent a child from taking or resuming a scheduled exam.
+  const kinds=fromExams?['exam']:['assignment','exam'];
+  const lists=await Promise.allSettled(kinds.map(kind=>client.request(kind+'s')));
+  const tasks=lists.flatMap((out,i)=>out.status==='fulfilled'?(out.value[kinds[i]+'s']||[]).map(t=>({...t,kind:kinds[i]})):[]);
+  const task=tasks.find(t=>t.id===taskId);
+  if(!task)throw lists.find(out=>out.status==='rejected')?.reason||Error('exam_closed');
+  if(task.kind==='exam'&&task.attempt?.status&&task.attempt.status!=='started'){
+   const out=await client.request('exam-results',{examId:task.id});
+   roundStore.clear(out.run.id);renderResult(out.run);
+  }else await start(task.mode,task);
+ }
  else if(params.get('from')==='daily'&&['reading','writing'].includes(params.get('mode'))){await start(params.get('mode'));}
  else if(review){const out=await client.request('notebook'),item=out.items.find(r=>r.questionId===review&&r.mode===params.get('mode'));if(!item)throw Error('review_unavailable');const q=item.question;await start(item.mode,{kind:'notebook',lessonIds:[q.lessonId],termId:q.termId,count:1},[q.id]);}
  else {const farmMode=requestedFarmLesson('hanzi',document.body.dataset.guideFarmMode||params.get('farmLesson'));if(farmMode)await start(farmMode);}
@@ -250,10 +277,10 @@ async function boot(){
   farm.mount();
   $('home-link').href=classUrl('./'+(demo?'?demo=1':''));$('preview-note').hidden=!(demo||fixture);if(fixture)$('preview-note').textContent='教師本機測試 · 使用虛構學生與獨立測試紀錄';
   if(fixture){const response=await fetch('/hanzi-fixture/session',{cache:'no-store'});if(!response.ok)throw Error('authentication_required');localSession=await response.json();}
-  if(demo){const response=await fetch('data/hanzi-curriculum.json?v=20261217-polyphone2');if(!response.ok)throw Error('invalid_response');bank=await response.json();const valid=validateBank(bank);if(!valid.valid)throw Error('invalid_bank');client=createHanziDemo({bank,storage:tabStorage,key:classStorageKey('zhuyin.hanzi.demo.v1:'+new URL('.',location.href).pathname),gradeWriting:gradeInk});}
+  if(demo){bank=await readGameJson('data/hanzi-curriculum.json?v=20261217-polyphone2');const valid=validateBank(bank);if(!valid.valid)throw Error('invalid_bank');client=createHanziDemo({bank,storage:tabStorage,key:classStorageKey('zhuyin.hanzi.demo.v1:'+new URL('.',location.href).pathname),gradeWriting:gradeInk});}
   else{if(!(localSession||sessions.read()))throw Error('authentication_required');client=createHanziClient({endpoint,classId:currentClass,getSession:()=>localSession||sessions.read()});}
   bootstrap=await client.request('bootstrap');bank=bootstrap.catalog||bank;if(!bank||!validateBank(bank).valid)throw Error('invalid_bank');
-  if(!demo){const session=localSession||sessions.read();try{const response=await fetch(classUrl(endpoint+'/api'),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({kind:'profile',seat:session.seat,token:session.token})});const p=await response.json();if(p.error)throw Error(p.error);hero=PROFILE_CHARACTERS.find(c=>c.id===p.avatar)||hero;heroName=p.nickname||p.name||hero.name;}catch{heroName=hero.name;}}
+  if(!demo){const session=localSession||sessions.read();try{const p=await readGameJson(classUrl(endpoint+'/api'),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({kind:'profile',seat:session.seat,token:session.token})},5000);if(p.error)throw Error(p.error);hero=PROFILE_CHARACTERS.find(c=>c.id===p.avatar)||hero;heroName=p.nickname||p.name||hero.name;}catch{heroName=hero.name;}}
   mountCharacter($('hero'),hero);$('hero-name').textContent=heroName;drawScope();$('loading').hidden=true;enter();if(!demo){examHistory=createExamHistory({host:$('exam-history'),request:(op,data)=>client.request(op,data),loadReference:template});$('my-exam-results').hidden=false;$('my-exam-results').onclick=async()=>{await examHistory.load();$('exam-history').scrollIntoView({block:'start'});};}void attachCopyEntries({host:$('entry'),endpoint,classId:currentClass,classUrl,session:localSession||sessions.read(),demo});await launchFromPlaza();
 }
 boot().catch(e=>{$('loading').hidden=true;fail(e);});

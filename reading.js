@@ -1,29 +1,32 @@
+import {createPracticeOutbox} from './practice-outbox.js?v=20261220-health1';
 import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {lessonZhuyin} from './pronunciation-context.js?v=20261217-polyphone2';
 import {createQuestionReport} from './question-report.js?v=20261011-reports2';
-import {createReadingFarm,renderReadingFarm} from './reading-farm.bundle.js?v=20261122-farm6';
+import {createReadingFarm,renderReadingFarm} from './reading-farm.bundle.js?v=20261220-health1';
 import {createReadingBattle} from './reading-battle.js?v=20261127-defeat1';
 import {startDemoMonster,creditDemoMonster} from './monster-cards-ui.js?v=20261123-starenvoys1';
 import {readingPool,readingLessonDeck,readingTaughtSymbols} from './reading-lesson.js?v=20261217-polyphone2';
-import './asset-cache.js?v=20260928-all1';
+import './asset-cache.js?v=20261220-health1';
 import {readingStars,readingAttemptDecision,READING_WORDS} from './reading-core.js?v=20261024-retire1';
 import {dailyAwardMessage} from './learning-rewards.js?v=20261007-ipad1';
-import {createReadingSpeech,supportsReadingAudioTrack} from './reading-speech.js?v=20261029-auto1';
+import {createReadingSpeech,supportsReadingAudioTrack} from './reading-speech.js?v=20261220-health1';
 import {readSpeechAutoFinish,saveSpeechAutoFinish,speechDiagnostic,readReadingInputMode,saveReadingInputMode} from './reading-speech-mode.js?v=20261030-keyboard1';
 import {createKeyboardReadingInput} from './reading-keyboard-input.js?v=20261030-keyboard1';
 import {mountDictationTrial} from './reading-dictation-trial.js?v=20261029-dictation1';
-import {createMicCheck,clearMicPlayback} from './reading-mic-check.js?v=20260928-mic3';
+import {createMicCheck,clearMicPlayback} from './reading-mic-check.js?v=20261220-health1';
 import {createMicPreference} from './reading-mic-preference.js?v=20260928-all1';
 import {classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
-import {createApiClient} from './api-client.js?v=20260928-all1';
-import {createStudentAuth} from './student-auth.js?v=20261009-accounts1';
+import {createApiClient} from './api-client.js?v=20261220-health1';
+import {createStudentAuth} from './student-auth.js?v=20261220-health1';
 const $=id=>document.getElementById(id),demo=new URLSearchParams(location.search).get('demo')==='1';
 const localPreview=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 const guidedPreview=demo&&location.pathname.endsWith('/new-player.html')&&document.body.dataset.guideStage==='reading';
 const allowMicCheck=!demo||localPreview||guidedPreview;
 const client=createApiClient('https://zhuyin-api.j822925.workers.dev/api');
 let config,eligibleWords=[],lessonReady=false,seat='',deck=[],rows=[],started=0,questionStarted=0,locked=false,currentPayload=null,saving=false,starting=false,micBusy=false;
-const auth=createStudentAuth({demo,getConfig:()=>config,post:d=>client.post(d)});
+const profileClient=createApiClient('https://zhuyin-api.j822925.workers.dev/api',{timeoutMs:5000});
+const auth=createStudentAuth({demo,getConfig:()=>config,post:d=>(d.kind==='profile'?profileClient:client).post(d)});
+const farmProgress=practiceFarmProgress(auth,demo);
 let farmStorage;try{farmStorage=localStorage;}catch{}
 const readingFarm=createReadingFarm({href:location.href,storage:farmStorage,request:p=>auth.request(p)});
 const questionReport=createQuestionReport({parent:document.querySelector('.reading-question'),demo,request:p=>auth.request(p),getQuestion:()=>{const q=deck[locked?rows.length-1:rows.length];return q?{seat,mode:'reading',questionId:q.id}:null;}});
@@ -32,9 +35,10 @@ const Recognition=globalThis.SpeechRecognition||globalThis.webkitSpeechRecogniti
 const supported=globalThis.isSecureContext&&!!Recognition;
 const sharedMicrophone=supportsReadingAudioTrack(navigator);
 const storageKey=classStorageKey('zhuyin.reading.pending.v1');
-let pending=[];
-try{const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(saved))pending=saved;}catch{}
-function storePending(){try{localStorage.setItem(storageKey,JSON.stringify(pending));return true;}catch{return false;}}
+const outbox=createPracticeOutbox(
+ ()=>{try{return JSON.parse(localStorage.getItem(storageKey)||'[]');}catch{return [];}},
+ rows=>{try{localStorage.setItem(storageKey,JSON.stringify(rows));return true;}catch{return false;}}
+);
 function show(id){$('home-link').hidden=appleMobile&&id==='result';$('return-guide').hidden=true;if(id==='play')$('reading-farm-result')?.remove();document.body.classList.toggle('reading-battle-active',id==='play');for(const name of ['intro','play','result'])$(name).hidden=name!==id;window.scrollTo(0,0);}
 for(const link of document.querySelectorAll('#home-link,a.home'))link.href=classUrl(demo?'./?demo=1':'./');
 const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -211,24 +215,58 @@ function finish(){
  $('review').replaceChildren();for(const row of rows){const word=READING_WORDS.find(w=>w.id===row.wordId),p=document.createElement('p');p.textContent=`${row.firstCorrect?'✓':'再練練'}　${word.word}　${lessonZhuyin(word)}`;$('review').append(p);}
  if(demo){if(rows.length===5)document.dispatchEvent(new CustomEvent('guide-practice-complete',{detail:{stage:'reading',round:readingRoundId,rows:rows.map(r=>({firstCorrect:r.firstCorrect})),stars}}));$('return-guide').hidden=guidedPreview||!appleMobile;celebrateReward('star',stars,readingRoundId,{anchor:$('stars')});readingBattle.result(stars,creditDemoMonster(seat,readingRoundId,correct===5,'reading'));$('save-status').textContent=`老師試玩：本回合 ${stars} 顆星星，不傳送學生成績。`;$('retry-save').hidden=true;return;}
  currentPayload={kind:'round',mode:'reading',roundId:readingRoundId,monsterBattle:1,seat,total:5,mistakes:5-correct,seconds:Math.round((Date.now()-started)/1000),results:rows,...(readingFarm.active?{farmReading:1}:{})};
- pending.push(currentPayload);const stored=storePending();$('save-status').textContent=stored?'正在儲存紀錄與星星…':'此裝置無法暫存，請保持頁面開啟，等待儲存完成。';flushPending();
+ const stored=outbox.append([currentPayload]);$('save-status').textContent=stored?'正在儲存紀錄與星星…':'此裝置無法暫存，請保持頁面開啟，等待儲存完成。';flushPending();
 }
 async function flushPending(){
- if(saving||demo||!seat)return;saving=true;$('retry-save').disabled=true;
- try{if(!await auth.ensure(seat))throw Error('authentication_required');
- for(const payload of [...pending].filter(p=>p.seat===seat)){
-  const out=await auth.request(payload);if(out.saved!==true)throw Error(out.error||'unconfirmed');
-  if(readingFarm.has(payload)){
-   try{const farmResult=await readingFarm.complete(payload,{confirmed:true});if(payload.roundId===currentPayload?.roundId)renderReadingFarm(farmResult,readingFarm.returnUrl);}
-   catch{throw Error('farm_save_pending');}
-  }else if(payload.farmReading===1){throw Error('farm_save_pending');}
-  else completeIslandFarmRound(payload,{confirmed:true});
-  pending=pending.filter(p=>p.roundId!==payload.roundId);storePending();
-  if(payload.roundId===currentPayload?.roundId){$('return-guide').hidden=!appleMobile;const award=out.awards[0];$('stars').textContent=`⭐ +${award.stars}`;$('save-status').textContent=`紀錄已儲存，獲得 ${award.stars} 顆星星！${dailyAwardMessage(award)}`;readingBattle.result(award.stars,award);celebrateReward('star',award.stars,payload.roundId,{anchor:$('stars')});}
+ if(saving||demo||!seat)return;
+ const owner=seat;
+ const batch=outbox.snapshot().filter(p=>p.seat===owner);
+ if(!batch.length)return;
+ const attempted=new Set();
+ saving=true;$('retry-save').disabled=true;
+ try{
+  if(!await auth.ensure(owner)||seat!==owner)return;
+  for(const payload of batch){
+   if(seat!==owner)break;
+   attempted.add(payload.roundId);
+   try{
+    const {saved:out,farm:farmResult}=await readingFarm.deliver(payload,p=>auth.request(p));
+    if(!farmResult)farmProgress.confirmed(payload);
+    if(outbox.acknowledge(payload.roundId))readingFarm.acknowledge(payload);
+    if(seat===owner&&payload.roundId===currentPayload?.roundId){
+     if(farmResult)renderReadingFarm(farmResult,readingFarm.returnUrl);
+     $('return-guide').hidden=!appleMobile;
+     const award=out.awards?.[0];
+     if(!Number.isInteger(award?.stars)){
+      $('stars').textContent='已儲存';$('save-status').textContent='請回學習廣場確認星幣。';continue;
+     }
+     $('stars').textContent=`⭐ +${award.stars}`;
+     $('save-status').textContent=`紀錄已儲存，獲得 ${award.stars} 顆星星！${dailyAwardMessage(award)}`;
+     readingBattle.result(award.stars,award);celebrateReward('star',award.stars,payload.roundId,{anchor:$('stars')});
+    }
+   }catch(error){
+    // Keep a failed farm receipt for retry. It must not hold later rounds hostage.
+    const stored=outbox.persist();
+    const message=error.message==='farm_save_pending'?'朗讀成績已儲存，農場尚未確認。請按「重新儲存紀錄」，成功後再回農場。':
+     stored?'紀錄已暫存，星星尚未確認入帳。請重新儲存。':'紀錄尚未儲存，請勿關閉此頁，請重新儲存。';
+    if(owner===seat){
+     if(payload.roundId===currentPayload?.roundId)$('save-status').textContent=message;
+     else $('home-message').textContent=message;
+    }
+    if(!auth.verified(owner))break;
+   }
+  }
+  if(owner===seat&&!currentPayload&&!hasUnsaved())$('home-message').textContent='之前暫存的朗讀紀錄已儲存。';
+ }finally{
+  saving=false;$('retry-save').disabled=false;
+  const left=outbox.snapshot().filter(p=>p.seat===seat);
+  $('retry-save').hidden=!left.length;
+  $('recover-pending')?.remove();
+  if(left.length&&!currentPayload){
+   const b=document.createElement('button');b.id='recover-pending';b.className='secondary';b.textContent='儲存先前的朗讀紀錄';b.onclick=flushPending;$('home-message').after(b);
+  }
+  if(auth.verified(seat)&&left.some(p=>!attempted.has(p.roundId)))void flushPending();
  }
- if(!currentPayload)$('home-message').textContent='之前暫存的朗讀紀錄已儲存。';
- }catch(error){const stored=storePending();const message=error.message==='farm_save_pending'?'朗讀成績已儲存，農場尚未確認。請按「重新儲存紀錄」，成功後再回農場。':stored?'紀錄已暫存，星星尚未確認入帳。請重新儲存。':'紀錄尚未儲存，請勿關閉此頁，請重新儲存。';if(currentPayload)$('save-status').textContent=message;else $('home-message').textContent=message;}
- finally{saving=false;$('retry-save').disabled=false;$('retry-save').hidden=!pending.some(p=>p.seat===seat);$('recover-pending')?.remove();if(pending.some(p=>p.seat===seat)&&!currentPayload){const b=document.createElement('button');b.id='recover-pending';b.className='secondary';b.textContent='儲存先前的朗讀紀錄';b.onclick=flushPending;$('home-message').after(b);}}
 }
 async function load(){
  $('wordbank-count').textContent=`題庫共有 ${READING_WORDS.length.toLocaleString('zh-TW')} 個生活常用兩至三字詞語，每回合隨機抽 5 題。`;
@@ -239,24 +277,29 @@ async function load(){
  if(!config.readingWrites){$('home-message').textContent='第四關已準備好，目前尚未開放。請等待老師通知。';return;}
  $('mic-check').hidden=false;
  $('seat').replaceChildren(new Option('選擇座號',''));for(const s of config.seats)$('seat').append(new Option(s+' 號',s));
- $('seat').value=demo?'01':auth.currentSeat();seat=$('seat').value;$('seat-label').hidden=demo;
+ $('seat').value=demo?'01':auth.currentSeat();seat=$('seat').value;$('seat-label').hidden=demo;farmProgress.restore();
  $('home-message').textContent=demo?'老師試玩，不記錄成績。':'';$('start').disabled=false;
- if(!demo&&seat&&pending.some(p=>p.seat===seat))flushPending();
+ if(!demo&&seat&&outbox.snapshot().some(p=>p.seat===seat))flushPending();
  }catch{lessonReady=false;$('lesson-status').textContent='尚未取得最新的注音設定。';$('home-message').textContent='還沒連上老師的任務，請確認網路後重試。';$('reload').hidden=false;}
  finally{$('reload').disabled=false;}
 }
 function leave(){cancel();$('leave-dialog').showModal();}
 function home(){cancel();readingBattle.clear();show('intro');currentPayload=null;}
-function hasUnsaved(){return pending.some(p=>p.seat===seat);}
+function hasUnsaved(){return outbox.snapshot().some(p=>p.seat===seat);}
 window.addEventListener('beforeunload',e=>{if(!$('play').hidden||hasUnsaved()){e.preventDefault();e.returnValue='';}});
 document.querySelectorAll('#home-link,a.home').forEach(a=>a.addEventListener('click',e=>{if(!$('play').hidden){e.preventDefault();leave();}}));
 window.addEventListener('online',()=>{if(hasUnsaved())flushPending();});
 window.addEventListener('pageshow',()=>{if(!$('play').hidden&&!locked&&!micBusy&&!speech?.busy)$('tap-record').disabled=!supported;});
- $('seat').onchange=()=>{seat=$('seat').value;if(seat!==auth.currentSeat())auth.forgetAll();if(pending.some(p=>p.seat===seat))flushPending();};
- $('start').onclick=start;$('reload').onclick=load;$('next').onclick=()=>{if(!locked)return;rows.length===5?finish():renderQuestion();};
+ $('seat').onchange=()=>{seat=$('seat').value;if(seat!==auth.currentSeat())auth.forgetAll();if(outbox.snapshot().some(p=>p.seat===seat))flushPending();};
+ $('start').onclick=start;$('reload').onclick=load;$('next').onclick=()=>{if(!locked||$('play').hidden||$('next').hidden)return;rows.length===5?finish():renderQuestion();};
  $('leave').onclick=leave;$('stay').onclick=()=>$('leave-dialog').close();$('confirm-leave').onclick=()=>{$('leave-dialog').close();home();};
- $('again').onclick=()=>{if(hasUnsaved()){$('save-status').textContent='請先儲存這次紀錄，再開始下一回合。';return;}home();start();};
+ $('again').onclick=()=>{
+  if(currentPayload&&!readingFarm.hasScore(currentPayload)&&outbox.snapshot().some(p=>p.roundId===currentPayload.roundId)){
+   $('save-status').textContent='請先儲存這次紀錄，再開始下一回合。';return;
+  }
+  home();start();
+ };
  $('retry-save').onclick=flushPending;
 mountDictationTrial({trigger:$('dictation-trial'),beforeOpen:cancel});
 mountFarmReturn();load();
-import {beginIslandFarmRound,completeIslandFarmRound,mountFarmReturn} from './farm-learning.bundle.js?v=20261122-farm6';
+import {beginIslandFarmRound,practiceFarmProgress,mountFarmReturn} from './farm-learning.bundle.js?v=20261220-health1';

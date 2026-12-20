@@ -19,7 +19,7 @@ import {WALLPAPERS} from './data/home-wallpapers.js';
 export {FURNITURE} from './data/home-furniture.js';
 // An isolated, local-only playtest. Never reads classroom wallets or student records.
 import {freshLife,sanitizeLife} from './adventure-life-model.js';
-export const SAVE_KEY = 'zhuyin.forest-adventure.v1';
+export {SAVE_KEY} from './adventure-save-keys.js';
 const LOCAL_TESTER_GRANT='20261004-wallet-repair';
 export function applyLocalTesterGrant(state,hostname){
   if(!['127.0.0.1','localhost','[::1]'].includes(hostname)||state.localTesterGrant===LOCAL_TESTER_GRANT)return false;

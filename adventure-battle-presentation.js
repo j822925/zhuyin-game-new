@@ -32,13 +32,24 @@ export function createBattlePresentation(){
  async function changeScene(change,src){
   if(switching)return;
   switching=true;
-  const fade=async(from,to)=>{curtain.style.opacity=String(to);if(!reduced()&&curtain.animate)await curtain.animate([{opacity:from},{opacity:to}],{duration:190,easing:'ease-in-out'}).finished;};
+  const fade=async(from,to)=>{
+   curtain.style.opacity=String(to);
+   if(reduced()||!curtain.animate)return;
+   // A cancelled animation (or a stalled animation clock after resuming a tab)
+   // must not prevent the battle or its return button from working.
+   let timer,animation;
+   try{
+    animation=curtain.animate([{opacity:from},{opacity:to}],{duration:190,easing:'ease-in-out'});
+    await Promise.race([animation.finished,new Promise(resolve=>{timer=setTimeout(resolve,650);})]);
+   }catch{/* Keep the final opacity and continue without the effect. */}
+   finally{clearTimeout(timer);animation?.cancel?.();}
+  };
   try{
    curtain.style.opacity='0';curtain.showModal();
    const ready=src?new Image():null;
    if(ready)ready.src=src;
    await fade(0,1);
-   if(ready){let timer;try{await Promise.race([ready.decode().catch(()=>{}),new Promise(resolve=>{timer=setTimeout(resolve,1800);})]);}finally{clearTimeout(timer);}}
+   if(ready?.decode){let timer;try{await Promise.race([ready.decode().catch(()=>{}),new Promise(resolve=>{timer=setTimeout(resolve,1800);})]);}finally{clearTimeout(timer);}}
    await change();
    // A newly opened battle dialog sits above the curtain in the browser top layer.
    curtain.close();curtain.showModal();await fade(1,0);
@@ -75,7 +86,7 @@ export function createBattlePresentation(){
    if(!celebrating&&keepsake)article.append(element('p',keepsake));
    if(returnHint)article.append(element('p',returnHint));
    const next=element('button',leveled&&!celebrating?'🌟 看升級':'繼續 →');
-   advance=()=>{if(!advance)return;advance=null;if(leveled&&!celebrating){page(true);return;}void changeScene(()=>{report.close();return onReturn();});};
+   advance=()=>{if(!advance||switching)return;advance=null;if(leveled&&!celebrating){page(true);return;}void changeScene(()=>{report.close();return onReturn();});};
    next.onclick=()=>advance?.();article.append(next);report.append(article);if(!report.open)report.showModal();next.focus({preventScroll:true});
   }
   page(false);

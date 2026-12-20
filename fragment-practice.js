@@ -1,3 +1,4 @@
+import {readGameJson} from './game-requests.js?v=20261220-health1';
 import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {classStorageKey} from './class-context.js?v=20261023-exam1';
 import {trialFragments,fragmentSession} from './fragment-wallet.js?v=20261201-fragments1';
@@ -6,7 +7,7 @@ const maskParts=new Map();
 async function trialGrade(ch,strokes,pad,kind){
   if(kind===1)return pad.grade({mode:'practice',gradingPolicy:'automatic-v1'}).correct===true;
   const part=ch.codePointAt(0)%32;
-  if(!maskParts.has(part))maskParts.set(part,fetch('data/fragment-practice/'+part+'.json').then(r=>{if(!r.ok)throw Error();return r.json();}).catch(e=>{maskParts.delete(part);throw e;}));
+  if(!maskParts.has(part))maskParts.set(part,readGameJson('data/fragment-practice/'+part+'.json').catch(e=>{maskParts.delete(part);throw e;}));
   return checkKaiShape(strokes,(await maskParts.get(part))[ch]);
 }
 export function practiceFragments({ch,kind,pad,client,demo,owner,belongs,current,ink,isTracing}){
@@ -23,8 +24,9 @@ export function practiceFragments({ch,kind,pad,client,demo,owner,belongs,current
     progress.textContent=!belongs()?'登入學生帳號後，就可以領碎片。':ch+'　'+(count??'…')+' / 5 個碎片';
   }
   function remember(value){
-    if(value)sessionStorage.setItem(key,JSON.stringify(value));
+    try{if(value)sessionStorage.setItem(key,JSON.stringify(value));
     else if(JSON.parse(sessionStorage.getItem(key)||'null')?.payload?.requestId===pending?.payload?.requestId)sessionStorage.removeItem(key);
+    }catch{/* Keep the request ID in this tab even if storage is full. */}
     pending=value;
   }
   function lockPad(value){

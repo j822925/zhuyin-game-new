@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 import {islandRole} from './data/island-wardrobe.js';
 import {CROPS,FISH,CROP_LESSONS} from './adventure-life-model.js';
 import {BAITS} from './adventure-bait.js';
@@ -104,7 +105,7 @@ export function createShop(api){
   const observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);void draw(e.target,list[Number(e.target.dataset.index)]);}}, {root:grid,rootMargin:'80px'});observers.push(observer);
   async function draw(b,item){const cv=b.querySelector('canvas');if(!cv)return;try{
    if(item.kind==='clothes'){cv.replaceWith(createClothingPicture(item,api.art()));return;}
-   if(item.thumb){const image=new Image();image.alt='';image.style.cssText='width:100%;height:100%;object-fit:contain';image.src=item.thumb;await image.decode();if(token===version)cv.replaceWith(image);return;}
+   if(item.thumb){const image=new Image();image.alt='';image.style.cssText='width:100%;height:100%;object-fit:contain';image.src=item.thumb;await decodeSceneImage(image);if(token===version)cv.replaceWith(image);return;}
    if(item.kind==='furniture')await ensureFurnitureThumbArt(api.art(),item.id);
    if(['meal','fish','harvest','seeds'].includes(item.kind))await ensureHomeArt(api.art(),[(item.kind==='fish'?FISH[item.id]:['harvest','seeds'].includes(item.kind)?CROPS[item.id]:item)?.atlas].filter(Boolean));
    if(item.kind==='wallpaper')await ensureWallpaperThumbs(api.art(),[item.id]);

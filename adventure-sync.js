@@ -1,61 +1,100 @@
 import {mergeGalleryStyles} from './data/gallery-styles.js';
 import {rebaseChapter,sameForestOutsideChapter} from './adventure-chapter-sync.js';
-export const forestSaveKey=(classId,seat)=>'zhuyin.forest.student.v1:'+classId+':'+seat;
+export {forestSaveKey} from './adventure-save-keys.js';
 export const FOREST_SYNC_INTERVAL=60000;
 const copy=s=>JSON.parse(JSON.stringify(s));
+function requireReceipt(value){
+ if(value?.error)throw Error(value.error);
+ if(!Number.isSafeInteger(value?.revision)||value.revision<0||!Number.isSafeInteger(value.stars)||value.stars<0)throw Error('forest_unconfirmed');
+ return value;
+}
 // One immutable operation is kept until the server acknowledges it. No tokens in storage.
 export async function openForestSync({send,storage,key,fresh,onStatus=()=>{},onBalance=()=>{},onRebased=()=>{}}){
- let journal=null;try{journal=JSON.parse(storage.getItem(key)||'null');}catch{}
+ let journal=null,lastRecord=null;
+ try{lastRecord=storage.getItem(key)??null;journal=JSON.parse(lastRecord);}catch{}
+ // Another tab (or the farming lesson) can update this record while we await the server.
+ // Never replace that newer progress with this tab's receipt, including on pagehide.
+ function writeRecord(record){
+  let other;
+  try{other=storage.getItem(key)??null;}catch{throw Error('storage_unavailable');}
+  if(other!==lastRecord)throw Error('forest_tab_changed');
+  const raw=record===null?null:JSON.stringify(record);
+  if(raw===lastRecord)return;
+  try{if(raw===null)storage.removeItem(key);else storage.setItem(key,raw);}
+  catch{throw Error('storage_unavailable');}
+  lastRecord=raw;
+ }
  let remote;
  async function recoverChapter(record,latest){
   if(!record?.chapterOnly||record.operation?.delta||!latest?.enabled||!latest.state)return null;
   const merged=rebaseChapter(record.chapterBase,record.state.chapter,latest.state.chapter);if(!merged)return null;
   const state={...latest.state,stars:latest.stars,chapter:merged};
   const operation={operationId:crypto.randomUUID(),revision:latest.revision,delta:0,state};
-  storage.setItem(key,JSON.stringify({state,operation,revision:latest.revision,baseStars:latest.stars,dirty:true,chapterOnly:true,chapterBase:latest.state.chapter||null}));
+  writeRecord({state,operation,revision:latest.revision,baseStars:latest.stars,dirty:true,chapterOnly:true,chapterBase:latest.state.chapter||null});
   return send({kind:'forest-save',...operation});
  }
  if(journal?.operation){
   const chapterSave=!!journal.operation.state?.chapter;
   remote=await send({kind:'forest-save',...journal.operation});
   if(remote.error==='forest_conflict'&&journal.chapterOnly)remote=await recoverChapter(journal,await send({kind:'forest-load'}))||remote;
-  if(remote.error)throw Error(remote.error);
-  journal=null;storage.removeItem(key);
+  requireReceipt(remote);
+  journal=null;writeRecord(null);
   // A replay receipt may contain only the saved state, without the account's
   // current trial grant. Ask the authenticated load endpoint, never the journal.
   if(chapterSave&&remote.enabled&&!remote.state?.chapterAccess)remote=null;
  }
- remote??=await send({kind:'forest-load'});if(remote.error)throw Error(remote.error);
+ remote??=await send({kind:'forest-load'});if(remote?.error)throw Error(remote.error);
  if(!remote.enabled)throw Error('forest_closed');
+ requireReceipt(remote);
  let current=remote.state||fresh(),revision=remote.revision,baseStars=remote.stars,pending=null,timer=null,running=null;
  const trialGrant=remote.state?.chapterAccess;
  current={...current,stars:baseStars};delete current.chapterAccess;
  let chapterBase=journal?.chapterBase??current.chapter??null,chapterOnly=journal?.chapterOnly===true;
- if(journal?.dirty&&journal.revision!==revision){const recovered=await recoverChapter(journal,remote);if(!recovered||recovered.error)throw Error(recovered?.error||'forest_conflict');current={...recovered.state,stars:recovered.stars};baseStars=recovered.stars;revision=recovered.revision;journal=null;storage.removeItem(key);}
+ if(journal?.dirty&&journal.revision!==revision){const recovered=await recoverChapter(journal,remote);if(!recovered||recovered.error)throw Error(recovered?.error||'forest_conflict');requireReceipt(recovered);current={...recovered.state,stars:recovered.stars};baseStars=recovered.stars;revision=recovered.revision;journal=null;writeRecord(null);}
  if(journal?.dirty){current=journal.state;current.stars=baseStars+(journal.state.stars-journal.baseStars);if(current.stars<0)throw Error('insufficient_stars');}
  else journal=null;
- const persist=()=>storage.setItem(key,JSON.stringify({revision,baseStars,state:current,dirty:true,...(chapterOnly?{chapterOnly,chapterBase}:{}),...(pending?{operation:pending}:{})}));
+ const persist=()=>writeRecord({revision,baseStars,state:current,dirty:true,...(chapterOnly?{chapterOnly,chapterBase}:{}),...(pending?{operation:pending}:{})});
+ let confirmed=null;
  // Start once at the first change, not after the last click: continuous play still saves.
  const schedule=()=>{if(!timer)timer=setTimeout(()=>void flush(),FOREST_SYNC_INTERVAL);};
  async function flush(){
   clearTimeout(timer);timer=null;if(running)return running;
   if(!journal&&!pending)return true;
-  running=(async()=>{onStatus('saving');
+  running=(async()=>{
    try{
-    pending??={operationId:crypto.randomUUID(),revision,delta:current.stars-baseStars,state:copy(current)};
-    persist();const snapshotStars=pending.state.stars;let result=await send({kind:'forest-save',...pending});let rebased=false;
-    if(result.error==='forest_conflict'&&chapterOnly){const latest=await send({kind:'forest-load'}),recovered=await recoverChapter({state:current,chapterBase,chapterOnly,operation:pending},latest);if(recovered&&!recovered.error){result=recovered;current={...result.state,stars:result.stars};rebased=true;}}
-    if(result.error)throw Error(result.error);
-    const extra=rebased?0:current.stars-snapshotStars;revision=result.revision;baseStars=result.stars;current.stars=baseStars+extra;pending=null;journal=null;
-    storage.setItem(key,JSON.stringify({revision,baseStars,state:current,dirty:false}));onBalance(current.stars);onStatus('saved');if(rebased)onRebased();return true;
-   }catch(e){onStatus('error',e.message);return false;}finally{running=null;}
-  })();return running;
+    onStatus('saving');
+    if(!confirmed){
+     pending??={operationId:crypto.randomUUID(),revision,delta:current.stars-baseStars,state:copy(current)};
+     persist();
+     let result=await send({kind:'forest-save',...pending}),rebased=false;
+     if(result?.error==='forest_conflict'&&chapterOnly){
+      const latest=await send({kind:'forest-load'});
+      const recovered=await recoverChapter({state:current,chapterBase,chapterOnly,operation:pending},latest);
+      if(recovered&&!recovered.error){result=recovered;rebased=true;}
+     }
+     requireReceipt(result);
+     const extra=rebased?0:current.stars-pending.state.stars;
+     confirmed={revision:result.revision,baseStars:result.stars,
+      state:{...(rebased?result.state:current),stars:result.stars+extra},rebased};
+    }
+    // If only local finalization failed, retry that write without another payment.
+    const {state,rebased}=confirmed;
+    writeRecord({revision:confirmed.revision,baseStars:confirmed.baseStars,state,dirty:false});
+    revision=confirmed.revision;baseStars=confirmed.baseStars;current=state;
+    pending=null;journal=null;confirmed=null;
+    onBalance(current.stars);onStatus('saved');if(rebased)onRebased();return true;
+   }catch(e){onStatus('error',e.message);return false;}
+  })().finally(()=>{running=null;});
+  return running;
  }
  if(journal?.dirty)schedule();
  return {trialGrant,heroCombatHD:remote.heroCombatHD===true,state:copy(current),cards:remote.cards||['rabbit'],key,flush,
   get revision(){return revision;},
-  publish(){if(revision===0&&!journal&&!pending){journal=true;persist();}return flush();},
-  adopt(result){if(pending||running||journal)throw Error('pending_save');current={...copy(result.state),stars:result.stars};revision=result.revision;baseStars=result.stars;storage.setItem(key,JSON.stringify({revision,baseStars,state:current,dirty:false}));this.state=copy(current);onBalance(current.stars);return copy(current);},
+  publish(){if(revision===0&&!journal&&!pending)journal=true;return flush();},
+  adopt(result){if(pending||running||journal)throw Error('pending_save');requireReceipt(result);
+   const state={...copy(result.state),stars:result.stars};
+   writeRecord({revision:result.revision,baseStars:result.stars,state,dirty:false});
+   current=state;revision=result.revision;baseStars=result.stars;this.state=copy(current);onBalance(current.stars);return copy(current);},
   get currentState(){return copy(current);},
   save(next){if(pending||running){onStatus('error','pending_save');return false;}
    // The four established room editors submit their own room layout. If a
@@ -75,10 +114,12 @@ export async function openForestSync({send,storage,key,fresh,onStatus=()=>{},onB
    const before=current,oldJournal=journal,oldOnly=chapterOnly,oldBase=chapterBase;
    if(!journal){chapterBase=current.chapter||null;chapterOnly=!!next.chapter&&sameForestOutsideChapter(current,next);}else chapterOnly=chapterOnly&&sameForestOutsideChapter(current,next);
    current=copy(next);journal=true;
-   try{persist();}catch{current=before;journal=oldJournal;chapterOnly=oldOnly;chapterBase=oldBase;onStatus('error','storage_unavailable');return false;}
+   try{persist();}catch(e){current=before;journal=oldJournal;chapterOnly=oldOnly;chapterBase=oldBase;onStatus('error',e.message);return false;}
    // Currency commits immediately; other changes share one minute's local batch.
    if(next.stars!==baseStars)void flush();else schedule();
    return true;
-  },get busy(){return !!pending||!!running;}
+  },get busy(){return !!pending||!!running;},
+  get awaitingReceipt(){return !!confirmed;},
+  ownsRecord(raw){return raw!=null&&raw===lastRecord;}
  };
 }

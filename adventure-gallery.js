@@ -1,3 +1,5 @@
+import {decodeSceneImage} from './adventure-image.js';
+import {islandFrameClock} from './adventure-frames.js';
 import {cabinets,galleryCollection,galleryLayout,moveExhibit,fits} from './adventure-gallery-model.js';
 import {makeCaseLayers} from './adventure-gallery-cases.js';
 import {caseCamera,exhibitAt,imageContent,drawCase,maskCounter,cabinetTarget,cabinetAt,galleryGeometry} from './adventure-gallery-art.js';
@@ -15,7 +17,7 @@ import {drawFurnitureThumb} from './adventure-room.js';
 const make=(tag,cls='')=>Object.assign(document.createElement(tag),{className:cls});
 const button=(text,click)=>{const b=make('button');b.type='button';b.textContent=text;b.onclick=click;return b;};
 let artJob;
-function bitmap(src){const im=new Image();im.src=src;return im.decode().then(()=>im);}
+function bitmap(src){const im=new Image();im.src=src;return decodeSceneImage(im).then(()=>im);}
 const exitPoint={x:86,y:508};
 export function galleryWalkable(x,y,style='jade'){
  const u=x*1.5,v=y*1.5;
@@ -43,9 +45,11 @@ export function exhibitLabels(owned,locations){
   return {title,item,old,where};
  });
 }
-export async function openGallery(student){
- if(!student||document.querySelector('dialog.gallery-room')||document.querySelector('#world')?.dataset.area!=='kitchen')return;
+export async function openGallery(student,sharedArt){
+ const available=()=>student&&!document.querySelector('dialog.gallery-room')&&document.querySelector('#world')?.dataset.area==='kitchen';
+ if(!available())return;
  if(globalThis.ForestAccess&&!(await globalThis.ForestAccess.check()))return;
+ if(!available())return;
  const dialog=make('dialog','gallery-room');dialog.setAttribute('aria-label','小屋展示室');
  const head=make('header'),title=make('h2');title.textContent='展示室';
  const floor=make('div','gallery-floor'),canvas=make('canvas');canvas.tabIndex=0;canvas.setAttribute('aria-label','展示室，點地板或用方向鍵走動；點展櫃布置。');
@@ -55,8 +59,15 @@ export async function openGallery(student){
  panel.hidden=true;dialog.showModal();canvas.focus();msg.textContent='點展櫃擺收藏，點地板走動';
  const ctx=canvas.getContext('2d'),images=new Map(),held=new Set(),hero={x:503,y:627,direction:0,phase:0,moving:false};
  let focused=false,filter='free';
- let state,owned,placed,art,walker,bg,paintCases,style,dead=false,frame=0,last=0,route=[],arrive=null,selected,choice,preview=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- dialog.addEventListener('gallery-pause',()=>{held.clear();route=[];arrive=null;hero.moving=false;});
+ let state,owned,placed,art,walker,bg,paintCases,style,dead=false,frame=0,settleUntil=0,route=[],arrive=null,selected,choice,preview=null,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const elapsed=islandFrameClock();
+ function repaint(){if(!dead&&!frame)frame=requestAnimationFrame(tick);}
+ const size=typeof ResizeObserver==='function'?new ResizeObserver(repaint):null;
+ size?.observe(canvas);
+ window.addEventListener('resize',repaint);
+ function pause(){held.clear();route=[];arrive=null;repaint();}
+ window.addEventListener('blur',pause);
+ dialog.addEventListener('gallery-pause',pause);
  function refresh(){state=student.currentState;owned=galleryCollection(state);placed=galleryLayout(state);}
  refresh();
  style=activeGalleryStyle(state);
@@ -76,21 +87,36 @@ export async function openGallery(student){
      if(!walkable(hero.x,hero.y))Object.assign(hero,{x:503,y:627});
      refresh();msg.textContent='已換成'+spec.name+'，收藏都在原來的展櫃。';
    }
-   paintCases=layers;bg=image;dialog.dataset.style=style;
-  }catch{msg.textContent='風格圖片暫時無法載入。';}
+   paintCases=layers;bg=image;dialog.dataset.style=style;repaint();
+  }catch{
+   if(!dead){
+    msg.textContent='風格圖片暫時無法載入。';
+    const retry=button('再試一次',()=>{msg.replaceChildren();void changeStyle(id);});
+    retry.style.pointerEvents='auto';msg.append(retry);
+   }
+  }
   finally{styles.value=style;styles.disabled=styles.length===1;}
  }
  styles.onchange=()=>changeStyle(styles.value);
  function hidePanel(){panel.hidden=true;focused=false;selected=null;preview=null;choice=null;updateZoom();panel.replaceChildren();canvas.focus();}
  dialog.addEventListener('cancel',e=>{if(!panel.hidden){e.preventDefault();hidePanel();}});
- dialog.addEventListener('close',()=>{dead=true;cancelAnimationFrame(frame);dialog.remove();document.querySelector('.gallery-kitchen-door')?.focus();},{once:true});
+ dialog.addEventListener('close',()=>{
+  dead=true;cancelAnimationFrame(frame);size?.disconnect();
+  window.removeEventListener('resize',repaint);window.removeEventListener('blur',pause);
+  dialog.remove();document.querySelector('.gallery-kitchen-door')?.focus();
+ },{once:true});
  async function loadPictures(){
   try{
-   artJob??=loadArt().catch(e=>{artJob=null;throw e;});art=await artJob;
+   // Reuse the room's decoded atlas. Standalone previews still load their own.
+   art=sharedArt??await (artJob??=loadArt().catch(e=>{artJob=null;throw e;}));
    if(dead)return;
+   repaint();
    const outfit=equippedOutfit(state);await Promise.allSettled([ensureClothingArt(outfit),loadWalker(state.companions?.active||'rabbit').then(w=>walker=w)]);
+   if(dead)return;
+   repaint();
    const keys=[...new Set(owned.filter(i=>i.f).map(i=>i.f.atlas||'furniture'))];
    await Promise.allSettled([preparePieces(art,owned),...keys.map(key=>ensureHomeArt(art,[key],{spatial:false}))]);
+   if(dead)return;
    // Each physical copy has a separate slot but shares the same product art.
    const products=new Map();
    await Promise.allSettled(owned.map(async item=>{
@@ -102,7 +128,8 @@ export async function openGallery(student){
     }
     images.set(item.id,thumb);
    }));
-   dialog.dataset.loaded=String(images.size);
+   if(dead)return;
+   dialog.dataset.loaded=String(images.size);repaint();
    for(const b of panel.querySelectorAll('[data-exhibit]'))addThumbnail(b,b.dataset.exhibit);
   }catch{if(!dead)msg.textContent='收藏圖片暫時未載入，回廚房後可以再試。';}
  }
@@ -128,8 +155,11 @@ export async function openGallery(student){
   }
  }
  function tick(now){
-  if(dead)return;
-  const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+  frame=0;
+  if(dead||!dialog.open)return;
+  const dt=elapsed(now,60);
+  if(!dt){repaint();return;}
+  const moving=hero.moving;
   const kx=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft')),ky=Number(held.has('ArrowDown'))-Number(held.has('ArrowUp'));
   let dx=kx,dy=ky,dist=Math.hypot(dx,dy),step=dt*160;
   if(!dist&&route.length){dx=route[0].x-hero.x;dy=route[0].y-hero.y;dist=Math.hypot(dx,dy);step=Math.min(step,dist);}
@@ -144,18 +174,24 @@ export async function openGallery(student){
   const box=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
   const w=Math.max(1,Math.round(box.width*dpr)),h=Math.max(1,Math.round(box.height*dpr));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-  ctx.setTransform(w/1024,0,0,h/682,0,0);draw();frame=requestAnimationFrame(tick);
+  ctx.setTransform(w/1024,0,0,h/682,0,0);draw();
+  // Legacy outfits need the final half-step before their standing pose.
+  if(moving&&!hero.moving&&!reduced)settleUntil=now+120;
+  if(held.size||route.length||hero.moving||now<settleUntil)repaint();
  }
  function walk(to,cb){
   held.clear();
   if(Math.hypot(hero.x-to.x,hero.y-to.y)<9){route=[];arrive=null;cb?.();return;}
   route=floorRoute(hero,to,1024,682,8,walkable);arrive=route.length?cb:null;
+  if(!route.length&&cb===close){close();return;}
+  repaint();
  }
  const doorway=button('↩ 回廚房',()=>walk(exitPoint,close));
  doorway.className='gallery-exit-point';doorway.setAttribute('aria-label','走回廚房');floor.append(doorway);
  const zoom=button('看全室',()=>{focused=!focused;updateZoom();});
  zoom.className='gallery-zoom';zoom.hidden=true;floor.append(zoom);
  function updateZoom(){
+  repaint();
   zoom.hidden=panel.hidden;
   floor.classList.toggle('gallery-focus',focused);
   msg.textContent=panel.hidden?'點展櫃擺收藏，點地板走動':focused?selected.name+' · 點展品就能選取':'點選要布置的展櫃';
@@ -175,7 +211,7 @@ export async function openGallery(student){
   if(k){walk(cabinetTarget(style,k),()=>edit(k));return;}
   if(x<97&&y>150&&y<520){walk(exitPoint,close);return;}walk({x,y});
  };
- dialog.onkeydown=e=>{e.stopPropagation();if(panel.hidden&&e.target!==styles&&e.key.startsWith('Arrow')){e.preventDefault();held.add(e.key);route=[];arrive=null;}};
+ dialog.onkeydown=e=>{e.stopPropagation();if(panel.hidden&&e.target!==styles&&e.key.startsWith('Arrow')){e.preventDefault();held.add(e.key);route=[];arrive=null;repaint();}};
  dialog.onkeyup=e=>{e.stopPropagation();held.delete(e.key);};
  canvas.onblur=()=>held.clear();
  function addThumbnail(b,id){
@@ -262,7 +298,7 @@ export async function openGallery(student){
     continue;
    }
    const b=button(slotLabel(k,row,slot),()=>{
-    preview={id:item.id,caseId:k.id,row,slot,size:item.size};
+    preview={id:item.id,caseId:k.id,row,slot,size:item.size};repaint();
     msg.textContent=title+' · '+slotLabel(k,row,slot)+'（試放）';
     for(const peer of positions.children)peer.setAttribute('aria-pressed',String(peer===b));
     confirm.disabled=false;
@@ -274,7 +310,7 @@ export async function openGallery(student){
   if(count)actions.append(confirm);
   detail.append(actions);
  }
- frame=requestAnimationFrame(tick);
+ repaint();
  void changeStyle(style);
  void loadPictures();
 }

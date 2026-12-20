@@ -1,4 +1,5 @@
 import {createHandwriting} from './hanzi-handwriting.js';
+import {readGameJson,createPromptPlayer} from './game-requests.js?v=20261220-health1';
 import {gradeReading} from './hanzi-bank.js';
 import {recordingKey} from './adventure-word-context.js';
 import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
@@ -29,25 +30,30 @@ export function mountLearningInput(r,q,onAnswer,current){
   if(mode==='name')showNameWritingPrompt(r.prompt,q.prompt);
   else r.prompt.textContent=hasWritingWord?'':q.prompt;
  }
- let board=null,audio=null,soundGeneration=0;
+ let board=null,audio=null,player=null,soundGeneration=0;
  const alive=()=>!signal.aborted&&current()&&r.controls.isConnected;
  function answer(ok,hint){if(alive())onAnswer(ok,hint);}
- function dispose(){controller.abort();board?.destroy();soundGeneration++;audio?.pause();}
- function listenToCharacter(){
+ function dispose(){controller.abort();board?.destroy();soundGeneration++;player?.stop();if(audio)audio.onerror=null;}
+ function listen(src,message){
+  if(!alive())return;
   const generation=++soundGeneration;
-  audio?.pause();
+  const failed=()=>{if(alive()&&generation===soundGeneration)r.note.textContent=message;};
+  if(!audio){audio=new Audio(src);player=createPromptPlayer(audio);}
+  audio.onerror=failed;
+  void player.play().catch(failed);
+ }
+ function listenToCharacter(){
   // A device voice may choose a different reading for the same character.
-  const failed=()=>{if(alive()&&generation===soundGeneration)r.note.textContent='字音暫時無法播放，請再點一次。';};
   const src=HANZI_AUDIO[recordingKey(q.bopomofo)];
   if(!src){if(alive())r.note.textContent='這個字音還沒有錄音。';return;}
   if(alive())r.note.textContent=q.hint?'提示：'+q.hint:'';
-  audio=new Audio(new URL(audioSource(src),import.meta.url).href);
-  audio.onerror=failed;audio.play().catch(failed);
+  listen(new URL(audioSource(src),import.meta.url).href,'字音暫時無法播放，請再點一次。');
  }
  async function render(){
+  if(!alive())return;
   board?.destroy();board=null;r.controls.replaceChildren();
   if(q.audio){
-   const play=button('🔊 聽題目',()=>{audio?.pause();audio=new Audio(audioSource(q.audio));audio.play().catch(()=>{if(alive())r.note.textContent='請再點一次聽題目。';});});
+   const play=button('🔊 聽題目',()=>listen(audioSource(q.audio),'請再點一次聽題目。'));
    r.controls.append(play);if(q.mode==='tone')appendToneTarget(r.controls,q);
    const keys=node('div','','study-keys');
    keys.dataset.kind='choices';
@@ -123,13 +129,27 @@ export function mountLearningInput(r,q,onAnswer,current){
       undo.disabled=true;
       const updateUndo=available=>{canUndo=available;undo.disabled=locked||!canUndo;};
       const pad=createHandwriting(holder,{allowDemo:true,onUndoAvailability:updateUndo,translucentPaper:PAINTED_ISLAND,traceFeedbackElement:r.note,onChange:i=>{writing=i.isDrawing;interrupted=i.inputInterrupted||i.inputTooComplex;}});board=pad;
-      try{const reference=await pad.load(q.character);if(!alive())return;if(!reference)throw Error('reference-unavailable');
-        alternatives=await Promise.all((q.similar||[]).map(async char=>{
+      pad.setDisabled(true);
+      const preparing='正在準備筆順…';
+      if(!r.note.textContent)r.note.textContent=preparing;
+      try{
+        const related=Array.from(new Set(q.similar||[])).map(async char=>{
           const url=new URL('./data/hanzi-strokes/U'+char.codePointAt(0).toString(16).toUpperCase()+'.json',import.meta.url);
-          const response=await fetch(url,{signal:signal});
-          return response.ok?response.json():null;
-        }));alternatives=alternatives.filter(Boolean);}
-      catch{if(alive()){r.note.textContent='這個字的筆順暫時讀不到。';r.controls.replaceChildren(button('再試一次',()=>void render()));}return;}
+          try{return await readGameJson(url,{signal});}
+          catch(error){if(error.status===404)return null;throw error;}
+        });
+        const [reference,...templates]=await Promise.all([pad.load(q.character),...related]);
+        if(!alive()||pad!==board)return;
+        if(!reference)throw Error('reference-unavailable');
+        alternatives=templates.filter(Boolean);
+        if(r.note.textContent===preparing)r.note.textContent='';
+        pad.setDisabled(false);
+      }
+      catch{if(alive()&&pad===board){
+        pad.destroy();board=null;
+        r.note.textContent='這個字的筆順暫時讀不到。';
+        r.controls.replaceChildren(button('再試一次',()=>{r.note.textContent=q.hint?'提示：'+q.hint:'';void render();}));
+      }return;}
       if(!alive())return;
       const demo=button('看筆順',async()=>{if(locked||pad.isTracePractice())return;locked=true;undo.disabled=true;try{await pad.showDemo();}finally{locked=false;undo.disabled=!canUndo;}});
       const trace=button('開啟淡色底字',()=>{

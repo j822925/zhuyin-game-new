@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 // Battle art and timing are independent of the home/wardrobe skeleton.
 import {drawBlossom} from './battle-effects.js?v=20261127-defeat1';
 import {BATTLE_ART,BATTLE_META} from './data/battle-catalog.js?v=20261123-starenvoys1';
@@ -16,7 +17,7 @@ const caches=new Map();
 const starFrames=new Map();
 function loadAllyStar(id){
  if(starFrames.has(id))return starFrames.get(id);
- const pending=(async()=>{const image=new Image();image.src='assets/battle-sprites/ally-stars/'+id+'-star-v1.png';await image.decode();const c=document.createElement('canvas');c.width=image.width;c.height=image.height;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);const data=ctx.getImageData(0,0,c.width,c.height).data;let left=c.width,top=c.height,right=0,bottom=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(data[(y*c.width+x)*4+3]>=40){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);}if(right<=left)throw Error('Empty ally star pose');const frame=document.createElement('canvas');frame.width=right-left+7;frame.height=bottom-top+7;frame.getContext('2d').drawImage(image,left-3,top-3,frame.width,frame.height,0,0,frame.width,frame.height);return {image:frame,pivot:[frame.width/2,frame.height-3],scale:Math.min(350/(frame.height-3),400/frame.width)};})();starFrames.set(id,pending);pending.catch(()=>starFrames.delete(id));return pending;
+ const pending=(async()=>{const image=new Image();image.src='assets/battle-sprites/ally-stars/'+id+'-star-v1.png';await decodeSceneImage(image);const c=document.createElement('canvas');c.width=image.width;c.height=image.height;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);const data=ctx.getImageData(0,0,c.width,c.height).data;let left=c.width,top=c.height,right=0,bottom=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(data[(y*c.width+x)*4+3]>=40){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);}if(right<=left)throw Error('Empty ally star pose');const frame=document.createElement('canvas');frame.width=right-left+7;frame.height=bottom-top+7;frame.getContext('2d').drawImage(image,left-3,top-3,frame.width,frame.height,0,0,frame.width,frame.height);return {image:frame,pivot:[frame.width/2,frame.height-3],scale:Math.min(350/(frame.height-3),400/frame.width)};})();starFrames.set(id,pending);pending.catch(()=>starFrames.delete(id));return pending;
 }
 
 // Generated silhouettes cross nominal grid lines. Isolate connected silhouettes
@@ -25,7 +26,7 @@ async function loadAtlas(id,originalArt=false){
  const key=originalArt?id+'.source':id;
  if(caches.has(key)){const cached=caches.get(key);caches.delete(key);caches.set(key,cached);return cached;}
  if(!BATTLE_ART[id])throw Error('Unknown battle character');
- const pending=(async()=>{const packed=originalArt&&!BATTLE_META[id]?.packedOnly?null:await loadPackedBattle(id);if(packed){packed.frames.allyStar=packed.allyStar;return packed.frames;}const image=new Image();image.src=BATTLE_ART[id];await image.decode();
+ const pending=(async()=>{const packed=originalArt&&!BATTLE_META[id]?.packedOnly?null:await loadPackedBattle(id);if(packed){packed.frames.allyStar=packed.allyStar;return packed.frames;}const image=new Image();image.src=BATTLE_ART[id];await decodeSceneImage(image);
  const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
  const {width:w,height:h}=canvas,source=ctx.getImageData(0,0,w,h),rgba=source.data,labels=new Int32Array(w*h),queue=new Int32Array(w*h),parts=[];let label=0;

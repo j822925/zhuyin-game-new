@@ -73,7 +73,7 @@ test('A shared gallery keeps its vase when the room editor applies a guide after
    if(duplicate)raw.furnitureOwned.push(spare);
    raw.gallery=moveExhibit(raw,id,'main',0,0);
    assert(raw.gallery);
-   const storage={getItem:()=>null,setItem:()=>{}};
+   const items=new Map(),storage={getItem:k=>items.get(k)??null,setItem:(k,v)=>items.set(k,v),removeItem:k=>items.delete(k)};
    const store=await openForestSync({key:'synthetic:album',storage,send:async op=>({
      enabled:true,state:op.state??raw,stars:raw.stars,revision:(op.revision??0)+1
    })});

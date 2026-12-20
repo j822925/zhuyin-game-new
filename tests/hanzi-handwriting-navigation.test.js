@@ -22,9 +22,8 @@ async function saved(page) {
   });
 }
 async function prepOnly(page) {
-  await page.locator('#lesson-details').evaluate(el => { el.open = true; });
-  for (const input of await page.locator('#lesson-options input').all()) await input.setChecked(await input.getAttribute('value') === '0');
-  await page.locator('#count').selectOption('5');
+  // The teacher now sets the scope. The demo opens lesson 1 with five questions.
+  await page.locator('[data-mode="writing"]:enabled').waitFor();
 }
 async function drawStroke(page, points, lift = true) {
   const canvas = page.locator('#handwriting canvas').first();
@@ -53,7 +52,7 @@ test('app loading, reload during a stroke, double next/resume, old demo completi
     const page = await browser.newPage({ viewport: { width: 1024, height: 900 } });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => { Math.random = () => .999999; });
-    let holdPath = '/data/hanzi-strokes/U4E00.json', release, heldResolve, failHeld = false;
+    let holdPath = '/data/hanzi-strokes/U62CD.json', release, heldResolve, failHeld = false;
     let held = new Promise(resolve => { heldResolve = resolve; });
     await routeApp(page, async (route, url) => {
       if (url.pathname !== holdPath) return false;
@@ -73,7 +72,7 @@ test('app loading, reload during a stroke, double next/resume, old demo completi
     assert.equal((await saved(page)).index, 0);
     release(); await page.waitForFunction(() => !document.querySelector('#demo-ink').disabled);
     const first = await saved(page), q = first.round.questions[0], q2 = first.round.questions[1];
-    assert.equal(q.character, '一'); assert.equal(q2.character, '二');
+    assert.equal(q.character, '拍'); assert.equal(q2.character, '手');
     const reference = referenceFor(q.character);
 
     await drawStroke(page, reference.strokes[0], false);
@@ -83,7 +82,11 @@ test('app loading, reload during a stroke, double next/resume, old demo completi
     await page.reload(); await page.mouse.up(); await page.locator('#entry').waitFor({ state: 'visible' });
     await page.evaluate(() => { document.querySelector('#resume').onclick(); document.querySelector('#resume').onclick(); });
     await page.waitForFunction(() => document.querySelector('#ink-status').textContent.includes('中斷'));
-    assert.deepEqual((await saved(page)).strokes, midStroke.strokes);
+    // pagehide flushes samples newer than the last periodic checkpoint.
+    const recovered = (await saved(page)).strokes;
+    assert.equal(recovered.length, 1);
+    assert.deepEqual(recovered[0].slice(0, midStroke.strokes[0].length), midStroke.strokes[0]);
+    assert.equal(recovered[0].length, reference.strokes[0].length);
     assert.equal((await saved(page)).index, 0);
     assert.equal(await page.locator('#submit').isDisabled(), true);
     await page.locator('#undo-ink').click();
@@ -95,11 +98,12 @@ test('app loading, reload during a stroke, double next/resume, old demo completi
     await drawStroke(page, [[.2, .2], [.8, .8]]);
     assert.deepEqual((await saved(page)).strokes, completed.strokes, 'feedback locks the submitted ink');
 
-    // The old demonstration resolves while the new question waits for data.
-    // Its completion must not re-enable the new question or change its state.
-    holdPath = '/data/hanzi-strokes/U4E8C.json'; failHeld = true;
+    // A submitted answer cannot launch a demonstration (or add a bonus
+    // question). Even queued clicks must not advance twice during loading.
+    holdPath = '/data/hanzi-strokes/U624B.json'; failHeld = true;
     held = new Promise(resolve => { heldResolve = resolve; });
-    await page.locator('#demo-ink').click();
+    assert(await page.locator('#demo-ink').isDisabled());
+    await page.evaluate(() => document.querySelector('#demo-ink').onclick());
     await page.evaluate(() => { document.querySelector('#next').onclick(); document.querySelector('#next').onclick(); });
     await held;
     await page.evaluate(() => Promise.resolve());
@@ -117,11 +121,22 @@ test('app loading, reload during a stroke, double next/resume, old demo completi
     assert.equal((await saved(page)).answers.length, 1);
     assert.deepEqual((await saved(page)).answers[0].answer.strokes, completed.answers[0].answer.strokes);
 
+    assert(await page.locator('#ink-reload').isVisible());
+    await page.evaluate(() => { document.querySelector('#ink-reload').click(); document.querySelector('#ink-reload').click(); });
+    await page.waitForFunction(() => !document.querySelector('#demo-ink').disabled);
+    assert.equal((await saved(page)).index, 1);
+    assert.equal((await saved(page)).answers.length, 1);
+    assert.equal(await page.locator('#ink-reload').isVisible(), false);
+    // Leave during the real demonstration and immediately resume. Its
+    // completion must not alter the restored board or add another question.
+    await page.locator('#demo-ink').click();
+    assert.equal(await page.locator('#progress-label').textContent(), '2 / 6');
     await page.locator('#back-entry').click(); await page.locator('#leave').click();
     await page.evaluate(() => { document.querySelector('#resume').onclick(); document.querySelector('#resume').onclick(); });
     await page.waitForFunction(() => !document.querySelector('#demo-ink').disabled);
     const retry = await saved(page);
-    assert.equal(retry.index, 1); assert.equal(retry.round.questions[retry.index].character, '二');
+    assert.equal(retry.round.questions.length, 6);
+    assert.equal(retry.index, 1); assert.equal(retry.round.questions[retry.index].character, '手');
     assert.deepEqual(retry.strokes, []); assert.deepEqual(retry.currentAnswer, {});
     assert.equal(await page.locator('#handwriting canvas').first().getAttribute('aria-disabled'), 'false');
     assert.deepEqual(errors, []);

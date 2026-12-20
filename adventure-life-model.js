@@ -17,12 +17,12 @@ export const FARM_ENTRY={x:625,y:720};
 export const FARM_PLOTS=[355,620,885].flatMap((x,i)=>[{id:i,x,y:418},{id:i+3,x,y:598}]).sort((a,b)=>a.id-b.id);
 export const FARM_TREES=[{x:90,y:235,size:240,type:1},{x:175,y:115,size:215,type:2},{x:1110,y:170,size:250,type:1},{x:1180,y:412,size:220,type:2},{x:140,y:650,size:210,type:1},{x:1100,y:765,size:210,type:1}];
 export function freshLife(){return {bait:{basic:STARTER_BAIT},baitGiftVersion:1,pondUnlocked:false,farmUnlocked:false,seeds:Object.fromEntries(Object.keys(SEEDS).map(id=>[id,0])),learningOwner:null,plots:Array(6).fill(null),harvest:Object.fromEntries(Object.keys(CROPS).map(id=>[id,0])),fish:Object.fromEntries(Object.keys(FISH).map(id=>[id,0])),fishFound:Object.fromEntries(Object.keys(FISH).map(id=>[id,0])),fishing:null,nutrition:freshNutrition()};}
-export function sanitizeLife(raw){const s=freshLife();if(!raw||typeof raw!=='object')return s;s.pondUnlocked=raw.pondUnlocked===true;s.farmUnlocked=raw.farmUnlocked===true;const count=n=>Number.isSafeInteger(n)&&n>=0?Math.min(n,9999):0;
- if(typeof raw.learningOwner==='string'&&raw.learningOwner.length<200)s.learningOwner=raw.learningOwner;
+import {farmSnapshot} from './farm-snapshot.js';
+export function sanitizeLife(raw){const s=freshLife();if(!raw||typeof raw!=='object')return s;s.pondUnlocked=raw.pondUnlocked===true;const count=n=>Number.isSafeInteger(n)&&n>=0?Math.min(n,9999):0;
+ Object.assign(s,farmSnapshot(raw,CROPS));
  if(raw.baitGiftVersion===1)s.bait.basic=count(raw.bait?.basic);
  s.nutrition=sanitizeNutrition(raw.nutrition);for(const id of Object.keys(SEEDS))s.seeds[id]=count(raw.seeds?.[id]);
  for(const id of Object.keys(CROPS))s.harvest[id]=count(raw.harvest?.[id]);for(const id of Object.keys(FISH)){s.fish[id]=count(raw.fish?.[id]);s.fishFound[id]=Math.max(s.fish[id],count(raw.fishFound?.[id]));}
- if(s.farmUnlocked)for(let i=0;i<6;i++){const p=raw.plots?.[i];if(!p||!Object.hasOwn(CROPS,p.crop))continue;const watered=p.watered===true||(Number.isFinite(p.readyAt)&&p.readyAt>0);s.plots[i]={crop:p.crop,plantId:typeof p.plantId==='string'&&p.plantId?p.plantId:crypto.randomUUID(),watered,ready:watered&&p.ready===true,...(p.growthSeen===true?{growthSeen:true}:{})};}
  if(s.pondUnlocked&&Object.hasOwn(FISH,raw.fishing?.fish)&&Number.isFinite(raw.fishing.biteAt)&&raw.fishing.biteAt>0)s.fishing={fish:raw.fishing.fish,biteAt:raw.fishing.biteAt};return s;
 }
 export function unlockActivity(state,id){if(!Object.hasOwn(ACTIVITY_PRICES,id)||!state.life)return false;const key=id+'Unlocked',price=ACTIVITY_PRICES[id];if(state.life[key]||!Number.isInteger(state.stars)||state.stars<price)return false;state.stars-=price;state.life[key]=true;return true;}

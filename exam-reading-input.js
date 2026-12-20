@@ -1,7 +1,7 @@
 import {createKeyboardReadingInput} from './reading-keyboard-input.js?v=20261030-keyboard1';
 import {lessonZhuyin} from './pronunciation-context.js?v=20261217-polyphone2';
 import {readingAttemptDecision} from './reading-core.js?v=20261023-life1';
-import {createReadingSpeech} from './reading-speech.js?v=20261029-auto1';
+import {createReadingSpeech} from './reading-speech.js?v=20261220-health1';
 import {readSpeechAutoFinish,saveSpeechAutoFinish,speechDiagnostic,readReadingInputMode,saveReadingInputMode} from './reading-speech-mode.js?v=20261030-keyboard1';
 export function readingExamAnswer(word,text){const decision=readingAttemptDecision(word,text);return decision==='correct'?'yes':decision==='incorrect'?'no':null;}
 export function createReadingExamInput(root,onAnswer,{Recognition=globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition,apple=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}={}){

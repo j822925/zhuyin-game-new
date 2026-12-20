@@ -1,8 +1,9 @@
 import {INITIALS, FINALS, TONES, displaySound, createSoundIndex, boardQuestion, createWordLookup} from './helper-core.js?v=20261217-polyphone2';
 import {createHelperWebAudioPlayer} from './helper-web-audio.js?v=20261022-audio1';
 import {createHelperSpeech} from './helper-speech.js?v=20261022-audio1';
-import {tutorClips} from './little-teacher.js?v=20261212-retakes1';
+import {tutorClips} from './little-teacher.js?v=20261220-health1';
 import {audioSource} from './audio-source.js?v=20261212-retakes1';
+import {readGameJson,withDeadline} from './game-requests.js?v=20261220-health1';
 import {symbolPage, symbolPageSize, resizeSymbolPage} from './helper-pagination.js?v=20261217-polyphone2';
 import {HELPER_EXAMPLES} from './helper-examples.js?v=20261022-common1';
 
@@ -22,21 +23,16 @@ const player = createHelperWebAudioPlayer({
 });
 
 async function json(path) {
-  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15000);
-  try {
-    const response = await fetch(path, {signal: controller.signal});
-    if (!response.ok) throw new Error('資料還沒準備好');
-    return await response.json();
-  } finally { clearTimeout(timer); }
+  return readGameJson(path,{},15000);
 }
 function ready() {
   return readyPromise ||= json('./data/syllables.json?v=20261212-retakes1').then(rows => {
-    index = createSoundIndex(rows); updateBoard(); return index;
+    index = createSoundIndex(rows); $('board-reload').hidden = true; updateBoard(); return index;
   }).catch(error => { readyPromise = null; throw error; });
 }
 function dictionary() {
   return dictionaryPromise ||= Promise.all([
-    import('./reading-pronunciation-data.js?v=20260930-sound1'),
+    withDeadline(()=>import('./reading-pronunciation-data.js?v=20260930-sound1'),15000),
     json('./tone-questions.json?v=20261011-teacher1')
   ]).then(([data, bank]) => {
     lookup = createWordLookup(data.PRONUNCIATIONS, data.PRONUNCIATION_SYLLABLES, bank.questions);
@@ -332,11 +328,12 @@ window.addEventListener('pagehide', () => { lookupJob++; stopAudio(); stopMic();
 showTray('initial');
 syncControls();
 function prepare() {
+  $('board-reload').hidden = true;
   ready().catch(() => {
     $('board-status').textContent = '聲音資料還沒載入。';
-    const retry = document.createElement('button'); retry.textContent = '重新載入';
-    retry.onclick = () => { retry.remove(); prepare(); };
-    $('board-status').append(' ', retry);
+    // Changing a tile redraws the status text. Keep recovery outside that text.
+    $('board-reload').hidden = false;
   });
 }
+$('board-reload').onclick = prepare;
 prepare();

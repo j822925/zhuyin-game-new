@@ -1,4 +1,5 @@
 import {audioSource} from './audio-source.js?v=20261212-retakes1';
+import {createPromptPlayer,readGameJson} from './game-requests.js?v=20261220-health1';
 import {BASE as SYMBOLS,COMPOUNDS as FINALS,poolFor} from './core.js?v=20261009-accounts1';
 export function gameSamples(rows){return poolFor('spelling',{symbols:SYMBOLS,compounds:FINALS},rows);}
 // One native player for the entire catalogue: avoid hundreds of Safari media controls.
@@ -17,14 +18,15 @@ export function setupTeacherAudio({BASE,COMPOUNDS,createCatalog}){
  const player=document.createElement('audio');player.id='teacher-audio';player.controls=true;player.preload='none';player.setAttribute('aria-label','示範音播放器');
  panel.append(label,player);document.querySelector('header').after(panel);
  let selected=null,playId=0;
- function release(){playId++;player.pause();player.removeAttribute('src');player.load();selected?.setAttribute('aria-pressed','false');selected=null;label.textContent='點選 ▶ 試聽';}
+ const prompt=createPromptPlayer(player);
+ function release(){playId++;prompt.stop();player.removeAttribute('src');player.load();selected?.setAttribute('aria-pressed','false');selected=null;label.textContent='點選 ▶ 試聽';}
  function button(text,file){
   const b=document.createElement('button');b.type='button';b.className='sample-play';b.textContent='▶ '+text;b.dataset.audio=audioSource(file);b.setAttribute('aria-pressed','false');
   b.onclick=()=>{
    release();selected=b;b.setAttribute('aria-pressed','true');label.textContent=text;const id=playId;
    player.src=audioSource(file);
    // Play directly inside the tap handler so Safari retains the user gesture.
-   player.play().catch(()=>{if(id===playId){label.textContent='未能播放，請再點一次 ▶ 或檢查網路。';b.setAttribute('aria-pressed','false');}});
+   prompt.play().catch(()=>{if(id===playId){label.textContent='未能播放，請再點一次 ▶ 或檢查網路。';b.setAttribute('aria-pressed','false');}});
   };return b;
  }
  player.onended=()=>selected?.setAttribute('aria-pressed','false');
@@ -38,7 +40,11 @@ export function setupTeacherAudio({BASE,COMPOUNDS,createCatalog}){
  COMPOUNDS.forEach((s,i)=>add($('compounds'),s,'audio/compound/c'+String(i+1).padStart(2,'0')+'.mp3'));
  const baseDetails=$('base').closest('details');
  baseDetails.addEventListener('toggle',()=>{if(baseDetails.open&&!$('base').children.length)BASE.forEach((s,i)=>add($('base'),s,'audio/audio_F'+(i+1)+'.WAV'));});
- return fetch('data/syllables.json?v=20261212-retakes1').then(r=>{if(!r.ok)throw new Error('catalog');return r.json();}).then(rows=>{
+ return loadCatalogue();
+ async function loadCatalogue(){
+  $('syllables').textContent='正在讀取錄音清單…';
+  try{
+  const rows=await readGameJson('data/syllables.json?v=20261212-retakes1');
   const all=gameSamples(createCatalog(rows));
   const filter=$('syllable-initial-filter');let page=0;
   const searchLabel=document.createElement('label');searchLabel.className='sample-search';searchLabel.htmlFor='syllable-search';searchLabel.textContent='搜尋注音或例字：';
@@ -54,5 +60,10 @@ export function setupTeacherAudio({BASE,COMPOUNDS,createCatalog}){
    status.textContent=`${page+1} / ${slice.pages}`;prev.disabled=page===0;next.disabled=page===slice.pages-1;
   }
   prev.onclick=()=>{page--;render();};next.onclick=()=>{page++;render();};filter.onchange=()=>{page=0;render();};search.oninput=()=>{page=0;render();};render();
- }).catch(()=>{$('syllables').textContent='素材清單讀取失敗，請重新整理。';});
+  }catch{
+   const retry=document.createElement('button');retry.type='button';retry.textContent='重新讀取錄音清單';
+   retry.onclick=loadCatalogue;
+   $('syllables').replaceChildren(retry);
+  }
+ }
 }

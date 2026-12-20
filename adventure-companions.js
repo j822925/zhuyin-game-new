@@ -1,3 +1,4 @@
+import {withDeadline} from './game-requests.js?v=20261220-health1';
 import {completeAction} from './adventure-action-feedback.js';
 import {WALK_CATALOG} from './data/walk-catalog.js?v=walk-approved-v36';
 import {companionById,companionReady,companionPrice,companionStatus,unlockCompanion,selectCompanion} from './adventure-companions-model.js?v=bear-forest-v37';
@@ -34,7 +35,7 @@ export function createCompanions(api){
   const token=++generation,original=s();working=true;render();status.textContent='🚶 正在準備…';
   try{
    // Download/decode first. Failed assets and cancelled requests never cost stars.
-   const walker=await api.prepare(id);
+   const walker=await withDeadline(()=>api.prepare(id),18000);
    if(token!==generation||!dialog.open||s()!==original)return;
    const snapshot={stars:original.stars,companions:{active:original.companions.active,unlocked:[...original.companions.unlocked]}};
    const current=companionStatus(original,id,api.cards());

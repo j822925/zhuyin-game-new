@@ -81,12 +81,14 @@ export function mountHanziEntry({root=globalThis.document,view=globalThis.window
   view.addEventListener('storage',onStorage);
   view.addEventListener('pageshow',queueRefresh);
   view.addEventListener('focus',queueRefresh);
-  const app=root.getElementById('app')||root.body;
+  view.addEventListener('student-session-change',queueRefresh);
+  const app=root.getElementById('home')||root.getElementById('app')||root.body;
   const observer=app&&view.MutationObserver?new view.MutationObserver(queueRefresh):null;
   observer?.observe(app,{childList:true,subtree:true});
   refresh();
   return {refresh,destroy(){
     stopped=true;cancelExpiry();observer?.disconnect();
+    view.removeEventListener('student-session-change',queueRefresh);
     if(refreshTimer!==null)view.clearTimeout(refreshTimer);
     root.removeEventListener('change',onChange,true);root.removeEventListener('click',onClick,true);root.removeEventListener('close',onClose,true);
     root.removeEventListener('visibilitychange',onVisibility);view.removeEventListener('storage',onStorage);

@@ -5,6 +5,7 @@ import {studentAccess} from './adventure-learning-access.js';
 export {questionsFor,studentAccess} from './adventure-learning-access.js';
 import {mountLearningInput} from './adventure-battle-input.js?v=20261212-retakes1';
 import {mixedSource} from './adventure-mixed-questions.js';
+import {withDeadline} from './game-requests.js?v=20261220-health1';
 import {battleRewardLimit} from './adventure-economy.js';
 import {canSpendEnergy,spendEnergy} from './adventure-food-model.js';
 import {drawStudyBeast} from './adventure-island-actors.js';
@@ -107,7 +108,8 @@ export function createIslandStudy({presentation,party,state,save,changed,stop,pa
     r.note.textContent='獲得 '+studyReward(state().expedition.level)+' 枚星幣';r.controls.replaceChildren(button('回到地圖',close));
   }
   function showQuestion(r){
-    if(run!==r||!r.access.current()){close();return;}
+    if(run!==r)return;
+    if(!r.access.current()){close();return;}
     clearInput?.();
     if(r.cast)r.controls.style.visibility='';
     const q=r.questions[r.index],mode=q.mode||r.b.mode;
@@ -149,8 +151,9 @@ export function createIslandStudy({presentation,party,state,save,changed,stop,pa
       enemy.append(node('strong',b.name),r.hp);stage.replaceChildren(left,enemy,right);
       panel.append(r.prompt,r.note,r.controls);dialog.append(top,stage,panel);
     }else dialog.append(top,stage,r.note,r.controls);
-    if(presentation)await presentation.changeScene(()=>{if(run===r)dialog.showModal();},background);else dialog.showModal();
+    if(presentation)await presentation.changeScene(()=>{if(run===r)dialog.showModal();},background);
     if(run!==r)return;
+    if(!dialog.open)dialog.showModal();
     r.note.style.display='block';
     r.cast=mountStudyCast(stage,left,right,r,state());
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -172,14 +175,20 @@ export function createIslandStudy({presentation,party,state,save,changed,stop,pa
       if(!canSpendEnergy(state(),'battle'))throw Error('體力不足，吃點東西再回來吧。');
       if(globalThis.ForestAccess&&!(await globalThis.ForestAccess.check())){if(run===r)close();return;}
       if(run!==r)return;
-      r.access=access();controller=new AbortController();timeout=setTimeout(()=>controller.abort(),12000);
-      let questions;if(presentation&&r.access.read){
-        const source=mixedSource(r.access);questions=[];
-        for(let i=0;i<3;i++)questions.push(await source.next(controller.signal,i===0&&r.access.preferHanzi?.()===true));
-      }else questions=await r.access.load(b.mode,controller.signal);if(run!==r)return;clearTimeout(timeout);
+      r.access=access();controller=new AbortController();
+      const questions=await withDeadline(async signal=>{
+        if(!presentation||!r.access.read)return r.access.load(b.mode,signal);
+        const source=mixedSource(r.access),list=[];
+        for(let i=0;i<3;i++){
+          if(signal.aborted||run!==r)return [];
+          list.push(await source.next(signal,i===0&&r.access.preferHanzi?.()===true));
+        }
+        return list;
+      },12000,controller.signal);
+      if(run!==r)return;
       if(!questions.length)throw Error(b.mode==='name'?'老師還沒有設定可書寫的姓名。':'目前還沒有開放這種題目。');
       r.questions=questions;r.hp.max=questions.length;r.hp.value=questions.length;await showQuestion(r);
-    }catch(e){if(run!==r)return;clearTimeout(timeout);r.note.textContent=e.name==='AbortError'?'連線較慢，請再試一次。':e.message;r.controls.replaceChildren(button('再試一次',()=>{close();void open(b);}));}
+    }catch(e){if(run!==r)return;clearTimeout(timeout);r.note.textContent=e.name==='AbortError'||e.message==='request_timeout'?'連線較慢，請再試一次。':e.message;r.controls.replaceChildren(button('再試一次',()=>{if(run===r){close();void open(b);}}));}
   }
   return {open,get busy(){return !!run;}};
 }

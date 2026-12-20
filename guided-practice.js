@@ -1,13 +1,15 @@
+import {classroomRequest,createPromptPlayer} from './game-requests.js?v=20261220-health1';
 import {currentClass,classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
-import {createHandwriting} from './hanzi-handwriting.js?v=20261127-alltrace1';
+import {createHandwriting} from './hanzi-handwriting.js?v=20261220-health1';
 import {writingPrompt,readingPrompt,syllable,phoneticFeedback} from './guided-prompt.js?v=20261217-polyphone2';
 import {recordingKey,questionReading,targetOf} from './pronunciation-context.js?v=20261217-polyphone2';
 import {showRewardPictures,rewardLabel} from './guided-reward-view.js?v=20261212-islandhome1';
 import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
 const $=id=>document.getElementById(id), labels={copy:'照著範例寫',write:'看注音寫國字',read:'看國字寫注音',listen:'聽國字拼注音',math:'算算看'};
 const endpoint=['localhost','127.0.0.1'].includes(location.hostname)?location.origin:'https://zhuyin-api.j822925.workers.dev';
-const sessions=createStudentSession({storage:sessionStorage,key:classStorageKey('zhuyin.student-session.v1:'+new URL('.',location.href).pathname+':live')});
+let tab;try{tab=sessionStorage;}catch{}
+const sessions=createStudentSession({storage:tab,key:classStorageKey('zhuyin.student-session.v1:'+new URL('.',location.href).pathname+':live')});
 const preview=new URL(location.href).searchParams.get('demo')==='1';
 const owner=sessions.read(),audio=new Audio(),ns='http://www.w3.org/2000/svg';
 let inkBusy=false,inkInterrupted=false,inkComplex=false;
@@ -15,15 +17,16 @@ let visit,activitySeq=0,lastActivity;
 let plan,state,board,input='',tone='',busy=false,frame=0,replayId=0,lastInk=null,waiting=false,pending=null,generation=0,soundId=0;
 $('home').href=classUrl(currentClass==='grade2'?'grade2.html':'index.html');
 async function api(op,data={}){
- if(preview){const {trial}=await import('./guided-trial.js?v=20261217-polyphone2');return trial(op,data);}
+ if(preview){const {trial}=await import('./guided-trial.js?v=20261220-health1');return trial(op,data);}
  const session=sessions.read();
  if(!owner||session?.seat!==owner.seat||session?.token!==owner.token||session.expires<=Date.now())throw Error('請回學習廣場登入，再進入課堂練習。');
- const res=await fetch(new URL('/hanzi/guided-'+op,endpoint),{method:'POST',cache:'no-store',keepalive:op==='activity',headers:{Authorization:'Bearer '+session.token,'Content-Type':'application/json'},body:JSON.stringify({...data,classId:currentClass}),signal:AbortSignal.timeout(16000)});
- const v=await res.json();if(!res.ok)throw Error(v.error||'暫時無法儲存，請再試一次。');return v;
+ const v=await classroomRequest(new URL('/hanzi/guided-'+op,endpoint),{method:'POST',cache:'no-store',keepalive:op==='activity',headers:{Authorization:'Bearer '+session.token,'Content-Type':'application/json'},body:JSON.stringify({...data,classId:currentClass})});
+ if(sessions.read()?.token!==session.token)throw Error('請回學習廣場重新登入。');return v;
 }
 function element(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
 function screen(id){for(const n of ['plans','exercise','result'])$(n).hidden=n!==id;$('list').hidden=id!=='exercise';}
-function stopSound(){soundId++;audio.onerror=null;audio.pause();window.speechSynthesis?.cancel();}
+const player=createPromptPlayer(audio);
+function stopSound(){soundId++;audio.onerror=null;player.stop();window.speechSynthesis?.cancel();}
 function stopReplay(){replayId++;cancelAnimationFrame(frame);$('replay').setAttribute('hidden','');$('ink').hidden=false;}
 function clean(){generation++;stopSound();stopReplay();board?.destroy();board=null;lastInk=null;pending=null;waiting=false;}
 function say(q){
@@ -35,7 +38,7 @@ function say(q){
  const clip=HANZI_AUDIO[recordingKey(questionReading(q))];
  if(!clip){voice();return;}
  let used=false;const fallback=()=>{if(!used&&key===soundId){used=true;voice();}};
- audio.onerror=fallback;audio.src=new URL(clip,import.meta.url);audio.play().catch(fallback);
+ audio.onerror=fallback;audio.src=new URL(clip,import.meta.url);player.play().catch(fallback);
 }
 function retry(error,again){$('status').replaceChildren(document.createTextNode((error.message||'連線中斷')+' '));const b=element('button','再試一次');b.onclick=again;$('status').append(b);}
 async function listing(){

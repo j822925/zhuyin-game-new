@@ -58,13 +58,16 @@ export function createAnnualTransport({context,getToken,fetchImpl=globalThis.fet
   if(context.role==='teacher'&&['config','reset-rehearsal'].includes(action))throw Object.assign(Error('請由活動管理老師操作'),{status:403});
   if(context.teacher&&globalThis.location&&globalThis.location.origin!==context.origin)throw Error('請從原平台的關主入口登入');
   const token=await annualTimeout(Promise.resolve().then(getToken),tokenTimeoutMs,'登入確認逾時，請重試原本的操作；尚未確認的保存會保留。');if(!token)throw Object.assign(Error('請先登入'),{status:401});
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
-  try{
+  const controller=new AbortController();
+  // Include reading the response. Aborting the transport alone is not enough
+  // when the page returns from sleep with a stalled response body.
+  return annualTimeout((async()=>{
    const response=await fetchImpl(context.origin+(context.teacher?'/admin/annual/api/':'/annual/api/')+action,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({...data,classId:context.classId,mode:context.mode||'rehearsal'}),cache:'no-store',credentials:'omit',signal:controller.signal});
    let out;try{out=await response.json();}catch{throw Error('服務暫時無法回應，請稍後重試');}
    if(!response.ok||out?.error)throw Object.assign(Error(messages[out?.error]||out?.error||'無法讀取，請重試'),{status:response.status,code:out?.error});
+   if(!out||typeof out!=='object')throw Error('服務暫時無法回應，請稍後重試');
    return out;
-  }catch(error){if(error.name==='AbortError')throw Error('連線逾時，尚未確認保存結果；請按重試');throw error;}finally{clearTimeout(timer);}
+  })(),timeoutMs,'連線逾時，尚未確認保存結果；請按重試',()=>controller.abort());
  };
 }
 export async function createProductionAdapter({location=globalThis.location,year,onExpired=()=>{},signal}={}){
@@ -88,7 +91,7 @@ export async function createProductionAdapter({location=globalThis.location,year
   firebaseAuth=sdk.initializeAuth(sdk.initializeApp(config.firebase),{persistence:sdk.inMemoryPersistence,popupRedirectResolver:sdk.browserPopupRedirectResolver});
   firebaseAuth.languageCode='zh-TW';await firebaseAuth.authStateReady();
  }else{
-  const [{createStudentAuth},{createApiClient}]=await Promise.all([import('./student-auth.js?v=20261009-accounts1'),import('./api-client.js?v=20260928-all1')]);
+  const [{createStudentAuth},{createApiClient}]=await Promise.all([import('./student-auth.js?v=20261220-health1'),import('./api-client.js?v=20261220-health1')]);
   if(bootController.signal.aborted)throw Error(bootMessage);
   const client=createApiClient(context.origin+'/api');
   studentAuth=createStudentAuth({demo:false,getConfig:()=>({authRequired:true}),post:payload=>client.post(payload)});

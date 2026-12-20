@@ -9,8 +9,16 @@ export function clearMicPlayback(player,url,revoke=URL.revokeObjectURL){
 }
 export function createMicCheck({getUserMedia,Recorder,onState,onClip,onStream=()=>{},makeBlob=parts=>new Blob(parts,{type:parts[0]?.type||''}),setTimer=setTimeout,clearTimer=clearTimeout}){
  let active=null;
- const close=run=>{clearTimer(run.timer);run.stream?.getTracks().forEach(track=>track.stop());};
- function cancel(){const run=active;if(!run)return;active=null;close(run);if(run.recorder?.state==='recording')run.recorder.stop();onState('idle');}
+ const release=run=>{
+  const stream=run.stream;run.stream=null;
+  stream?.getTracks().forEach(track=>{try{track.stop();}catch{}});
+ };
+ const close=run=>{clearTimer(run.timer);release(run);};
+ function cancel(){
+  const run=active;if(!run)return;active=null;close(run);
+  try{if(run.recorder?.state==='recording')run.recorder.stop();}catch{}
+  onState('idle');
+ }
  async function start({deviceId=''}={}){
   if(active)return;const run={parts:[]};active=run;onState('permission');
   run.timer=setTimer(()=>{if(active!==run)return;cancel();onState('permission-timeout');},20000);
@@ -19,8 +27,21 @@ export function createMicCheck({getUserMedia,Recorder,onState,onClip,onStream=()
    const recorder=new Recorder(stream);run.recorder=recorder;
    recorder.ondataavailable=e=>{if(active===run&&e.data.size)run.parts.push(e.data);};
    recorder.onerror=()=>{if(active!==run)return;active=null;close(run);onState('error');};
-   recorder.onstop=()=>{if(active!==run)return;active=null;close(run);const blob=makeBlob(run.parts);if(blob.size){onClip(blob);onState('ready');}else onState('empty');};
-   recorder.start();onState('recording');run.timer=setTimer(()=>{if(active!==run)return;recorder.stop();close(run);},4000);
+   recorder.onstop=()=>{
+    if(active!==run)return;active=null;close(run);
+    try{const blob=makeBlob(run.parts);if(blob.size){onClip(blob);onState('ready');}else onState('empty');}
+    catch{onState('error');}
+   };
+   recorder.start();if(active!==run)return;onState('recording');
+   run.timer=setTimer(()=>{
+    if(active!==run)return;
+    clearTimer(run.timer);
+    // Some browsers never signal "stop" after a change of audio device.
+    // Release the microphone immediately, then bound the wait for the clip.
+    run.timer=setTimer(()=>{if(active===run){active=null;close(run);onState('error');}},4000);
+    try{recorder.stop();}catch{recorder.onerror();}
+    release(run);
+   },4000);
   }catch(e){if(active!==run)return;active=null;close(run);onState(e.name==='NotAllowedError'?'denied':['NotFoundError','OverconstrainedError'].includes(e.name)?'missing':'error');}
  }
  return {start,cancel,get busy(){return !!active;}};

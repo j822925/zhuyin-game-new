@@ -11,22 +11,27 @@ export function taughtReading(reading,config){
   return (!initial||enabled.includes(initial))&&(!rime||enabled.includes(rime));
  }catch{return false;}
 }
-export function questionsFor(mode,data,config){
+export function approvedWords(mode,data,config){
+  const writing=mode==='writing';
+  const ready=writing?new Set(data.writingReadyItemIds||[]):null;
+  return battleWordPool(data,mode)
+    .filter(q=>!writing||ready.has(q.itemId))
+    .filter(q=>mode!=='reading'||config===undefined||taughtReading(q.bopomofo,config));
+}
+export function questionsFor(mode,data,config,approved){
   if(mode==='name'){
     const group=(data.groups||[]).flatMap(g=>g.items).filter(i=>/^name:\d+$/.test(i.id));
     return group.length&&group.every(i=>i.canWrite&&i.reading)?group.map(i=>({character:i.character,prompt:i.reading})):[];
   }
   if(mode==='math')return islandMathQuestions(data);
   const writing=mode==='writing';
-  const pool=battleWordPool(data,mode)
-    .filter(q=>!writing||data.writingReadyItemIds?.includes(q.itemId))
-    .filter(q=>mode!=='reading'||config===undefined||taughtReading(q.bopomofo,config));
+  const pool=approved??approvedWords(mode,data,config);
   if(!pool.length)return [];
   const deck=pool.slice();
   for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
   return Array.from({length:3},(_,i)=>{const q=deck[i%deck.length];
     const prompt=writing?writingWordParts(q).join(''):markTarget(q.word,q.targetIndex);
-    const similar=writing?[...new Set(data.catalog.items.filter(item=>item.character!==q.character&&item.strokeCount===q.strokeCount).map(item=>item.character))].slice(0,6):[];
+    const similar=writing?[...new Set(data.catalog.items.filter(item=>item?.character&&item.character!==q.character&&item.strokeCount===q.strokeCount).map(item=>item.character))].slice(0,6):[];
     return {...q,similar,prompt};
   });
 }
@@ -35,7 +40,8 @@ export function studentAccess(){
   const forest=globalThis.ForestStudent;
   if(!forest?.seat||!forest.classId)throw Error('請先回學習廣場登入，再來挑戰。');
   const suffix=forest.classId==='main'?'':':class:'+forest.classId;
-  const auth=createStudentSession({storage:sessionStorage,key:'zhuyin.student-session.v1:'+new URL('.',location.href).pathname+':live'+suffix});
+  let storage;try{storage=globalThis.sessionStorage;}catch{}
+  const auth=createStudentSession({storage,key:'zhuyin.student-session.v1:'+new URL('.',location.href).pathname+':live'+suffix});
   const initial=auth.read();
   function current(){const s=auth.read();return !!initial&&s?.seat===forest.seat&&s.token===initial.token&&globalThis.ForestStudent===forest;}
   async function read(route,signal){

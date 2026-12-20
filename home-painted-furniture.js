@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 import {HOME_PERSPECTIVE_ART} from './data/home-perspective-art.js';
 import {adventureMediaUrl} from './adventure-media.js';
 import {spatialRole,fixtureRole,HOME_FLOOR,HOME_CORNER_SPACE} from './home-spatial-model.js';
@@ -10,7 +11,7 @@ export async function ensurePaintedFurniture(art,styles=[]){
  const keys=[...new Set(styles.flatMap(s=>[s+'Side',s+'Corner',s+'Cabinet']).concat('appliances','sinks'))];
  await Promise.all(keys.filter(k=>HOME_PERSPECTIVE_ART[k]).map(key=>{
   if(art.perspective[key])return;if(jobs.has(key))return jobs.get(key);
-  const task=(async()=>{const meta=HOME_PERSPECTIVE_ART[key],image=new Image();image.src=adventureMediaUrl(meta.src);await image.decode();art.perspective[key]={image,cells:meta.cells};})();
+  const task=(async()=>{const meta=HOME_PERSPECTIVE_ART[key],image=new Image();image.src=adventureMediaUrl(meta.src);await decodeSceneImage(image);art.perspective[key]={image,cells:meta.cells};})();
   jobs.set(key,task);task.catch(()=>jobs.delete(key));return task;
  }));
 }

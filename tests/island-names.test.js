@@ -7,11 +7,12 @@ test('both class entrances load naming presentation without changing class launc
   const text=read(file);assert.match(text,/island-names.css\?v=20261022-helper1/);assert.match(text,/game-boot\.js\?v=[\w-]+/,file);
   assert.match(text,/school-launch.js\?v=20261007-ipad1/);
  }
- assert.match(read('game-boot.js'),/reading-entry.js\?v=20261025-homegallery1/);
+ assert.match(read('game-boot.js'),/reading-entry.js\?v=20261220-health1/);
  assert.match(read('game-boot.js'),/import\('\.\/app\.js\?v=[\w-]+'\)/);
  assert.match(read('game-boot.js'),/import\('\.\/island-names\.js\?v=[\w-]+'\)/);
- assert.match(read('game-boot.js'),/annual-challenge-entry.js\?v=20261106-annual2/);
- assert.match(read('game-boot.js'),/import\('\.\/teacher-hub\.js\?v=[\w-]+'\)/);
+ assert.match(read('game-boot.js'),/annual-challenge-entry.js\?v=20261220-health1/);
+ assert.match(read('game-boot.js'),/'\.\/teacher-hub\.js\?v=[\w-]+'/);
+ assert.match(read('game-boot.js'),/await attachEntrances\(entrances,file=>import\(file\)/);
 });
 test('names use local fonts, keep forest hidden and retain original battle nodes',()=>{
  const source=read('island-names.js'),css=read('island-names.css');

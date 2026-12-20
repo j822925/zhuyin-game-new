@@ -1,3 +1,4 @@
+import {createBattlePlayer} from './game-requests.js?v=20261220-health1';
 import {Race} from './race-core.js?v=20260928-all1';
 import {audioSource} from './audio-source.js?v=20261212-retakes1';
 import {questionDeck,optionsFor} from './core.js?v=20261009-accounts1';
@@ -12,7 +13,7 @@ export function createMultiplayer({onExit,onFinish,getOwned,getSeats,getIdentity
  const $=id=>document.getElementById(id);
  let picked=[0,1],race=null,participants=[],pool=[],count=3,questionMode='single',running=false,generation=0,ready=[false,false];
  let turnCallback=null,roundStarted=0,questionStarted=0,currentOptions=[],style='solo';
- const sound=new Audio();sound.preload='auto';
+ const sound=new Audio();sound.preload='auto';const player=createBattlePlayer(sound);
  const picker=document.createElement('div');picker.id='animal-picker';picker.className='animal-picker';picker.hidden=true;
  if(localPicker)document.querySelector('.setup').after(picker);
  const turn=document.createElement('dialog');turn.id='turn-gate';turn.innerHTML='<div id="turn-gate-content"></div>';
@@ -34,7 +35,7 @@ export function createMultiplayer({onExit,onFinish,getOwned,getSeats,getIdentity
   picker.querySelectorAll('[data-animal]').forEach(b=>b.onclick=()=>{picked[Number(b.dataset.player)]=Number(b.dataset.animal);drawPicker();});
  }
  drawPicker();
- function stop(){clearCharacters(stage);clearCharacters(turn);running=false;generation++;sound.pause();if(document.fullscreenElement===stage)document.exitFullscreen().catch(()=>{});stage.hidden=true;if(turn.open)turn.close();turnCallback=null;document.body.classList.remove('turn-team-0','turn-team-1','race-active');}
+ function stop(){clearCharacters(stage);clearCharacters(turn);running=false;generation++;player.stop();if(document.fullscreenElement===stage)document.exitFullscreen().catch(()=>{});stage.hidden=true;if(turn.open)turn.close();turnCallback=null;document.body.classList.remove('turn-team-0','turn-team-1','race-active');}
  function turnPrompt(i,seats,callback){participants=seats;turnCallback=callback;document.body.classList.remove('turn-team-0','turn-team-1');document.body.classList.add('turn-team-'+i);$('player-turn').innerHTML=`<div class="turn-banner team-${i}">${teamMarkup(i)}<b>▼</b></div>`;
   turn.className='team-'+i;$('turn-gate-content').innerHTML=`<h2>現在輪到你！</h2><button id="turn-ready" class="turn-ready" aria-label="${escape(participants[i])} 號 ${escape(getIdentity?.(participants[i])?.name||'')}，換我了，開始答題">${teamMarkup(i)}<strong>換我了 ▶</strong></button><p>確認名字和角色，再點「換我了」。</p>`;
   prepareCharacters($('player-turn'));
@@ -45,13 +46,15 @@ export function createMultiplayer({onExit,onFinish,getOwned,getSeats,getIdentity
  async function playQuestion(){
   if(!running||!ready.every(Boolean)||race.resolved)return;
   const token=++generation;race.open=false;lockButtons();$('race-listen').disabled=true;$('race-cue-symbol').textContent='👂';$('race-message').textContent='👂 → ⚡';
-  sound.onended=()=>{if(token!==generation||!running||race.resolved)return;race.listenFinished();questionStarted=Date.now();$('race-cue-symbol').textContent='⚡';$('race-message').textContent='';$('race-listen').disabled=false;lockButtons();};
-  sound.onerror=()=>{if(token===generation&&running){race.open=false;lockButtons();$('race-listen').disabled=false;$('race-message').textContent='聲音暫時無法播放，請老師檢查連線，再按喇叭。';}};
-  try{sound.currentTime=0;await sound.play();}catch{if(token===generation){$('race-listen').disabled=false;$('race-message').textContent='請按喇叭，兩人一起聽題目。';}}
+  const heard=await player.play();
+  if(token!==generation||!running||race.resolved)return;
+  $('race-listen').disabled=false;
+  if(!heard){race.open=false;lockButtons();$('race-message').textContent='聲音還沒播完，請按喇叭再聽一次。';return;}
+  race.listenFinished();questionStarted=Date.now();$('race-cue-symbol').textContent='⚡';$('race-message').textContent='';lockButtons();
  }
  function renderRaceQuestion(){
   clearCharacters($('race-arena'));
-  const target=race.current;currentOptions=optionsFor(target,pool,count);sound.pause();sound.src=audioSource(target.audio);
+  const target=race.current;currentOptions=optionsFor(target,pool,count);player.stop();sound.src=audioSource(target.audio);
   $('race-progress').textContent=`${race.index+1} / ${race.deck.length}`;$('race-next').hidden=true;$('race-listen').disabled=!ready.every(Boolean);$('race-cue-symbol').textContent=ready.every(Boolean)?'👂':'👇';
   $('race-message').textContent=ready.every(Boolean)?'👂 → ⚡':'👇 🐾';
   $('race-arena').innerHTML=[0,1].map(i=>`<section class="race-panel team-${i}" aria-label="${i===0?'左方藍隊':'右方橘隊'}"><div class="race-player">${teamMarkup(i)}<strong id="race-score-${i}">🏁 ${race.scores[i]}</strong></div><div id="race-player-status-${i}" class="race-player-status"></div><div class="race-options">${currentOptions.map((q,n)=>`<button class="race-option" data-race-player="${i}" data-choice="${n}" disabled aria-label="${i===0?'藍隊':'橘隊'} ${escape(q.displayLabel||q.label)}"><span>${escape(q.label)}</span><small>${keys[i][n].toUpperCase()}</small></button>`).join('')}</div>${!ready[i]?`<button class="race-ready" data-ready="${i}" aria-label="${animals[picked[i]][1]}準備好了">${character(i)}<span>▶</span></button>`:''}</section>`).join('');
@@ -64,10 +67,10 @@ export function createMultiplayer({onExit,onFinish,getOwned,getSeats,getIdentity
   });
   if(ready.every(Boolean))playQuestion();
  }
- function choose(player,index){
-  if(!running||!currentOptions[index])return;const result=race.answer(player,currentOptions[index].label);if(result.ignored)return;reactCharacter(stage.querySelectorAll('.race-player')[player],result.correct?'victory':'defeat');
-  $('race-player-status-'+player).textContent=result.correct?'🏁 +1':'⏸';$('race-listen').disabled=true;lockButtons();
-  if(result.resolved){generation++;sound.pause();race.rows.at(-1).seconds=Math.max(0,Math.round((Date.now()-questionStarted)/1000));
+ function choose(playerIndex,index){
+  if(!running||!currentOptions[index])return;const result=race.answer(playerIndex,currentOptions[index].label);if(result.ignored)return;reactCharacter(stage.querySelectorAll('.race-player')[playerIndex],result.correct?'victory':'defeat');
+  $('race-player-status-'+playerIndex).textContent=result.correct?'🏁 +1':'⏸';$('race-listen').disabled=true;lockButtons();
+  if(result.resolved){generation++;player.stop();race.rows.at(-1).seconds=Math.max(0,Math.round((Date.now()-questionStarted)/1000));
    $('race-cue-symbol').textContent=result.winner===null?'🤝':character(result.winner)+' 🏁';
    $('race-message').textContent=`${result.winner===null?'🤝':'🏁'} ${(race.current.displayLabel||race.current.label)}`;
    [0,1].forEach(i=>$('race-score-'+i).textContent='🏁 '+race.scores[i]);

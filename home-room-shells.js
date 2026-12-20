@@ -1,3 +1,4 @@
+import {decodeSceneImage} from './adventure-image.js';
 import {HOME_ROOM_SHELLS} from './data/home-room-shells.js';
 import {adventureMediaUrl} from './adventure-media.js';
 const pending=new WeakMap();
@@ -15,7 +16,7 @@ export function ensureRoomShell(art,style,area){
   let jobs=pending.get(art);if(!jobs){jobs=new Map();pending.set(art,jobs);}
   if(jobs.has(key))return jobs.get(key);
   const task=(async()=>{
-    const image=new Image();image.src=adventureMediaUrl(meta.src);await image.decode();
+    const image=new Image();image.src=adventureMediaUrl(meta.src);await decodeSceneImage(image);
     art.roomShells??={};art.roomShells[key]=image;return image;
   })();
   jobs.set(key,task);task.catch(()=>jobs.delete(key));return task;
