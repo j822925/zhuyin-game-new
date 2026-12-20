@@ -1,8 +1,8 @@
 import {withDeadline} from './game-requests.js?v=20261220-health1';
-import {destination} from './new-player-model.js?v=20261220-guidepath3';
-import {mountHints} from './new-player-ui.js?v=20261220-guidepath3';
+import {destination} from './new-player-model.js?v=20261220-welcome1';
+import {mountHints} from './new-player-ui.js?v=20261220-welcome1';
 import {narrateIsland} from './new-player-voice.js?v=20261220-guidepath3';
-import {farmDestination,guideFarm,leaveFarmLesson} from './new-player-farm.js?v=20261220-guidepath3';
+import {farmDestination,guideFarm,leaveFarmLesson} from './new-player-farm.js?v=20261220-welcome1';
 
 // The authenticated guide has its own top-level document, so iPad audio, pen and
 // microphone gestures stay on the page. Never run the ordinary login or island entry here.

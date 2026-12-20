@@ -25,7 +25,7 @@ export function firstMove({id,index,locked,initial,final,selected={},audioReady,
 export function destination(id,base=location.href){
  const inline=!id||id==='single'||id==='spelling';
  const url=new URL(inline?'index.html':'new-player.html',base);
- url.searchParams.set('class','main');url.searchParams.set('v','20261220-guidepath3');
+ url.searchParams.set('class','main');url.searchParams.set('v','20261220-welcome1');
  if(!inline){url.searchParams.set('lesson',id);url.searchParams.set('demo','1');}
  if(inline&&id)url.searchParams.set('guideFocus',id);
  return url.href;
@@ -64,9 +64,20 @@ export function coinMessage(result,{stars,bonus,firstPractice}){
  return '你賺了'+amount[stars]+'枚練習星幣！'+intro+how+
   (firstPractice&&result.stage==='single'?'存起來，可以去島上買家具喔！':'');
 }
-export function createTrial(store,tab,owner){
- // Only a single server-approved profile has this feature. Nothing is stored under a school ID.
- const scope='chidong.inline-guide.v1.',key=scope+'run';
+// Only trust the signed-in response. The URL selects a destination, never a save.
+export function guideAccess(profile,seat,classId,params){
+ if(classId!=='main'||params.getAll('class').length>1||params.has('farmLesson')||
+    params.has('dailyMode')||params.get('from')==='daily'||!seat||profile?.seat!==seat||profile.error)return null;
+ // v1 has exactly one owner, the original pilot. Nobody else reads its keys.
+ if(profile.newPlayerPreview===true)return {space:'legacy',first:true};
+ const guide=profile.newPlayerGuide;
+ if(guide?.version!==2||typeof guide.space!=='string'||!/^[a-f0-9]{32}$/.test(guide.space))return null;
+ return {space:guide.space,first:guide.first===true};
+}
+export function createTrial(store,tab,owner,space='legacy'){
+ if(space!=='legacy'&&!/^[a-f0-9]{32}$/.test(space))throw Error('invalid_guide_space');
+ const scope=space==='legacy'?'chidong.inline-guide.v1.':'chidong.inline-guide.v2.'+space+'.';
+ const key=scope+'run';
  let id=store.getItem(key);
  if(!id||!/^[-a-z0-9]{1,64}$/.test(id)){
   id=crypto.randomUUID();store.setItem(key,id);

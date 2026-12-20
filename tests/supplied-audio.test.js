@@ -75,7 +75,10 @@ test('listening uses 37 base plus 22 compounds by symbol, not source numbering',
 });
 test('game, exam, review, online and family players all load the new resolver',()=>{
  for(const file of ['app.js','exam.js','exam-review.js','online.js','little-teacher.js','teacher-audio.js'])assert.match(read(file).toString(),/audio-source.js\?v=20261212-retakes1/,file);
- for(const [page,file] of [['index','game-boot'],['grade2','game-boot'],['exam','exam'],['online','online'],['parents','parents']])assert(read(page+'.html').toString().includes(file+'.js?v=20261220-health1'),file);
+ for(const [page,file] of [['index','game-boot'],['grade2','game-boot'],['exam','exam'],['online','online'],['parents','parents']]){
+  const version=file==='game-boot'?'20261220-welcome1':'20261220-health1';
+  assert(read(page+'.html').toString().includes(file+'.js?v='+version),file);
+ }
  assert.match(read('teacher.html').toString(),/teacher\.js\?v=20261220-health1/);
  for(const file of ['app.js','adventure-encounters.js','adventure-mixed-questions.js','zhuyin-helper.js','teacher-audio.js'])assert(read(file).toString().includes('data/syllables.json?v=20261212-retakes1'),file);
  for(const file of ['tone','reading','arithmetic','hanzi','hanzi-copy'])assert(read('new-player-stage.js').toString().includes(file+'.js?v=20261220-health1'),file);

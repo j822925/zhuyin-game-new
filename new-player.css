@@ -26,6 +26,9 @@ body[data-guide-stage] .question-report,#game.np-practice .question-report{displ
 #new-player-home{display:flex;align-items:center;justify-content:center;gap:9px;margin:8px auto 11px;max-width:100%}
 #new-player-home button{width:auto;min-height:42px;padding:6px 16px;border:1px solid #bbcca8;border-radius:22px;font-size:16px;line-height:1.2;font-weight:750;color:#355744;background:#fffbed;box-shadow:0 2px #d5d6ba;cursor:pointer}
 #new-player-home #np-toggle{background:#e7f3d5}
+#new-player-home button[hidden]{display:none!important}
+#new-player-home.np-idle #np-toggle{background:#fff7da;border-color:#debb70;color:#624619;min-height:44px}
+#new-player-home.np-idle #np-toggle::before{content:'🐰';margin-right:6px}
 #np-confirm{max-width:min(380px,80vw);border-radius:25px;border:3px solid #ddc892;padding:21px;background:#fffbed;color:#254e43;text-align:center}
 #np-confirm::backdrop{background:#142d3d85}
 #np-farm-gate{box-sizing:border-box;width:min(430px,90vw);padding:28px;color:#275549;background:#fffbed;border:3px solid #d4bc8b;border-radius:30px;text-align:center;box-shadow:0 8px #8f744f}

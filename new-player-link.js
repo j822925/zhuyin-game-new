@@ -1,20 +1,21 @@
-import {createTrial,entrances,nextLesson,lessons,firstMove,destination} from './new-player-model.js?v=20261220-guidepath3';
-import {spotlight,showReward,ready} from './new-player-ui.js?v=20261220-guidepath3';
-import {guideFarm} from './new-player-farm.js?v=20261220-guidepath3';
-import {duelPractice} from './new-player-duel.js?v=20261220-guidepath3';
+import {createTrial,entrances,nextLesson,lessons,firstMove,destination,guideAccess} from './new-player-model.js?v=20261220-welcome1';
+import {spotlight,showReward,ready} from './new-player-ui.js?v=20261220-welcome1';
+import {guideFarm} from './new-player-farm.js?v=20261220-welcome1';
+import {duelPractice} from './new-player-duel.js?v=20261220-welcome1';
 import {journeyProgress} from './new-player-route.js?v=20261220-guidepath3';
 
-// Installed only after the signed-in profile has been approved for the trial.
-export function offerGuide(sameOwner,media,stopHelp){
+// A normal lesson stays live unless the learner enters the guided experience.
+export function offerGuide(sameOwner,media,stopHelp,profile,classId){
  const $=selector=>document.querySelector(selector);
  const plaza=$('#home'),url=new URL(location.href);
- if(!plaza||!sameOwner()||url.searchParams.has('dailyMode')||url.searchParams.get('from')==='daily')return;
- const trial=createTrial(localStorage,sessionStorage,sameOwner);
+ const access=guideAccess(profile,$('#seat').value,classId,url.searchParams);
+ if(!plaza||!sameOwner()||!access)return;
+ const trial=createTrial(localStorage,sessionStorage,sameOwner,access.space);
  const css=document.createElement('link');
- css.rel='stylesheet';css.href='./new-player.css?v=20261220-guidepath3';
+ css.rel='stylesheet';css.href='./new-player.css?v=20261220-welcome1';
  const controls=document.createElement('div');controls.id='new-player-home';controls.hidden=true;
  controls.innerHTML='<button type="button" id="np-toggle"></button><button type="button" id="np-reset">重來</button>';
- const toggle=controls.firstElementChild;
+ const toggle=controls.firstElementChild,reset=controls.lastElementChild;
  const balance=document.createElement('span');balance.id='np-balance';balance.hidden=true;
  $('#open-collection')?.before(balance);
  function refreshBalance(){
@@ -30,13 +31,18 @@ export function offerGuide(sameOwner,media,stopHelp){
  const originalBack=$('#back-home')?.textContent;
  let gate;
  let preferred=lessons.some(x=>x.id===focus)?focus:null;
- if(url.searchParams.get('startGuide')==='1'||preferred){
-  trial.disk.removeItem('paused');
+ const finished=()=>journeyProgress(trial.disk).has('done');
+ const requested=url.searchParams.get('startGuide')==='1'||!!farm;
+ if(requested||preferred){
+  if(requested&&!finished())trial.disk.removeItem('paused');
   url.searchParams.delete('startGuide');
   if(!farm){url.searchParams.delete('guideFocus');url.searchParams.delete('guideFarm');}
   history.replaceState(null,'',url);
  }
- let paused=trial.disk.getItem('paused')==='1',round=null,ended=false,disposed=false,quiet=false,dismissed=false;
+ const started=()=>trial.disk.getItem('started')==='1'||trial.claimed().length>0;
+ let paused=finished()||trial.disk.getItem('paused')==='1'||(!access.first&&!requested&&!started());
+ if(!paused)trial.disk.setItem('started','1');
+ let round=null,ended=false,disposed=false,quiet=false,dismissed=false;
  const valid=()=>!disposed&&trial.current();
  const active=()=>valid()&&!paused;
  const wantDuel=()=>!farm&&journeyProgress(trial.disk).arena;
@@ -66,19 +72,23 @@ export function offerGuide(sameOwner,media,stopHelp){
   const done=trial.claimed();
   const id=preferred&&available(preferred)?preferred:nextLesson(done,available);
   if(!available(id))return;
-  if(id==='island'&&(done.length<6||trial.disk.getItem('islandIntro')==='yes'))return;
+  if(id==='island'&&(done.length<6||finished()||trial.disk.getItem('islandIntro')==='yes'))return;
   const name=get(id).querySelector('.home-level-title')?.textContent.trim()||lessons.find(x=>x.id===id)?.name;
   return [get(id),id==='island'?'一起去島上布置小屋！':(done.length?'再點':'先點')+'「'+name+'」',id==='island'?'六關完成！':'棉花兔帶你玩'];
  }
  function paint(){
   refreshBalance();
-  toggle.textContent=(paused?'繼續教學':'暫停教學')+'　'+trial.claimed().length+' / 6';
-  toggle.setAttribute('aria-label',paused?'繼續教學':'暫停教學');
+  const label=finished()?'重看新手教學':!started()?'新手教學':paused?'繼續教學':'暫停教學';
+  toggle.textContent=label+(started()&&!finished()?'　'+trial.claimed().length+' / 6':'');
+  toggle.setAttribute('aria-label',label);
+  reset.hidden=!started()||finished();
+  controls.classList.toggle('np-idle',paused);
   controls.hidden=false;
  }
  function setPaused(value){
   paused=value;
-  if(paused)trial.disk.setItem('paused','1');else trial.disk.removeItem('paused');
+  if(paused)trial.disk.setItem('paused','1');
+  else{trial.disk.setItem('started','1');trial.disk.removeItem('paused');}
   paint();light.queue();
  }
  const light=spotlight(choose,()=>{if(round){dismissed=true;quiet=true;light.queue();}else setPaused(true);},{valid:active,media,stopHelp});
@@ -142,7 +152,11 @@ export function offerGuide(sameOwner,media,stopHelp){
   e.preventDefault();e.stopImmediatePropagation();
   location.assign(destination(id));
  }
- function check(){if(!valid())dispose();else{refreshBalance();light.queue();}}
+ function check(){
+  if(!valid()){dispose();return;}
+  if(finished()||trial.disk.getItem('paused')==='1')paused=true;
+  paint();light.queue();
+ }
  function dispose(){
   duel?.dispose();
   gate?.remove();
@@ -151,9 +165,12 @@ export function offerGuide(sameOwner,media,stopHelp){
   window.removeEventListener('click',intercept,true);window.removeEventListener('pageshow',check);
   window.removeEventListener('storage',check);
  }
- toggle.onclick=()=>setPaused(!paused);
- controls.lastElementChild.onclick=()=>{prompt.returnValue='';prompt.showModal();};
- prompt.onclose=()=>{if(prompt.returnValue==='reset'&&valid()&&trial.reset())location.replace(destination());};
+ reset.onclick=()=>{prompt.returnValue='';prompt.showModal();};
+ toggle.onclick=()=>{if(finished())reset.onclick();else setPaused(!paused);};
+ prompt.onclose=()=>{
+  if(prompt.returnValue!=='reset'||!valid()||!trial.reset())return;
+  const url=new URL(destination());url.searchParams.set('startGuide','1');location.replace(url);
+ };
  (plaza.querySelector('.setup')||plaza.firstElementChild).after(controls);
  document.body.append(prompt);
  css.onload=()=>{if(valid()){paint();light.queue();}};

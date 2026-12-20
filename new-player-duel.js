@@ -20,7 +20,7 @@ export function duelPractice(trial,{valid,pause,refresh,media,stopHelp}){
   voice.clear();room.replaceChildren();player='';
   if(!paused&&valid())path.mark('done');
   dialog.close();
-  if(paused)pause();
+  if(paused||path?.has('done'))pause();
   refresh();
  }
  dialog.querySelector('header button').onclick=()=>end(true);
@@ -78,7 +78,7 @@ export function duelPractice(trial,{valid,pause,refresh,media,stopHelp}){
   room.replaceChildren();add('我準備好了',finish,true);
  }
  function finish(){
-  say('finished','你學會了！','接下來，自己去探索小島吧！記得回學習廣場練習，賺更多星幣喔！');
+  say('finished','你學會了！','點「完成教學」，回到正式遊戲。去學習廣場練習，賺更多星幣喔！');
   room.replaceChildren();add('完成教學',()=>end(false),true);
  }
  return {get open(){return dialog.open;},start:open,dispose(){voice.dispose();dialog.remove();}};

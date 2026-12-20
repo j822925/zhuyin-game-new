@@ -6,7 +6,7 @@ import {addPreparationButton} from './preparation.js?v=20261220-health1';
 import {tutorClips} from './little-teacher.js?v=20261220-health1';
 import {warmAudio} from './asset-cache.js?v=20261220-health1';
 import {playTutorOnce} from './exam-review.js?v=20261220-health1';
-import {classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
+import {classStorageKey,classUrl,currentClass} from './class-context.js?v=20261023-exam1';
 import {audioSource} from './audio-source.js?v=20261212-retakes1';
 import {createLittleTeacher} from './little-teacher.js?v=20261220-health1';
 import {setVerticalSymbols,showSpellingTone} from './spelling-layout.js?v=20260928-all1';
@@ -73,10 +73,16 @@ const apiClient=createApiClient(API),configClient=createApiClient(API,{timeoutMs
 let guide=null;
 async function postJSON(payload){
  const out=await (payload.kind==='profile'?profileClient:apiClient).post(payload);
- if(!demo && payload.kind==='profile' && out.newPlayerPreview===true && out.seat===auth.currentSeat()){
-  const sameOwner=()=>out.seat===auth.currentSeat()&&out.seat===$('seat').value;
-  try{const {offerGuide}=await import('./new-player-link.js?v=20261220-guidepath3');
-   if(sameOwner()&&!guide)guide=offerGuide(sameOwner,[audio,reviewAudio],()=>voiceHelp.stop());
+ if(!demo&&currentClass==='main'&&payload.kind==='profile'&&payload.token&&payload.seat===auth.currentSeat()){
+  const sameOwner=()=>payload.seat===auth.currentSeat()&&payload.seat===$('seat').value&&
+   auth.decorate({seat:payload.seat}).token===payload.token;
+  if(!sameOwner())return out;
+  if(out.error||out.seat!==payload.seat||!(out.newPlayerPreview===true||out.newPlayerGuide)){
+   if(!out.error||out.error==='authentication_required')clearGuide();
+   return out;
+  }
+  try{const {offerGuide}=await import('./new-player-link.js?v=20261220-welcome1');
+   if(sameOwner()&&!guide)guide=offerGuide(sameOwner,[audio,reviewAudio],()=>voiceHelp.stop(),out,currentClass);
   }catch{if(sameOwner())$('home-message').textContent='新手教學還沒載入，請重新整理。';}
  }
  return out;
