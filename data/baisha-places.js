@@ -1,16 +1,19 @@
-// Coordinates on the individual square paintings, normalized to a 512-unit field.
-export const missions={
- fog:{place:'星燈霧原',object:'星燈石',task:'點亮星燈石',done:'橋邊的星燈照亮了榕根路和潮灘。',foe:[259,286],goal:[406,170]},
- bud:{place:'通梁榕根路',object:'小苗的名牌',task:'把名牌掛回苗籃',done:'名牌掛好了。榕根下的小苗長出新葉。',foe:[229,282],goal:[416,143]},
- sand:{place:'通梁潮灘',object:'小船的浮子',task:'替小船繫好浮子',done:'浮子浮上水面，小蟹終於把船拉正了。',foe:[247,316],goal:[422,128]},
- stone:{place:'石岔口',object:'回音路石',task:'把回音路石翻正',done:'路石送回三聲回音，送苗的孩子找到了岔路。',foe:[241,285],goal:[404,123]},
- sail:{place:'風旗坡',object:'風向旗',task:'把風旗轉向港口',done:'風旗順著海風展開，船上的人看見方向了。',foe:[237,301],goal:[425,136]},
- shell:{place:'後寮貝棚',object:'失聲的貝鈴',task:'掛回珍珠，敲響貝鈴',done:'珍珠碰上貝殼，棚下又響起了歌聲。',foe:[265,314],goal:[356,141]},
- whale:{place:'夢灣凹地',object:'小鯨的夢石',task:'讓夢石唱出搖籃曲',done:'小鯨聽見熟悉的旋律，安穩地睡著了。',foe:[243,293],goal:[411,166]},
- watch:{place:'瞭望岸',object:'暗礁安全旗',task:'插好安全旗',done:'海風吹開霧絲，居民循著安全旗過了岸。',foe:[249,291],goal:[426,126]},
- port:{place:'後寮候船棚',object:'候船棚的岸燈',task:'替末班船點燈',done:'岸燈亮了，靠岸的末班船回了一聲鈴。',foe:[255,303],goal:[413,150]},
- deep:{place:'白沙會合步道',object:'回信星盤',task:'轉動星盤，帶居民過潮道',done:'最後一隊居民抵達會合處。遠處露出了中屯的輪廓。',foe:[235,298],goal:[401,136]}
+import {postScenes} from './baisha-mail-story.js';
+const ground={
+ fog:{foe:[259,286],goal:[406,170]},
+ bud:{foe:[229,282],goal:[416,143]},
+ sand:{foe:[247,316],goal:[422,128]},
+ stone:{foe:[241,285],goal:[404,123]},
+ sail:{foe:[237,301],goal:[425,136]},
+ shell:{foe:[265,314],goal:[356,141]},
+ whale:{foe:[243,293],goal:[411,166]},
+ watch:{foe:[249,291],goal:[426,126]},
+ port:{foe:[255,303],goal:[413,150]},
+ deep:{foe:[235,298],goal:[401,136]}
 };
+export const missions=Object.fromEntries(Object.entries(ground).map(([id,pos])=>{
+ const s=postScenes[id];return [id,{...pos,place:s.place,object:s.thing,task:s.task,done:s.done}];
+}));
 export const startingFoot=[253,423];
 // Survey the playable clearings separately, including tidal water, roots, rock and furniture.
 const outlines={

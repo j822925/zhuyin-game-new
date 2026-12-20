@@ -20,13 +20,13 @@ export function mountShore(host,api){
    pin.enter=!/^s[12]$/.test(pin.id);pin.star=pin.name==='引路星';pin.waypoint=pin.star;
    pin.status=roadStatus(c,pin.id);
  }
- return mountWalk(host,{id:'shore',name:'白沙',w:WIDTH,h:HEIGHT,zoom:3.35,spawn,
+ return mountWalk(host,{id:'shore',name:'月沙島',w:WIDTH,h:HEIGHT,zoom:3.35,spawn,
   image:'assets/exploration/baisha-shore-v1.webp',...terrain,pins,discover:165,reach:26,actor:144/WORLD_SCALE,speed:420/WORLD_SCALE,
-  hint:api.resume?'點「繼續挑戰」，就能接著和'+api.resume.name+'戰鬥。':cleared?'點「路口」選地點，或點「下一步」聽任務。':c.stars===3?'點「星燈霧原」去找霧獸。':'在白霧邊找找發光的引路星。',blockedHint:'白霧和海水擋住了去路。試著走走亮處。'},api);
+  hint:api.resume?'點「繼續挑戰」，就能接著和'+api.resume.name+'戰鬥。':cleared?'點「路口」選地點，或點「下一步」聽任務。':c.stars===3?'點「星鹿霧原」去找妖怪。':'在白霧邊找找發光的引路星。',blockedHint:'白霧和海水擋住了去路。試著走走亮處。'},api);
 }
 export function mountMission(host,id,api){
  const shop=id==='shop',m=missions[id],c=api.chapter(),step=c.quests[id],sealed=id==='fog'?c.phase==='clear':step==='item'||step==='done';
- const name=shop?'建屋材料行':m.place,pins=[site('exit','回白沙大地圖',startingFoot,'↩')];
+ const name=shop?'建屋材料行':m.place,pins=[site('exit','回月沙島大地圖',startingFoot,'↩')];
  pins[0].enter=true;
  const active=!shop&&(id==='fog'?c.stars===3:step==='active');
  const drinksOpen=id==='fog'&&sealed;
@@ -35,16 +35,16 @@ export function mountMission(host,id,api){
  else{
   if(!sealed){
    const p=site('foe',api.opponent?.name??shoreEnemies[id].name,m.foe,'✦');
-   p.sprite=api.opponent?.image??'assets/baisha-minions/'+id+'.webp';pins.push(p);
+   p.enter=true;p.sprite=api.opponent?.image??'assets/baisha-minions/'+id+'.webp';pins.push(p);
   }
-  if(sealed)pins.push(site('goal',m.object,m.goal,'✧'));
+  if(sealed)pins.push({...site('goal',m.object,m.goal,'✧'),enter:true});
  }
  for(const p of pins)p.waypoint=p.id==='counter'||p.id==='cooler'||p.id==='goal'||p.id==='foe'&&active;
  const ok=(x,y)=>missionGround(id,x,y,!shop&&!sealed)&&(!drinksOpen||clearOfCounter(x,y));
  const path=(x,y,tx,ty)=>floorRoute({x,y},{x:tx,y:ty},512,512,8,ok).map(p=>[p.x,p.y]);
- const hint=api.opponent?(sealed?'走到'+m.object+'旁邊看看。':active?'走近'+api.opponent.name+'，找回被霧藏住的路。':'回西嶼問問守護者，看看誰認得'+api.opponent.name+'。'):
-  shop?'點材料行師傅，或走到木工櫃檯和他說話。':sealed?'走過剛才霧獸守住的地方，找找任務物件。':active?'走近攔路的霧獸，和夥伴一起封印牠。':'這裡有霧獸。西嶼的守護者可能知道原因。';
- const blockedHint=!sealed&&!shop?(api.opponent?api.opponent.name+'守著前面的路。':'這一帶的霧還很濃。霧獸守在前方。'):'這裡走不過去，試試旁邊的空地。';
+ const hint=api.opponent?(sealed?'點「'+m.object+'」看看。':active?'點「'+api.opponent.name+'」看牠的光，提同色的星燈。':'回星風島問問守護者，看看誰認得'+api.opponent.name+'。'):
+  shop?'點材料行師傅，或走到木工櫃檯和他說話。':sealed?'走過剛才妖怪守住的地方，找找任務物件。':active?'走近攔路的妖怪，和夥伴一起封印牠。':'這裡有妖怪。星風島的守護者可能知道原因。';
+ const blockedHint=!sealed&&!shop?(api.opponent?api.opponent.name+'守著前面的路。':'這一帶的霧還很濃。妖怪守在前方。'):'這裡走不過去，試試旁邊的空地。';
  return mountWalk(host,{id,name,w:512,h:512,zoom:1.6,spawn:startingFoot,image:drinksOpen?stallArt:'assets/baisha-missions/'+id+'.webp',ok,path,pins,keeper:shop,
   ...(!shop&&!sealed?{visibility:(_x,y)=>Math.max(.42,Math.min(1,.70+(y-m.foe[1]+16)/120))}:{}),discover:160,reach:27,actor:51,speed:78,hint,blockedHint},api);
 }

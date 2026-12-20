@@ -12,7 +12,7 @@ export function bridgeLandingHit(at,scale){
 }
 export function mountBridgeEntry(stage,scene,allowed,enter){
  const sign=document.createElement('button');sign.type='button';sign.className='exploration-pin baisha-bridge-sign';
- sign.setAttribute('aria-label','前往白沙');sign.textContent='前往白沙 ↗';sign.hidden=true;stage.append(sign);
+ sign.setAttribute('aria-label','前往月沙島');sign.textContent='前往月沙島 ↗';sign.hidden=true;stage.append(sign);
  function current(){const s=scene();return s?.area==='island'&&allowed()?s:null;}
  function position(){
   const s=current(),pos=s&&bridgeSignPosition(s.toScreen(BRIDGE_END.x,BRIDGE_END.y),s.toScreen(BRIDGE_RETURN.x,BRIDGE_RETURN.y),s.width,s.height);

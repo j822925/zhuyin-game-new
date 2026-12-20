@@ -60,6 +60,28 @@ const originals = batch([...builds.map(id=>basis+':'+fileFor(id)),
    ...[...Object.entries(oldWalk),...Object.entries(stride)].map(([f,rev])=>rev+':'+f),
 ]);
 const textAt=(rev,f)=>originals.get(rev+':'+f).toString('utf8').replaceAll('\r\n','\n');
+// The preview and the public island share imports, including module-scope
+// initializers esbuild keeps even when the chapter itself is disabled. Freeze
+// just the pre-mail chapter inputs for the public island and tutorial until
+// both adopt this trial. Never freeze the shared chapter save/sync module.
+const beforeMail='2d29c10c93bcbd4fac189b0f75c5f848c2fd04fd';
+const publicChapterFiles=[
+  'adventure-chapter-ui.js','adventure-chapter-post.js','adventure-chapter-map.js',
+  'adventure-chapter-model.js','adventure-chapter-questions.js',
+  'adventure-baisha-bridge-entry.js','adventure-baisha-drink-ui.js',
+  'adventure-baisha-logbook.js','adventure-baisha-logbook-ui.js','adventure-baisha-roads.js',
+  'adventure-shore-walk.js','adventure-shore-terrain.js',
+  'data/baisha-places.js','data/baisha-plaza-story.js','data/baisha-fog-errands.js',
+  'data/baisha-challenge-lines.js','data/baisha-enemies.js'
+];
+let publicChapter;
+function keepPublicChapter(api) {
+  publicChapter??=batch(publicChapterFiles.map(f=>beforeMail+':'+f));
+  api.onLoad({filter:/\.js$/},args=>{
+    const content=publicChapter.get(beforeMail+':'+rel(repo,args.path));
+    if(content)return {contents:normal(content),loader:'js',resolveDir:path.dirname(args.path)};
+  });
+}
 const exact=(s,from,to)=>{
   assert.equal(s.split(from).length,2,'Expected one source anchor: '+from);
   return s.replace(from,()=>to);
@@ -134,6 +156,7 @@ async function build(root,id,edits){
        ...(trial?{__BAISHA_JOURNEY_BUILD__:String(id.endsWith('journey'))}:{})}
   };
   const plugins=[{name:'release-routes',setup(api){
+    if(id==='play' && edits!==earlier)keepPublicChapter(api);
     if(main) {
       if(edits!==earlier)oneCatalog(api);
       api.onResolve({filter:/^\.\/data\/(?:packed-battle-frames|teacher-recordings|supplied-audio)\.js/},a=>({path:a.path,external:true}));
@@ -228,14 +251,14 @@ const hook=()=>{
 };
 const insert=String(hook).slice(String(hook).indexOf('{')+1,-1);
 const contents="import {attachTour} from './new-player-island-entry.js';\n"+src.replaceAll('switching=false;',"switching=false;document.dispatchEvent(new Event('adventure-ui-ready'));").replace(marker,insert+'\n'+marker);
-const result=await esbuild.build({absWorkingDir:root,stdin:{contents,resolveDir:root,sourcefile:'guide-scene.js'},bundle:true,minify:true,write:false,metafile:true,format:'esm',target:'safari15',define:{__BAISHA_BUILD__:'false',__BAISHA_JOURNEY_BUILD__:'false',__HOME_TURN_PREVIEW__:'false'},plugins:[{name:'shared-catalogs',setup(b){oneCatalog(b);b.onResolve({filter:/data\/(packed-battle-frames|supplied-audio|teacher-recordings)\.js\?v=[\w-]+$/},a=>({path:'./data/'+a.path.split('/').pop(),external:true}));}}]});
+const result=await esbuild.build({absWorkingDir:root,stdin:{contents,resolveDir:root,sourcefile:'guide-scene.js'},bundle:true,minify:true,write:false,metafile:true,format:'esm',target:'safari15',define:{__BAISHA_BUILD__:'false',__BAISHA_JOURNEY_BUILD__:'false',__HOME_TURN_PREVIEW__:'false'},plugins:[{name:'public-chapter',setup:keepPublicChapter},{name:'shared-catalogs',setup(b){oneCatalog(b);b.onResolve({filter:/data\/(packed-battle-frames|supplied-audio|teacher-recordings)\.js\?v=[\w-]+$/},a=>({path:'./data/'+a.path.split('/').pop(),external:true}));}}]});
 const used=Object.keys(result.metafile.inputs);
 for(const f of ['pronunciation-context.js','adventure-tutorial.js','new-player-island-entry.js','adventure-word-context.js'])assert(used.some(n=>n.startsWith(f)),f);
 const built=result.outputFiles[0].contents;
  return {data:Buffer.from(built),inputs:used};
 }
 
-async function main(){
+async function main({baishaOnly=false,apply=false}={}){
  const staged=[];
  const inspect=(name,data,inputs)=>{
   const output=Buffer.from(data);
@@ -252,6 +275,7 @@ async function main(){
   if(!matches)staged.push({name,output});
  };
  for(const id of builds){
+  if(baishaOnly && id!=='entry' && !id.startsWith('candidate-baisha-'))continue;
   const name=fileFor(id),baseResult=await build(repo,id,earlier);
   const ref=normal(originals.get(basis+':'+name));
   assert.equal(sha(baseResult.data),sha(ref),id+' baseline must match before any edits');
@@ -259,6 +283,12 @@ async function main(){
   assert(!edited.inputs.some(f=>f.startsWith('new-player-')),'pilot code may not enter '+name);
   inspect(name,edited.data,edited.inputs);
  }
+ if(!baishaOnly)await otherBundles(inspect);
+ if(apply){
+  for(const {name,output} of staged)fs.writeFileSync(path.join(repo,name),output);
+ }else assert.equal(staged.length,0,'Run with --apply to update: '+staged.map(r=>r.name).join(', '));
+}
+async function otherBundles(inspect){
  const guided=await guide();
  inspect('adventure-guide.bundle.js',guided.data,guided.inputs);
  for(const legacy of [true,false]){
@@ -275,8 +305,6 @@ async function main(){
   assert(result.outputFiles[0].contents.length<50000,name+' includes too much island code');
   inspect(name,result.outputFiles[0].contents,inputs);
  }
- if(process.argv.includes('--apply')){
-  for(const {name,output} of staged)fs.writeFileSync(path.join(repo,name),output);
- }else assert.equal(staged.length,0,'Run with --apply to update: '+staged.map(r=>r.name).join(', '));
 }
-main().catch(e=>{console.error(e.message);process.exitCode=1;});
+if(require.main===module)main({apply:process.argv.includes('--apply')}).catch(e=>{console.error(e.message);process.exitCode=1;});
+module.exports={buildBaisha:apply=>main({baishaOnly:true,apply})};

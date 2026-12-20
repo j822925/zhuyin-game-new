@@ -6,8 +6,8 @@ import {QUESTS} from './adventure-chapter-model.js';
 import {reviewQuestion,checkTone} from './adventure-baisha-readings.js';
 
 const story={
- echo:['石牌依序響起「低、低、高」。哪一面石牌要最後翻？',['低','高'],'高'],
- flags:['慢走的居民看見紅旗，現在應該怎麼做？',['停在岸上','向前跑'],'停在岸上'],
+ echo:['木匠阿公說的「巷港」，哪一種交通工具能通過？',['帆船','火車'],'帆船'],
+ flags:['哪一朵浪花是冰鏡女爵做出來的？',['一直不動的','隨風起伏的'],'一直不動的'],
  guide:['船燈亮了，安全旗也插好了。帶大家走哪裡？',['兩面旗之間','礁石外面'],'兩面旗之間']
 };
 export function guidedQuestion(){

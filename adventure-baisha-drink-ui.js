@@ -18,15 +18,15 @@ export function showDrinkShop(api,onClose){
  function close(){if(!active)return;active=false;dock.close();dock.remove();onClose();}
  function render(selected=null,message=''){
   dock.replaceChildren();const state=api.state(),head=el('header'),title=el('h2','',drinkShopName);
-  head.append(title,btn('回到星燈霧原',close));dock.append(head);
-  const balance=el('p','drink-balance','✦ 持有 '+state.stars+' 星幣');dock.append(balance);
+  head.append(title,btn('回到星鹿霧原',close));dock.append(head);
+  const balance=el('p','drink-balance','✦ 試玩餘額 '+state.stars+' 星幣');dock.append(balance);
   const status=el('p','drink-status',message||'老闆娘說：「走海邊的路口渴了吧？我今天調了兩款果飲！」');
   status.setAttribute('role','status');dock.append(status);
   const handle=(id,how)=>{
    if(!active||committing)return;committing=true;
    const result=how==='buy'?buyDrink(api.state(),id,api.save):drinkAtShop(api.state(),id,api.save);
    committing=false;if(result==='bought'||result==='used')api.changed?.();
-   const notices={bought:'買好了！'+drinks[id].name+'已放進白沙的食物背包。',used:'喝完一杯'+drinks[id].name+'了。',full:'體力和生命都滿了，留著冒險時再喝吧。',empty:'背包裡還沒有這款飲料。',capacity:'這款飲料的背包格已滿。',insufficient:'星幣不夠，這次沒有扣款。','save-failed':'暫時沒存好。星幣和飲料都沒有變動。'};
+   const notices={bought:'買好了！'+drinks[id].name+'已放進月沙島的食物背包。',used:'喝完一杯'+drinks[id].name+'了。',full:'體力和生命都滿了，留著冒險時再喝吧。',empty:'背包裡還沒有這款飲料。',capacity:'這款飲料的背包格已滿。',insufficient:'星幣不夠，這次沒有扣款。','save-failed':'暫時沒存好。星幣和飲料都沒有變動。'};
    render(null,notices[result]||'這次沒有買到飲料。');
   };
   if(selected){
@@ -41,7 +41,7 @@ export function showDrinkShop(api,onClose){
    if(count){const sip=btn('現在喝一杯',()=>handle(id,'drink'));sip.setAttribute('aria-label','現在喝'+d.name);const nutrition={...state.life.nutrition};decayEnergy(nutrition);sip.disabled=foodIsFull({...foodVitals(state),energy:nutrition.energy});card.append(sip);}
    list.append(card);
   }
-  dock.append(el('p','drink-help',state.stars<8?'買一杯需要 8 星幣。也可以先看看，再回來買。':'買好可以帶走。白沙戰鬥時點「食物」就能喝，每杯用掉一次攻擊機會。'));
+  dock.append(el('p','drink-help',state.stars<8?'買一杯需要 8 星幣。也可以先看看，再回來買。':'買好可以帶走。月沙島戰鬥時點「食物」就能喝，每杯用掉一次攻擊機會。'));
   (message?head.querySelector('button'):list.querySelector('button:not(:disabled)')||head.querySelector('button')).focus({preventScroll:true});
  }
  dock.oncancel=e=>{e.preventDefault();close();};dock.onkeydown=e=>e.stopPropagation();document.body.append(dock);dock.showModal();render();return {close};

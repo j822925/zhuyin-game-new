@@ -1,0 +1,78 @@
+/* Scoped to the signed-in Baisha candidates. */
+body:not(.on-painted-island) .post-ground-letter,.post-ground-letter[hidden]{display:none!important}
+#map-stage .post-ground-letter{position:absolute;transform:translate(-50%,-25%);z-index:18;min-height:43px;padding:5px 9px;white-space:nowrap;border-radius:14px;color:#4f3416;background:#fff7da;border:2px solid #d2aa62;box-shadow:0 2px 8px #5137145e,0 0 12px #fff8b7;font:700 16px system-ui;touch-action:manipulation;cursor:pointer}
+#baisha-adventure[open][data-page=post],
+#baisha-adventure[open][data-page=puzzle],
+#baisha-adventure[open][data-page=film]{
+ position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;padding:0;overflow:hidden;border:0;border-radius:0;background:#163b43;color:#fff6d8
+}
+#baisha-adventure:is([data-page=post],[data-page=puzzle],[data-page=film])>header{background:#123d43;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));gap:6px;min-height:52px;box-sizing:border-box;z-index:2;border-bottom:1px solid #ffe3a057}
+#baisha-adventure:is([data-page=post],[data-page=puzzle],[data-page=film])>header h2{font:800 clamp(17px,2.7vw,28px)/1.28 system-ui;flex:1}
+#baisha-adventure:is([data-page=post],[data-page=puzzle],[data-page=film])>.bs-body{display:block;position:relative;min-height:0;flex:1 1 0;padding:0;overflow:hidden;width:100%;background:#163b43}
+#baisha-adventure:is([data-page=post],[data-page=film]) button,
+#baisha-adventure[data-page=puzzle]>header button,
+#baisha-adventure[open][data-page=map]>header button.post-btn{font:700 clamp(16px,1.7vw,21px)/1.4 system-ui;min-height:45px;padding:7px 14px;touch-action:manipulation;margin:0;border:1.5px solid #c8af71;border-radius:13px;background:#fff8e4;color:#193e42;box-shadow:0 2px 2px #101e2720;cursor:pointer}
+#baisha-adventure[open] button.post-primary{color:#fff9df;background:#1c5a51;border-color:#246254}
+#baisha-adventure[open] button:disabled{cursor:default}
+#baisha-adventure .post-scene{height:100%;box-sizing:border-box;display:flex;flex-direction:column;background-position:center;background-size:cover}
+#baisha-adventure .post-art{flex:1 1 0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(#0a26332b,transparent 18%,transparent 80%,#151d2120)}
+#baisha-adventure .post-talk{flex:0 0 auto}
+#baisha-adventure .post-artwork{height:86%;width:72%;object-fit:contain;filter:drop-shadow(0px 10px 6px #001b2b44)}
+#baisha-adventure .post-crest{position:absolute;top:12px;left:12px;padding:6px 13px;background:#fff8e3ed;border:1px solid #c1a462;border-radius:16px;color:#153e45;box-shadow:0 4px 13px #16212529}
+#baisha-adventure .post-talk{margin:0 auto max(12px,env(safe-area-inset-bottom));width:min(94%,1040px);background:#fff9eaf7;color:#143838;box-shadow:0 5px 26px #001f2f55;border:2px solid #dfc07f;border-radius:22px;box-sizing:border-box;padding:12px 22px 16px;max-height:57%;overflow:auto;overscroll-behavior:contain}
+#baisha-adventure .post-speech-line{display:flex;align-items:center;gap:12px;color:#316156;font-size:clamp(18px,2vw,24px)}
+#baisha-adventure .post-speech-line button{margin-left:auto;padding:3px 13px;min-height:39px;font-size:16px}
+#baisha-adventure .post-no{font:700 15px system-ui;color:#786242}
+#baisha-adventure .post-words{font:600 clamp(19px,2.1vw,26px)/1.58 system-ui;letter-spacing:.02em;margin:5px 0 12px}
+#baisha-adventure .post-actions{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#baisha-adventure .post-actions button:first-child:not(.post-primary){margin-right:auto}
+#baisha-adventure .post-cinema{position:absolute;inset:0;background:#061519;display:grid;grid-template-rows:minmax(0,1fr) auto}
+#baisha-adventure .post-cinema video{width:100%;height:100%;object-fit:contain;min-height:0}
+#baisha-adventure .post-video-controls{padding:8px 4px max(9px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+#baisha-adventure .post-status{position:absolute;inset:40% 10% auto;font-size:21px;text-align:center}
+#baisha-adventure .post-scroll{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;background:linear-gradient(155deg,#f5e9c7,#fbf7ec 43%,#d5ece2);color:#173e3d}
+#baisha-adventure .post-sheet{max-width:1000px;margin:auto;padding:20px clamp(14px,3vw,36px) 46px}
+#baisha-adventure .post-sheet h3{font-size:clamp(21px,3.4vw,29px);margin:0 0 9px;line-height:1.45}
+#baisha-adventure .post-sheet p{font:600 clamp(16px,2vw,20px)/1.6 system-ui;margin:6px 0 12px}
+#baisha-adventure .post-sheet small{font:600 16px/1.5 system-ui;color:#45645a}
+#baisha-adventure .post-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin:14px 0}
+#baisha-adventure .post-grid>button{position:relative;display:flex;align-items:center;justify-content:start;text-align:left;gap:12px;padding:12px;min-height:66px;background:#fffdf5;box-shadow:0 4px 9px #123f4210}
+#baisha-adventure .post-grid>button[aria-pressed=true]{border-color:#135c55;box-shadow:inset 0 0 0 2px #15574d;background:#e5f4e6}
+#baisha-adventure .post-grid>button img{width:65px;height:78px;object-fit:contain;flex-shrink:0}
+#baisha-adventure .post-grid>button:disabled{opacity:.82;filter:grayscale(1)}
+#baisha-adventure .post-grid strong{display:block;font-size:19px}
+#baisha-adventure .post-grid small{display:block;font:600 15px/1.44 system-ui}
+#baisha-adventure .post-sheet .post-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 16px}
+#baisha-adventure .post-sheet .post-tools button{font-size:17px}
+#baisha-adventure .post-next{background:#194a49;color:#fff7dc;border-radius:19px;padding:16px 19px;border:1px solid #ba9d5f}
+#baisha-adventure .post-next button{margin-right:8px;margin-top:6px}
+#baisha-adventure .post-sheet .post-progress{color:#346459;font-size:16px;font-weight:700;margin-bottom:9px}
+#baisha-adventure .post-sheet .post-label{letter-spacing:2px;font-weight:800;margin:15px 0 5px;color:#90612d}
+#baisha-adventure .post-clips>button{font-size:16px}
+#baisha-adventure[open][data-page=map]>header .post-btn{pointer-events:auto}
+#baisha-adventure[open][data-page=map]>header h2{margin-right:auto}
+#baisha-adventure[open][data-page=map]>header button.post-btn{padding:5px 10px;font-size:17px}
+#baisha-adventure .post-room{background-position:50% 33%}
+#baisha-adventure .bs-site[data-post-foe]{box-shadow:0 0 0 2px #fff,0 0 18px 7px var(--post-light)}
+#baisha-adventure[open][data-page=post] button:focus-visible{outline:3px solid #eeaa48;outline-offset:2px}
+@media(max-width:580px),(max-height:520px){
+ #baisha-adventure .post-talk{padding:9px 12px;border-radius:15px;margin-bottom:5px;max-height:64%}
+ #baisha-adventure .post-words{font-size:18px;margin:3px 0 6px}
+ #baisha-adventure:is([data-page=post],[data-page=film]) button,#baisha-adventure[data-page=puzzle]>header button,#baisha-adventure[open][data-page=map]>header button.post-btn{padding:5px 8px;font-size:15px;min-height:40px}
+ #baisha-adventure[open][data-page=map]>header h2{font-size:17px;white-space:nowrap;padding:6px 7px}
+ #baisha-adventure .post-actions{gap:6px}
+ #baisha-adventure .post-crest{top:5px;left:6px;font-size:14px}
+ #baisha-adventure .post-artwork{height:73%;align-self:end}
+}
+@media(max-width:480px){
+ #baisha-adventure[open][data-page=map]>header{gap:4px;align-items:center}
+ #baisha-adventure[open][data-page=map]>header button.post-btn{font-size:15px;padding:4px 7px}
+ #baisha-adventure .post-room{background-position:62% 42%}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #baisha-adventure .post-scene{flex-direction:row;align-items:stretch}
+ #baisha-adventure .post-art{width:38%;height:100%}
+ #baisha-adventure .post-talk{width:56%;max-height:96%;margin:auto 10px auto 0}
+ #baisha-adventure .post-crest{top:auto;bottom:7px}
+ #baisha-adventure .post-room{background-position:62% 40%}
+}

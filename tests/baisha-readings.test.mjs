@@ -65,7 +65,7 @@ test('舊題接續重算字音，舊聲調題缺少重字位置時待核',()=>{
   assert.throws(()=>reviewSavedQuestion({prompt:'聽「爸爸」，「爸」是第幾聲？',answer:'4',audio:'x'}),/待核/);
 });
 test('白沙情境題、引路星與重字聲調題',async()=>{
-  for(const [id,answer] of [['stone','高'],['watch','停在岸上'],['deep','兩面旗之間']]){
+  for(const [id,answer] of [['stone','帆船'],['watch','一直不動的'],['deep','兩面旗之間']]){
     const q=await nextQuestion(id);assert.ok(q.choices.includes(answer));assert.equal(q.answer,answer);
   }
   const guide=guidedQuestion();assert.ok(guide.choices.includes(guide.answer));

@@ -1,3 +1,4 @@
+import {LAMPS} from './adventure-baisha-lamps.js';
 import {advanceWalkPhase} from './adventure-animation.js';
 import {drawPartyMember,partyWalkFrame} from './adventure-party-art.js';
 import {createFootTrail} from './adventure-travel-party.js';
@@ -48,7 +49,7 @@ export function mountWalk(host,scene,api){
    e.preventDefault();handled=performance.now();choose(p);
   };
   const label=document.createElement('small');label.textContent=p.name;b.append(label);world.append(b);
-  let picture;if(p.sprite){picture=new Image();picture.src=p.sprite;}return {...p,button:b,picture};
+  let picture;if(p.sprite){b.dataset.postFoe=scene.id;b.style.setProperty("--post-light",LAMPS[scene.id].hue);picture=new Image();picture.src=p.sprite;}return {...p,button:b,picture};
  });
  const counter=scene.keeper&&pins.find(p=>p.id==='counter');
  const waypoints=pins.filter(p=>p.waypoint);
@@ -56,7 +57,7 @@ export function mountWalk(host,scene,api){
  let listed=[],hideRoads;
  if(scene.id==='shore'){
   const nav=document.createElement('nav'),list=document.createElement('div');
-  nav.className='bs-road-list';nav.setAttribute('aria-label','已開放的白沙路口');list.hidden=true;
+  nav.className='bs-road-list';nav.setAttribute('aria-label','已開放的月沙島路口');list.hidden=true;
   const roads=pins.filter(p=>p.enter&&!p.star&&(!scene.visibility||scene.visibility(...p.xy)>.46));
   const expand=open=>{list.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
   listed=roads.map(p=>p.id);hideRoads=()=>expand(false);
@@ -75,7 +76,7 @@ export function mountWalk(host,scene,api){
    const link=button(p.name,'',()=>{expand(false);choose(p);});
    if(p.status){
     const badge=document.createElement('small');badge.textContent=p.status;
-    badge.classList.toggle('pending',['接著打','找霧獸','找物品'].includes(p.status));link.append(badge);
+    badge.classList.toggle('pending',['接著打','找妖怪','幫忙'].includes(p.status));link.append(badge);
    }
    link.setAttribute('aria-label','路口：'+p.name);list.append(link);
   }
@@ -186,7 +187,7 @@ export function mountWalk(host,scene,api){
     const size=actor*1.62,ratio=pin.picture.naturalWidth/pin.picture.naturalHeight;
     const bob=reduced?0:Math.sin(t*.002)*1.5,w=size*ratio;
     pin.bounds={left:x-w/2,right:x+w/2,top:y-size+bob,bottom:y+bob};
-    ctx.drawImage(pin.picture,pin.bounds.left,pin.bounds.top,w,size);
+    ctx.save();ctx.shadowColor=LAMPS[scene.id].hue;ctx.shadowBlur=13;ctx.drawImage(pin.picture,pin.bounds.left,pin.bounds.top,w,size);ctx.restore();
    }});
   }
   for(const thing of walkers.sort((a,b)=>a.y-b.y))thing.draw();

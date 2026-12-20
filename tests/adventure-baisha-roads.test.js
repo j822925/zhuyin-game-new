@@ -41,7 +41,7 @@ test('the guide counts the stars without granting access to a later challenge',(
  }
  const guide=roadGuide(c,name);
  assert.deepEqual(guide.routes,['fog']);assert.match(guide.message,/霧森鹿王/);
- assert.equal(roadStatus(c,'fog'),'找霧獸');
+ assert.equal(roadStatus(c,'fog'),'找妖怪');
 });
 
 test('the two unlocked paths name the right guardians before accepting a mission',()=>{
@@ -57,9 +57,9 @@ test('every errand distinguishes the fight, delivery and completion without chan
    assert(chapterEvent(c,'return'));assert(chapterEvent(c,'quest',id));assert(chapterEvent(c,'cross'));
    const guide=roadGuide(c,name);
    assert.deepEqual(guide.routes,[id]);assert(guide.routes.every(x=>openRoads(c).includes(x)));
-   assert(guide.message.includes(name(id)));assert.equal(roadStatus(c,id),'找霧獸');
+   assert(guide.message.includes(name(id)));assert.equal(roadStatus(c,id),'找妖怪');
    c.quests[id]='item';assert(roadGuide(c,name).message.includes(missions[id].object));
-   assert.equal(roadStatus(c,id),'找物品');assert(chapterEvent(c,'deliver',id));assert.equal(roadStatus(c,id),'已完成');
+   assert.equal(roadStatus(c,id),'幫忙');assert(chapterEvent(c,'deliver',id));assert.equal(roadStatus(c,id),'已完成');
  }
  const end=roadGuide(c,name);
  assert.deepEqual(end.routes,[]);assert(!end.west);assert.match(end.message,/霧都散了/);
@@ -68,7 +68,7 @@ test('every errand distinguishes the fight, delivery and completion without chan
 test('two parallel tasks offer only the two correct destinations',()=>{
  const c=cleared();c.quests={bud:'item',sand:'active'};
  const before=structuredClone(c),g=roadGuide(c,name);
- assert.deepEqual(g.routes,['bud','sand']);assert.match(g.message,/小苗的名牌/);assert(g.message.includes(name('sand')));
+ assert.deepEqual(g.routes,['bud','sand']);assert.match(g.message,/榕樹下的盆栽/);assert(g.message.includes(name('sand')));
  assert(!g.message.includes(name('bud')));assert.deepEqual(c,before);
 });
 

@@ -23,7 +23,7 @@ test('the book follows the playable chapter, ignoring earlier gallery trophies',
  assert.equal(book(c,'fog').first.id,'bud');
  assert.match(book(c).pages[2].hint,/暖沙灣找耀沙守衛/);
  assert.equal(book(c).pages[3].stage,'locked');
- assert.match(book(c).pages[3].hint,/通梁榕根路/);
+ assert.match(book(c).pages[3].hint,/榕芽小徑/);
 });
 
 test('paused combat, object pickup and unlocked errands have different next steps',()=>{
@@ -33,7 +33,7 @@ test('paused combat, object pickup and unlocked errands have different next step
  assert.equal(book(c).first.id,'sand');
  c.battle=null;
  assert.equal(book(c).first.id,'bud');
- assert.match(book(c).first.hint,/小苗的名牌/);
+ assert.match(book(c).first.hint,/榕樹下的盆栽/);
  assert.equal(book(c).done,1);
  assert.equal(book(c).sealed,2);
  assert.equal(book(c,'sand').first.id,'sand');
@@ -43,7 +43,7 @@ test('paused combat, object pickup and unlocked errands have different next step
  c.quests={bud:'done',sand:'done',stone:'active',sail:'done',shell:'item'};
  assert.equal(book(c).pages[8].stage,'full');
  assert.equal(book(c).pages[9].stage,'locked');
- assert.match(book(c).pages[9].hint,/後寮貝棚.*瞭望岸.*後寮候船棚/);
+ assert.match(book(c).pages[9].hint,/貝鈴亭.*雙旗海岸.*暖燈碼頭/);
 });
 
 test('the last errand needs all three branches and reading the book never grants it',()=>{
@@ -97,7 +97,7 @@ test('records and exports stay separate by player and journey without question o
  const csv=practiceCSV(book(shore()).pages,log.snapshot().rows);
  assert.equal(csv.charCodeAt(0),0xfeff);
  assert.equal(csv.trim().split('\r\n').length,11);
- assert.match(csv,/通梁榕根路,可接任務,1,1,0,1,1,100%,1.2,30/);
+ assert.match(csv,/榕芽小徑,可接任務,1,1,0,1,1,100%,1.2,30/);
  assert.doesNotMatch(csv,/test-round/);
  assert.doesNotMatch(csv+data.get(key),/secret|sensitive|test-owner/);
 });
