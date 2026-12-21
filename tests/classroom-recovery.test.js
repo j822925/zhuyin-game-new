@@ -22,7 +22,7 @@ test('classroom transports only retry one outstanding answer and leave no idle t
  assert.equal(sent.length,1);assert.equal(timers.size,1);
  ws.readyState=1;advance(1000);assert.deepEqual(sent.map(s=>s.id),[id,id]);
  for(let i=0;i<10;i++)cmd.state(state);
- assert.equal(writes.length,1);
+ assert.equal(writes.length,2); // Both attempts count across a reload.
  cmd.receive({type:'ack',id});advance(3000);
  assert.equal(sent.at(-1).kind,'sync');
  state.mine.answer='ㄚ';cmd.state(state);
@@ -36,6 +36,20 @@ test('classroom restores a pending receipt for this room only and drops it on th
  retry.restore('sample');retry.state(state);
  assert.equal(retry.answer().id,id);assert.equal(sent.at(-1).id,id);
  state.index++;retry.state(state);assert.equal(retry.answer(),undefined);assert.equal(timers.size,0);
+});
+test('a lost receipt never causes unlimited sends or syncs after restore',t=>{
+ const r=room(t),cmd=r.create();cmd.start();cmd.submit('answer',{value:'ㄚ'});
+ for(let i=0;i<20;i++)r.advance(1000);
+ assert.deepEqual(r.sent.map(s=>s.kind),['answer','answer','sync']);
+ assert.equal(r.timers.size,0);assert.equal(r.errors[0].message,'receipt_missing');
+ const next=r.create();next.start();next.restore('sample');next.state(r.state);
+ for(let i=0;i<50;i++)r.advance(1000);
+ assert.equal(r.sent.length,3);
+});
+test('a receipt without the broadcast is queried only once',t=>{
+ const r=room(t),cmd=r.create();cmd.start();const id=cmd.submit('answer',{value:'ㄚ'});
+ for(let i=0;i<20;i++){cmd.receive({type:'ack',id});r.advance(1000);}
+ assert.deepEqual(r.sent.map(s=>s.kind),['answer','sync']);assert.equal(r.timers.size,0);
 });
 test('the countdown wakes at second boundaries and stops while hidden or after the deadline',t=>{
  let now=10000,plan=null,writes=0,text='';

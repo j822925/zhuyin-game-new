@@ -3,3 +3,32 @@
 .activity-list{display:grid;gap:20px;margin:24px 0}.activity-join{width:100%;min-height:96px;font-size:28px;text-align:left}
 .classroom-reward{background:radial-gradient(ellipse at center,#fff1b5,#fffdf5);border:3px solid #e2bf74;border-radius:28px;padding:24px;margin:20px auto;max-width:680px}.classroom-reward>div{font-size:clamp(36px,9vw,70px);letter-spacing:5px;animation:reward-glow 1.8s ease-in-out infinite}.classroom-reward h2{color:#926322;font-size:clamp(28px,5vw,40px)}.classroom-reward p{font-size:18px}#controls .primary{font-size:24px;min-height:68px}@keyframes reward-glow{50%{filter:drop-shadow(0 0 10px #f0c557);transform:translateY(-4px)}}@media(prefers-reduced-motion:reduce){.classroom-reward>div{animation:none}}
 .classroom-active .choices.locked button{opacity:.45;filter:grayscale(.8);box-shadow:none}.classroom-active #feedback:not(:empty){padding:14px;border-radius:16px;background:#fff0be;line-height:1.5}.classroom-active #controls button:first-child{font-size:24px;min-height:64px}
+#subject{max-width:880px;margin:0 auto;text-align:center}
+.subject-prompt{display:flex;align-items:center;justify-content:center;gap:.18em;flex-wrap:wrap;line-height:1.2;font-weight:800;font-size:clamp(38px,6.8vh,72px);margin:6px 0 12px}
+.subject-prompt mark{display:inline-flex;gap:.18em;align-items:center;justify-content:center;padding:2px 10px;color:#673313;background:#fff0b5;border:3px solid #dfa740;border-radius:14px}
+.subject-prompt small{font-size:.62em}
+#subject output{display:block;font-weight:bold;font-size:24px;line-height:1.3;margin:0 0 7px;color:#476151}
+#subject .desk{display:grid;gap:6px;margin:auto}
+#subject .math{grid-template-columns:repeat(5,minmax(0,1fr));max-width:510px}
+#subject .read{grid-template-columns:repeat(10,minmax(0,1fr))}
+#subject .write{display:block;width:min(100%,42vh,420px);min-width:190px}
+#subject button,.lesson-grid label{padding:5px 8px;min-width:0;min-height:48px;line-height:1.14;font-size:clamp(19px,3.3vh,30px);border-radius:12px;touch-action:manipulation;box-shadow:0 2px #9db191}
+#subject .math button{min-height:64px;font-size:32px}
+#subject .tones,#subject .subject-actions{display:flex;gap:8px;justify-content:center;margin:10px auto;flex-wrap:wrap}
+#subject .tones button{font-size:28px;min-width:13%;background:#f3eafb;color:#593f76;border-color:#b69acf}
+#subject .tones button:first-child{font-size:18px}
+#subject .tones button[aria-pressed=true]{background:#594477;color:white}
+#subject .subject-actions button{font-size:20px;padding:8px 14px}
+#subject-submit{background:#1e755e;color:white;border-color:#196550}
+.lesson-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.lesson-grid label{font-size:18px;display:flex;align-items:center;gap:10px;background:#f5f6e8}
+.lesson-grid input{width:24px;height:24px}
+.classroom-active #controls:empty,.classroom-active #feedback:empty,.classroom-active #choices:empty,.classroom-active #timer:empty,.classroom-active .island-page-context{display:none}
+.classroom-active:has(#subject:not([hidden])) .room-top{display:none}
+.classroom-active:has(#subject:not([hidden])) :is(#phase-title,#progress,#timer){text-align:center;margin:3px auto;line-height:1.25}
+.classroom-active:has(#subject:not([hidden])) header{padding-block:9px}
+.classroom-active:has(#subject:not([hidden])) #timer{font-size:24px}
+.classroom-active #controls button.primary{min-height:52px}
+#reconnect{display:block;margin:auto;background:#ffe5a1}
+@media(max-width:660px){#subject .read{grid-template-columns:repeat(7,minmax(0,1fr))}#subject .subject-actions button{padding:5px 9px;font-size:17px}#subject .tones button{padding:3px;min-width:15%}#subject .desk button{padding:3px}}
+@media(max-height:740px) and (min-width:700px){#subject button{min-height:43px}.classroom-active:has(#subject:not([hidden])) #progress{font-size:15px}.classroom-active:has(#subject:not([hidden])) .home{min-height:40px;padding:6px 14px}}
