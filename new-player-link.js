@@ -1,7 +1,7 @@
-import {createTrial,entrances,nextLesson,lessons,firstMove,destination,guideAccess} from './new-player-model.js?v=20261220-welcome1';
-import {spotlight,showReward,ready} from './new-player-ui.js?v=20261220-welcome1';
-import {guideFarm} from './new-player-farm.js?v=20261220-welcome1';
-import {duelPractice} from './new-player-duel.js?v=20261220-welcome1';
+import {createTrial,entrances,nextLesson,lessons,firstMove,destination,guideAccess,guideRequested} from './new-player-model.js?v=20261221-entry1';
+import {spotlight,showReward,ready} from './new-player-ui.js?v=20261221-entry1';
+import {guideFarm} from './new-player-farm.js?v=20261221-entry1';
+import {duelPractice} from './new-player-duel.js?v=20261221-entry1';
 import {journeyProgress} from './new-player-route.js?v=20261220-guidepath3';
 
 // A normal lesson stays live unless the learner enters the guided experience.
@@ -12,10 +12,21 @@ export function offerGuide(sameOwner,media,stopHelp,profile,classId){
  if(!plaza||!sameOwner()||!access)return;
  const trial=createTrial(localStorage,sessionStorage,sameOwner,access.space);
  const css=document.createElement('link');
- css.rel='stylesheet';css.href='./new-player.css?v=20261220-welcome1';
+ css.rel='stylesheet';css.href='./new-player.css?v=20261221-entry1';
  const controls=document.createElement('div');controls.id='new-player-home';controls.hidden=true;
- controls.innerHTML='<button type="button" id="np-toggle"></button><button type="button" id="np-reset">重來</button>';
- const toggle=controls.firstElementChild,reset=controls.lastElementChild;
+ controls.innerHTML='<button type="button" id="np-toggle"></button>';
+ const toggle=controls.firstElementChild;
+ const parents=$('.top-actions a[href*="parents.html"]');
+ const gear=document.createElement('button');
+ gear.type='button';gear.id='np-gear';gear.className='icon-button';gear.textContent='⚙';
+ gear.title='設定';gear.setAttribute('aria-label','設定');gear.setAttribute('aria-haspopup','dialog');
+ const menu=document.createElement('dialog');menu.id='np-settings';
+ menu.setAttribute('aria-labelledby','np-settings-title');
+ menu.innerHTML='<header><h2 id="np-settings-title">設定</h2><button type="button" aria-label="關閉設定">×</button></header>'+
+  '<button type="button" id="np-menu-start"></button><button type="button" id="np-reset">從頭開始新手教學</button>';
+ const start=menu.querySelector('#np-menu-start'),reset=menu.querySelector('#np-reset');
+ const family=document.createElement('a');family.textContent='親子專區　›';
+ if(parents){family.href=parents.href;menu.append(family);}
  const balance=document.createElement('span');balance.id='np-balance';balance.hidden=true;
  $('#open-collection')?.before(balance);
  function refreshBalance(){
@@ -32,16 +43,21 @@ export function offerGuide(sameOwner,media,stopHelp,profile,classId){
  let gate;
  let preferred=lessons.some(x=>x.id===focus)?focus:null;
  const finished=()=>journeyProgress(trial.disk).has('done');
- const requested=url.searchParams.get('startGuide')==='1'||!!farm;
- if(requested||preferred){
+ const requested=guideRequested(trial,url.searchParams,farm);
+ if(requested||preferred||url.searchParams.has('resumeGuide')||url.searchParams.has('startGuide')){
   if(requested&&!finished())trial.disk.removeItem('paused');
   url.searchParams.delete('startGuide');
+  url.searchParams.delete('resumeGuide');
   if(!farm){url.searchParams.delete('guideFocus');url.searchParams.delete('guideFarm');}
   history.replaceState(null,'',url);
  }
  const started=()=>trial.disk.getItem('started')==='1'||trial.claimed().length>0;
- let paused=finished()||trial.disk.getItem('paused')==='1'||(!access.first&&!requested&&!started());
- if(!paused)trial.disk.setItem('started','1');
+ let paused=finished()||!requested;
+ function rememberActivity(){
+  if(paused)trial.session.removeItem('guiding');
+  else{trial.session.setItem('guiding','1');trial.disk.setItem('started','1');}
+ }
+ rememberActivity();
  let round=null,ended=false,disposed=false,quiet=false,dismissed=false;
  const valid=()=>!disposed&&trial.current();
  const active=()=>valid()&&!paused;
@@ -78,17 +94,19 @@ export function offerGuide(sameOwner,media,stopHelp,profile,classId){
  }
  function paint(){
   refreshBalance();
-  const label=finished()?'重看新手教學':!started()?'新手教學':paused?'繼續教學':'暫停教學';
-  toggle.textContent=label+(started()&&!finished()?'　'+trial.claimed().length+' / 6':'');
-  toggle.setAttribute('aria-label',label);
+  // Outside an active lesson the plaza has no guide launch target, even
+  // on a different tablet that has never seen this learner's progress.
+  controls.hidden=!active();
+  toggle.textContent='暫停教學　'+trial.claimed().length+' / 6';
+  toggle.setAttribute('aria-label','暫停教學');
+  start.textContent=finished()?'重新開啟新手教學':!started()?'開啟新手教學':paused?'繼續新手教學':'暫停新手教學';
   reset.hidden=!started()||finished();
-  controls.classList.toggle('np-idle',paused);
-  controls.hidden=false;
  }
  function setPaused(value){
   paused=value;
   if(paused)trial.disk.setItem('paused','1');
-  else{trial.disk.setItem('started','1');trial.disk.removeItem('paused');}
+  else trial.disk.removeItem('paused');
+  rememberActivity();
   paint();light.queue();
  }
  const light=spotlight(choose,()=>{if(round){dismissed=true;quiet=true;light.queue();}else setPaused(true);},{valid:active,media,stopHelp});
@@ -154,10 +172,17 @@ export function offerGuide(sameOwner,media,stopHelp,profile,classId){
  }
  function check(){
   if(!valid()){dispose();return;}
-  if(finished()||trial.disk.getItem('paused')==='1')paused=true;
+  if(finished()||trial.disk.getItem('paused')==='1'||trial.session.getItem('guiding')!=='1'){
+   paused=true;
+   trial.session.removeItem('guiding');
+  }
   paint();light.queue();
  }
  function dispose(){
+  if(disposed)return;
+  menu.remove();
+  if(parents)gear.replaceWith(parents);else gear.remove();
+  trial.session.removeItem('guiding');
   duel?.dispose();
   gate?.remove();
   if(gate)$('#back-home').textContent=originalBack;
@@ -165,14 +190,33 @@ export function offerGuide(sameOwner,media,stopHelp,profile,classId){
   window.removeEventListener('click',intercept,true);window.removeEventListener('pageshow',check);
   window.removeEventListener('storage',check);
  }
- reset.onclick=()=>{prompt.returnValue='';prompt.showModal();};
- toggle.onclick=()=>{if(finished())reset.onclick();else setPaused(!paused);};
+ gear.onclick=()=>{
+  if(!valid()){dispose();return;}
+  paint();
+  start.hidden=!ready(plaza);
+  if(start.hidden)reset.hidden=true;
+  menu.showModal();light.queue();
+ };
+ menu.querySelector('header button').onclick=()=>menu.close();
+ menu.onclose=light.queue;
+ reset.onclick=()=>{
+  menu.close();
+  if(!valid()||!ready(plaza))return;
+  prompt.returnValue='';prompt.showModal();
+ };
+ toggle.onclick=()=>setPaused(true);
+ start.onclick=()=>{
+  if(!valid()||!ready(plaza)){menu.close();return;}
+  if(finished()){reset.onclick();return;}
+  menu.close();setPaused(!paused);
+ };
  prompt.onclose=()=>{
   if(prompt.returnValue!=='reset'||!valid()||!trial.reset())return;
   const url=new URL(destination());url.searchParams.set('startGuide','1');location.replace(url);
  };
  (plaza.querySelector('.setup')||plaza.firstElementChild).after(controls);
- document.body.append(prompt);
+ document.body.append(menu,prompt);
+ if(parents)parents.replaceWith(gear);else $('.top-actions').append(gear);
  css.onload=()=>{if(valid()){paint();light.queue();}};
  document.head.append(css);
  window.addEventListener('click',intercept,true);window.addEventListener('pageshow',check);

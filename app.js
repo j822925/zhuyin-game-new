@@ -30,7 +30,7 @@ import {MONSTERS} from './data/monsters.js?v=20261004-villains1';
 import {setupMonsterCollection,startDemoMonster,creditDemoMonster,showMonsterReward} from './monster-cards-ui.js?v=20261123-starenvoys1';
 import {createOpponent,createBattle,updateOpponent} from './character-battle.js?v=20261127-defeat1';
 const API='https://zhuyin-api.j822925.workers.dev/api';
-const demo=new URLSearchParams(location.search).get('demo')==='1';
+const demo=new URLSearchParams(location.search).get('demo')==='1'&&(location.hostname!=='j822925.github.io'||window.schoolTeacherPreview===true);
 const names={single:'聲音森林',spelling:'拼音工坊'};
 const $=id=>document.getElementById(id);
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -81,7 +81,7 @@ async function postJSON(payload){
    if(!out.error||out.error==='authentication_required')clearGuide();
    return out;
   }
-  try{const {offerGuide}=await import('./new-player-link.js?v=20261220-welcome1');
+  try{const {offerGuide}=await import('./new-player-link.js?v=20261221-entry1');
    if(sameOwner()&&!guide)guide=offerGuide(sameOwner,[audio,reviewAudio],()=>voiceHelp.stop(),out,currentClass);
   }catch{if(sameOwner())$('home-message').textContent='新手教學還沒載入，請重新整理。';}
  }
@@ -154,7 +154,14 @@ async function load(){
  try{
   const source=demo?{version:2,symbols:({fo2:['ㄈ','ㄛ'],lve4:['ㄌ','ㄩㄝ']})[new URLSearchParams(location.search).get('lesson')]||['ㄅ','ㄆ','ㄇ','ㄉ','ㄧ','ㄠ'],compounds:[],seats:Array.from({length:15},(_,i)=>String(i+1)),questions:10,spellingApproved:true}:await configClient.get({api:'config'});
   if(version!==loadVersion)return;
+  // The old array format invents 01–20. Never offer those placeholders for a live login.
+  if(!demo&&(!Array.isArray(source?.seats)||source.authRequired!==true||!(source.version>=2)))throw Error('invalid_class_config');
   const nextConfig=normalizeConfig(source);
+  // Grade two still has genuine short IDs on its own authenticated roster.
+  if(!demo&&currentClass==='main'){
+   nextConfig.seats=nextConfig.seats.filter(seat=>/^\d{6}$/.test(seat));
+   if(source.seats.length&&!nextConfig.seats.length)throw Error('invalid_class_roster');
+  }
   if(!demo)$('home').dataset.readingEnabled=String(source?.readingWrites===true);
   config=nextConfig;refreshHome();if(config.legacy)$('home-message').textContent='老師提醒：目前連接舊版後台。正式記錄前，請先更新後台；現在仍可讀取已教注音。';
   const restored=auth.currentSeat();if(restored&&!config.seats.includes(restored))auth.forgetAll();

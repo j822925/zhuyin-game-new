@@ -25,10 +25,22 @@ export function firstMove({id,index,locked,initial,final,selected={},audioReady,
 export function destination(id,base=location.href){
  const inline=!id||id==='single'||id==='spelling';
  const url=new URL(inline?'index.html':'new-player.html',base);
- url.searchParams.set('class','main');url.searchParams.set('v','20261220-welcome1');
+ url.searchParams.set('class','main');url.searchParams.set('v','20261221-entry1');
  if(!inline){url.searchParams.set('lesson',id);url.searchParams.set('demo','1');}
  if(inline&&id)url.searchParams.set('guideFocus',id);
  return url.href;
+}
+// Persist accomplishments on this device, but keep *running* the guide an
+// explicit choice. A normal launch, even on a shared tablet, stays live.
+export function guideReturn(base=location.href){
+ const url=new URL(destination(undefined,base));
+ url.searchParams.set('resumeGuide','1');
+ return url.href;
+}
+export function guideRequested(trial,params,farm){
+ if(params.get('source')==='homescreen')return false;
+ return params.get('startGuide')==='1'||(trial.session.getItem('guiding')==='1'&&
+  (params.get('resumeGuide')==='1'||!!farm));
 }
 function practiceStars(result){
  if(result.stage==='tone'){

@@ -1,4 +1,4 @@
-import {destination,coinLesson,coinMessage} from './new-player-model.js?v=20261220-welcome1';
+import {guideReturn,coinLesson,coinMessage} from './new-player-model.js?v=20261221-entry1';
 
 import {rabbitSpeaker,connectVoice} from './new-player-voice.js?v=20261220-guidepath3';
 const $=s=>document.querySelector(s);
@@ -125,7 +125,7 @@ export function showReward(result,trial,back,light,farm){
  if(farmMessage){
   const message=document.createElement('strong');message.textContent=farmMessage;info.append(message);
  }
- a.textContent=farm?'回農場 ›':'回學習廣場 ›';a.href=farm?.back||destination();
+ a.textContent=farm?'回農場 ›':'回學習廣場 ›';a.href=farm?.back||guideReturn();
  if(back&&!farm)a.onclick=e=>{e.preventDefault();back();};
  banner.append(info);
  if(farm?.retry&&['single','spelling'].includes(result.stage)){

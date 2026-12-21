@@ -11,7 +11,7 @@ import {readingPrompt} from './guided-prompt.js?v=20261217-polyphone2';
 import {targetOf} from './pronunciation-context.js?v=20261217-polyphone2';
 import {phonetic} from './hanzi-covers.js?v=20261118-ink2';
 
-const $=id=>document.getElementById(id),demo=new URLSearchParams(location.search).get('demo')==='1';
+const $=id=>document.getElementById(id),demo=new URLSearchParams(location.search).get('demo')==='1'&&(location.hostname!=='j822925.github.io'||window.schoolTeacherPreview===true);
 const base=new URL('.',location.href).pathname, local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 const endpoint=local?location.origin:'https://zhuyin-api.j822925.workers.dev';
 let tab;try{tab=sessionStorage;}catch{}
@@ -122,13 +122,27 @@ async function finish(){if(busy||board?.isTracePractice())return;busy=true;$('me
     $('message').textContent=e.message||'連線中斷，請再試一次。';if(pending){screen(null);$('message').textContent='答案已保留。'+e.message;$('retry').hidden=false;}
   }finally{busy=false;}
 }
+let loading=false,lastRead=0;
+const refresh=document.createElement('button');
+refresh.type='button';refresh.textContent='↻ 更新課次';
+if(!demo)$('character').after(refresh);
+refresh.onclick=()=>load();
 async function load(){
+  if(loading||busy||pending)return;
+  const selection=$('character').value;
+  loading=true;refresh.disabled=true;$('retry').hidden=true;
+  options.clear();item=null;$('character').replaceChildren();$('start').disabled=true;
+  screen(null);$('message').textContent='讀取老師開放的字…';
   try{const {groups}=demo?{groups:[{label:'試玩姓名',items:[{id:'name:0',character:'林',reading:'ㄌㄧㄣˊ',canWrite:true}]},{label:'試玩課次',items:[{id:'demo-spring',character:'春',reading:'ㄔㄨㄣ',canWrite:true}]}]}:await api('classroom-choices',{});
-    options.clear();$('character').replaceChildren();for(const g of groups){const group=document.createElement('optgroup');group.label=g.label;for(const i of g.items){options.set(i.id,i);group.append(new Option(i.character+'　'+i.reading+(targetOf(i)&&i.word!==i.character?'（'+i.word+'）':''),i.id));}$('character').append(group);}
+    if(!Array.isArray(groups)||groups.some(g=>!Array.isArray(g?.items)))throw Error('請重新讀取老師開放的字。');
+    for(const g of groups){const group=document.createElement('optgroup');group.label=g.label;for(const i of g.items){options.set(i.id,i);group.append(new Option(i.character+'　'+i.reading+(targetOf(i)&&i.word!==i.character?'（'+i.word+'）':''),i.id));}$('character').append(group);}
+    if(options.has(selection))$('character').value=selection;
+    lastRead=Date.now();
     $('retry').hidden=true;screen('choose');updateChoice();
     let saved;try{saved=JSON.parse(tab?.getItem(key)||'null');}catch{}
     if(saved?.choiceId&&saved.requestId&&Object.hasOwn(labels,saved.mode)&&!demo){pending=saved;if(options.has(pending.choiceId))$('character').value=pending.choiceId;$('mode').value=pending.mode;item={id:pending.choiceId,character:pending.character,reading:pending.reading};mode=pending.mode;screen(null);$('message').textContent='上一次的答案等待儲存。';$('retry').hidden=false;}
   }catch(e){$('message').textContent=e.message;$('retry').hidden=false;}
+  finally{loading=false;refresh.disabled=false;}
 }
 $('character').onchange=updateChoice;$('start').onclick=start;$('finish').onclick=finish;$('again').onclick=()=>{updateChoice();return start();};
 $('change').onclick=choose;$('back').onclick=choose;$('retry').onclick=()=>pending?finish():load();
@@ -142,6 +156,12 @@ $('trace-toggle').onclick=()=>{
   updateTraceControls();
 };
 $('show-demo').onclick=async()=>{if(!busy&&board&&!board.isTracePractice()){busy=true;try{await board.showDemo();}finally{busy=false;}}};
-window.addEventListener('pageshow',()=>{if(!validSession()&&!demo){board?.destroy();options.clear();$('character').replaceChildren();screen(null);$('message').textContent='請回學習廣場重新登入。';}});
+function restoreChoices(force){
+ if(demo)return;
+ if(!validSession()){board?.destroy();options.clear();$('character').replaceChildren();screen(null);$('message').textContent='請回學習廣場重新登入。';return;}
+ if(!$('choose').hidden&&(force||Date.now()-lastRead>30000))void load();
+}
+window.addEventListener('pageshow',e=>restoreChoices(e.persisted));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)restoreChoices(false);});
 await load();
 

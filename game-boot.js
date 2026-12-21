@@ -40,9 +40,12 @@ export async function attachEntrances(files,load,finish,notify,firstWait=4000,ne
  attached=true;report();
 }
 async function openPlaza(){
+ if(location.hostname==='j822925.github.io'&&!window.schoolTeacherPreview&&new URLSearchParams(location.search).has('demo')){
+  const url=new URL(location.href);url.searchParams.delete('demo');history.replaceState(null,'',url.href);
+ }
  const slow=setTimeout(()=>offerRetry('連線較慢'),15000);
  try{
-  const main=import('./app.js?v=20261220-welcome1');
+  const main=import('./app.js?v=20261221-entry1');
   void import('./preparation.js?v=20261220-health1').then(m=>m.bootPreparation()).catch(()=>{});
   if(document.createElement('link').relList?.supports?.('modulepreload')){
    for(const file of entrances){

@@ -27,8 +27,16 @@ body[data-guide-stage] .question-report,#game.np-practice .question-report{displ
 #new-player-home button{width:auto;min-height:42px;padding:6px 16px;border:1px solid #bbcca8;border-radius:22px;font-size:16px;line-height:1.2;font-weight:750;color:#355744;background:#fffbed;box-shadow:0 2px #d5d6ba;cursor:pointer}
 #new-player-home #np-toggle{background:#e7f3d5}
 #new-player-home button[hidden]{display:none!important}
-#new-player-home.np-idle #np-toggle{background:#fff7da;border-color:#debb70;color:#624619;min-height:44px}
-#new-player-home.np-idle #np-toggle::before{content:'🐰';margin-right:6px}
+#np-gear{display:grid;place-items:center;min-width:48px;height:48px;padding:0;font-size:28px;color:#51755e}
+#np-settings{box-sizing:border-box;width:min(360px,92vw);padding:16px 20px 22px;border:3px solid #ddc892;border-radius:25px;background:#fffbed;color:#254e43;box-shadow:0 6px #a98b5f}
+#np-settings::backdrop{background:#142d3d85}
+#np-settings header{display:flex;align-items:center;justify-content:space-between;padding:0 0 5px;min-height:0}
+#np-settings h2{margin:0;font-size:24px}
+#np-settings header button{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#f5ebcf;color:#40574b;font-size:28px}
+#np-settings>button,#np-settings>a{box-sizing:border-box;display:flex;justify-content:center;align-items:center;gap:10px;width:100%;min-height:54px;margin-top:12px;padding:8px;border:1px solid #ddcba6;border-radius:16px;background:#fff6da;color:#3f5747;box-shadow:0 3px #d5c7aa;font:inherit;font-weight:750;font-size:18px;text-decoration:none}
+#np-settings>button[hidden]{display:none}
+#np-settings #np-menu-start{color:#fff;background:#407359;border-color:#356248;box-shadow:0 3px #274a38}
+#np-menu-start::before{content:'🐰';font-size:24px}
 #np-confirm{max-width:min(380px,80vw);border-radius:25px;border:3px solid #ddc892;padding:21px;background:#fffbed;color:#254e43;text-align:center}
 #np-confirm::backdrop{background:#142d3d85}
 #np-farm-gate{box-sizing:border-box;width:min(430px,90vw);padding:28px;color:#275549;background:#fffbed;border:3px solid #d4bc8b;border-radius:30px;text-align:center;box-shadow:0 8px #8f744f}

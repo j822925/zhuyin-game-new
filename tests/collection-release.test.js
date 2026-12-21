@@ -27,15 +27,15 @@ test('all four shipped bundles carry the complete new crop, fish and food catalo
 test('home, farm, Safari and shortcut entry chains refresh the collection reading bundle',()=>{
  // Each chain advances independently; preserve newer annual, audio and reading releases.
  const refs=[
-  ['index.html','game-boot.js','20261220-welcome1'],['grade2.html','game-boot.js','20261220-welcome1'],
-  ['game-boot.js','app.js','20261220-welcome1'],['game-boot.js','reading-entry.js','20261220-health1'],
+  ['index.html','game-boot.js','20261221-entry1'],['grade2.html','game-boot.js','20261221-entry1'],
+  ['game-boot.js','app.js','20261221-entry1'],['game-boot.js','reading-entry.js','20261220-health1'],
   ['game-boot.js','tone-entry.js','20261220-health1'],
   ['reading-entry.js','reading-launch.js','20261025-homegallery1'],['reading-shortcut.html','reading-launch.js','20261025-homegallery1'],
   ['reading.html','reading-bootstrap.js','20261220-health1'],['reading-bootstrap.js','reading-launch.js','20261025-homegallery1'],
   ['reading-bootstrap.js','reading.js','20261220-health1'],['reading.js','farm-learning.bundle.js','20261220-health1'],
   ['reading.js','reading-farm.bundle.js','20261220-health1'],['app.js','farm-learning.bundle.js','20261220-health1'],
   ['tone.js','farm-learning.bundle.js','20261220-health1'],
-  ['hanzi.html','hanzi.js','20261220-health1'],['hanzi-copy.html','hanzi-copy.js','20261220-health1'],['arithmetic.html','arithmetic.js','20261220-health1'],
+  ['hanzi.html','hanzi.js','20261221-entry1'],['hanzi-copy.html','hanzi-copy.js','20261220-health1'],['arithmetic.html','arithmetic.js','20261220-health1'],
   ['adventure-preview.html','adventure-entry.bundle.js','20261220-letters1'],['adventure-entry.js','adventure-play.bundle.js','20261220-health1'],
  ];
  for(const [file,name,expected]of refs){

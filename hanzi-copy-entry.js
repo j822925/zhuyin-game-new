@@ -4,15 +4,21 @@ import {cover,phonetic} from './hanzi-covers.js?v=20261129-words1';
 export async function attachCopyEntries({host,endpoint,classId,classUrl,session,demo}){
   host.querySelector('.entry-title').replaceChildren(phonetic('國字森林'));const grid=host.querySelector('.mode-grid');
   for(const b of grid.querySelectorAll('[data-mode]'))cover(b,b.dataset.mode);
+  const guided=host.ownerDocument?.body?.dataset.guideStage==='hanzi';
   function add(mode,file,disabled=false){
-    const b=document.createElement('button');b.className='mode-card';b.disabled=disabled;cover(b,mode);
+    const b=document.createElement('button');b.className='mode-card';b.dataset.activity=mode;b.disabled=disabled;cover(b,mode);
     b.onclick=()=>{const u=new URL(classUrl(file),location.href);if(mode!=='classroom')u.searchParams.set('mode',mode);
-      if(demo)u.searchParams.set('demo','1');location.href=u.href;};grid.append(b);
+      // These are separate student activities, outside the introductory lesson.
+      // The next document reads the real tab session. Never copy it into the guide.
+      if(guided)u.searchParams.set('class',classId);
+      else if(demo)u.searchParams.set('demo','1');
+      location.href=u.href;};grid.append(b);
   }
   add('learn','weekly-hanzi.html');
   add('challenge','weekly-hanzi.html');
   add('word-challenge','word-challenge.html');
   add('classroom','hanzi-classroom.html');
+  if(guided)return;
   return loadCopy();
   async function loadCopy(){
   let status={copyReady:true,nameReady:demo};

@@ -1,5 +1,5 @@
 import {withDeadline} from './game-requests.js?v=20261220-health1';
-import {destination} from './new-player-model.js?v=20261220-welcome1';
+import {destination,guideReturn} from './new-player-model.js?v=20261221-entry1';
 import {mountHints} from './new-player-ui.js?v=20261220-welcome1';
 import {narrateIsland} from './new-player-voice.js?v=20261220-guidepath3';
 import {farmDestination,guideFarm,leaveFarmLesson} from './new-player-farm.js?v=20261220-welcome1';
@@ -44,7 +44,7 @@ async function template({id,page}){
  document.body.replaceChildren(...src.body.childNodes);
 }
 function bindExit(id,farm){
- const hub=farm?.back||destination();
+ const hub=farm?.back||guideReturn();
  const links=document.querySelectorAll('#home-link,#forest-home,a#back,a.brand,a.home,a#home,a#camp,#adventure-boot a');
  for(const a of links){
   a.href=hub;a.removeAttribute('target');
@@ -52,6 +52,12 @@ function bindExit(id,farm){
  }
  document.addEventListener('click',e=>{
   const a=e.target.closest('a');
+  if(a?.href){
+   const url=new URL(a.href,location.href);
+   if(url.origin===location.origin&&url.pathname!==location.pathname&&url.searchParams.has('demo')){
+    url.searchParams.delete('demo');url.searchParams.set('class','main');a.href=url.href;
+   }
+  }
   if(a&&Array.from(links).includes(a)||e.target.closest('#back-home,#confirm-leave')||
      id==='arithmetic'&&e.target.closest('#back')&&!document.getElementById('entry').hidden){
     e.preventDefault();e.stopImmediatePropagation();location.href=hub;
@@ -106,7 +112,7 @@ export async function openLesson(lesson,trial){
    document.getElementById('camp').hidden=true;
   }else{
    await import('./hanzi-board-fit.js?v=20261123-phone');
-   await import('./hanzi.js?v=20261220-health1');
+   await import('./hanzi.js?v=20261221-entry1');
   }
  }
  for(const note of document.querySelectorAll('#demo-note,#preview-note,#identity,#home-message,#preview')){
