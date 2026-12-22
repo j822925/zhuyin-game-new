@@ -201,6 +201,14 @@ for(const f of history){
    assert(!stable.includes('guideTrial')&&!stable.includes('session.guide'));
    override.set(f,stable);continue;
  }
+ if(f==='adventure-preview.js'){
+   // The energy prompt shares the expedition options with the tutorial-only
+   // source. Keep both historical injection points out of regular play.
+   const ordinary=s=>exact(exact(s,' access:globalThis.ForestStudent?.guideStudyAccess,\n',''),
+     'questionSource:globalThis.ForestStudent?.guideQuestionSource,\n ','');
+   assert.equal(ordinary(base),pre);
+   override.set(f,ordinary(newSource));continue;
+ }
  if(f==='adventure-island-study.js'){
    // Only the dedicated guide is meant to prefer a character for question one.
    const oldPart=pre.split('let questions;if(presentation&&r.access.read)')[1].split('clearTimeout(timeout);')[0];

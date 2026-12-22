@@ -55,9 +55,9 @@ const studyBattle=createIslandStudy({presentation,party:travelParty,profile:()=>
  onWon:b=>{studyBeastCooldown.add(b.id);setTimeout(()=>studyBeastCooldown.delete(b.id),30000);}
 });
 function approachStudyBeast(b){
- if(studyBattle.busy||studyBeastCooldown.has(b.id)||needFood())return;
+ if(studyBattle.busy||studyBeastCooldown.has(b.id)||needFood(true))return;
  const p=beastPosition(b,scene.reduced.matches?0:performance.now()/1000);
- const arrive=()=>{if(!exitsBlocked()&&scene.area==='island'&&!studyBeastCooldown.has(b.id))void studyBattle.open(b);};
+ const arrive=()=>{if(!exitsBlocked()&&scene.area==='island'&&!studyBeastCooldown.has(b.id)&&!needFood(true))void studyBattle.open(b);};
  if(Math.hypot(scene.player.x-p.x,scene.player.y-p.y)<110)arrive();
  else if(!walkTo({x:p.x,y:p.y+24},arrive))toast('先走近這條小路，再點小怪。');
 }
@@ -73,9 +73,10 @@ import {layoutFor,visibleHomeLayout,isInterior,ROOM_KITCHEN_DOOR,ROOM_KITCHEN_AP
 import './asset-cache.js?v=20261220-health1';
 import {withEnergyMood} from './adventure-energy-art.js';
 import {createKitchen} from './adventure-kitchen.js';
-import {hasEnergy,canSpendEnergy,spendEnergy} from './adventure-food-model.js';
+import {createHungerHelp} from './adventure-hunger.js';
+import {hasEnergy,spendEnergy} from './adventure-food-model.js';
 import {SAVE_KEY,MONSTER_HOME,OUTFITS,FURNITURE,ROOM_ENTRY,ROOM_WARDROBE,freshState,sanitizeState,eligibility,buyOutfit,equipOutfit,settleWin,walkable,findPath,roomWalkable,canPlaceFurniture,placeFurniture,storeFurniture,advanceMonster} from './adventure-model.js';
-import {loadArt,ForestScene,drawDoll} from './adventure-art.js?v=20261010-light2';
+import {loadArt,ForestScene,drawDoll,drawRabbit} from './adventure-art.js?v=20261010-light2';
 import {ensureTerrain} from './adventure-terrain.js?v=20261010-light2';
 import {drawFurnitureThumb} from './adventure-room.js';
 import {createJoystick} from './adventure-joystick.js';
@@ -103,7 +104,7 @@ const travel={arrived:(id,host)=>visitedMap?.arrived(id,host),open:()=>visitedMa
 const playerProfile=createPlayerProfile({state:()=>state,stop:stopMoving,settings:{
   characters:()=>companions.open(),wardrobe:()=>openWardrobe(true),unavailable:()=>{
     if(round||studyBattle.busy||chapter?.busy||document.querySelector('#expedition[open][data-view="battle"]'))return '完成這場挑戰後就可以更換角色和衣服。';
-    if(!hasEnergy(state))return '先從背包吃點東西，補充體力再換裝。';
+    if(needFood(false,undefined,playerProfile.panel))return '先從背包吃點東西，補充體力再換裝。';
     return '';
   }
 }});
@@ -175,9 +176,19 @@ function renderState(){
     document.title=`池東注音探險島`;document.querySelector('.brand h1').textContent=`池東注音探險島`;
   }
 }
-function needFood(){if(hasEnergy(state))return false;openBackpack('🥄 先吃點東西');return true;}
+const hunger=createHungerHelp({
+ state:()=>state,stop:stopMoving,
+ paint:(c,pose)=>{
+  if(equippedOutfit(state)==='daisy'){
+   drawRabbit(c,art,{...pose,outfit:'daisy',wand:false});return 'daisy';
+  }
+  scene.drawPlayer(c,art,{...pose,outfit:state.outfit,wand:false});
+ },
+ openFood:required=>openBackpack('',{home:false,embedded:true,foodOnly:true,hungry:true,required})
+});
+function needFood(battle=false,open,host){return hunger.prompt(battle,open,host);}
 function syncEnergyAccess(){
-  const energy=state.life.nutrition.energy;if(energy===lastEnergyAccess)return;lastEnergyAccess=energy;const empty=energy===0;
+  const energy=state.life.nutrition.energy;if(energy===lastEnergyAccess)return;lastEnergyAccess=energy;hunger.sync(energy);const empty=energy===0;
   for(const el of [$('room-wardrobe'),$('find-monster'),monsterButton]){el.dataset.energyLocked=String(empty);el.setAttribute('aria-disabled',String(empty));}
   if(empty){companions?.close();shop?.close();exploration?.close();if(wardrobe.open)closeWardrobe();}
 }
@@ -430,7 +441,7 @@ bag.type='button';bag.id='island-bag-open';bag.className='adventure-control';bag
 document.querySelector('.world-actions').prepend(bag);
 function openEmbeddedBag(options){openBackpack('',options);}
 function openBackpack(notice='',options={}){
-  if(!scene||switching||scene.editing||visitedMap?.busy||(shop?.busy&&!options.embedded))return;
+  if(!scene||switching||((scene.editing||visitedMap?.busy)&&!options.hungry)||(shop?.busy&&!options.embedded))return;
   backpack??=createMapBackpack({state:()=>state,art:()=>art,stop:stopMoving,save,changed:renderState,roomChanged:renderArea,
     decorate:item=>decor.openItem(item),wardrobe:()=>openWardrobe(true),cards:item=>expedition.openCards(item.id)});
   backpack.open({home:isInterior(scene.area),room:scene.area,...options,notice});
@@ -479,6 +490,7 @@ function renderArea(){
 async function switchArea(area,onArrival=null,{chapterTravel=false}={}){
   if(!['forest','room','kitchen','bedroom','bathroom','grove','farm','island'].includes(area)||(area==='grove'&&!state.groveUnlocked)||(area==='farm'&&!state.life.farmUnlocked))return false;
   if(switching||!scene||scene.dining)return false;
+  hunger.dismiss();
   switching=true;
   try{
     stopMoving();closeDecor();mapZoom.reset();scene.islandView=null;
@@ -515,7 +527,7 @@ function renderTrail(){
   const unlocked=state.groveUnlocked,need=Math.max(0,GROVE_PRICE-state.stars);
   $('grove-tag').textContent=unlocked?'已開放':`✦ ${GROVE_PRICE} · 永久開放`;$('trail-island').hidden=!state.world.visited;
   $('grove-unlock').textContent=unlocked?'去星光林地 →':`用 ${GROVE_PRICE} 星幣開放`;
-  $('grove-unlock').disabled=unlocked?false:!hasEnergy(state)||need>0;
+  $('grove-unlock').disabled=!unlocked&&hasEnergy(state)&&need>0;
   $('trail-message').textContent=unlocked?'可以自由散步；點怪挑戰才需要 8 體力。':!hasEnergy(state)?'🥄 先吃點東西':need?`口袋裡有 ${state.stars} 枚試玩星幣，再收集 ${need} 顆就能打開小路。`:`口袋裡有 ${state.stars} 枚試玩星幣，開放後還有 ${state.stars-GROVE_PRICE} 顆。`;
   if(!art)return;
   for(const [id,cottage]of [['village-postcard',true],['grove-postcard',false]]){
@@ -532,6 +544,7 @@ $('trail-village').addEventListener('click',()=>{trail.close();if(scene.area!=='
 $('grove-unlock').addEventListener('click',()=>{
   if(!state.groveUnlocked){
     const stars=state.stars;
+    if(needFood(false,undefined,trail))return;
     if(!unlockGrove(state)){renderTrail();return;}
     if(!save()){
       state.groveUnlocked=false;state.stars=stars;renderTrail();
@@ -542,12 +555,12 @@ $('grove-unlock').addEventListener('click',()=>{
   trail.close();switchArea('grove');
 });
 
-rest=createHomeRest({clearFeedback:()=>actionFeedback.clear(),dine:id=>kitchen.eatAtHome(id),state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,walkTo,toast,blocked:()=>!scene||switching||scene.editing||!!round||wardrobe.open||trail.open||life.busy||kitchen.busy||shop?.busy||expedition?.busy||companions?.busy});
-const decor=createHomeDecor({switchArea,useInventory:(kind)=>{if(kind==='clothes')openWardrobe(true);else if(kind==='seeds')life.visit('farm');else if(kind==='fish')kitchen.cookAtHome();else kitchen.eatAtHome();},state:()=>state,scene:()=>scene,art:()=>art,stopMoving,save,renderState,toast,changed:()=>renderArea(),blocked:()=>!scene||studyBattle.busy||chapter?.busy||!!round||switching||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
-expedition=createExpedition({questionSource:globalThis.ForestStudent?.guideQuestionSource,
+rest=createHomeRest({needFood,clearFeedback:()=>actionFeedback.clear(),dine:id=>kitchen.eatAtHome(id),state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,walkTo,toast,blocked:()=>!scene||switching||scene.editing||!!round||wardrobe.open||trail.open||life.busy||kitchen.busy||shop?.busy||expedition?.busy||companions?.busy});
+const decor=createHomeDecor({needFood,switchArea,useInventory:(kind)=>{if(kind==='clothes')openWardrobe(true);else if(kind==='seeds')life.visit('farm');else if(kind==='fish')kitchen.cookAtHome();else kitchen.eatAtHome();},state:()=>state,scene:()=>scene,art:()=>art,stopMoving,save,renderState,toast,changed:()=>renderArea(),blocked:()=>!scene||studyBattle.busy||chapter?.busy||!!round||switching||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
+expedition=createExpedition({needFood,questionSource:globalThis.ForestStudent?.guideQuestionSource,
  travel,chapter,presentation,groundCoins,party:travelParty,profile:playerProfile,openShop:(id,onReturn)=>shop.openRegion(id,onReturn),state:()=>state,scene:()=>scene,art:()=>art,save,flush:()=>globalThis.ForestStudent?.flush()??true,changed:renderState,stop:stopMoving,toast,defeated:()=>switchArea('forest',()=>completeAction('lose',{detail:'🥄 吃點東西，補充體力'})),blocked:()=>!scene||!!round||switching||wardrobe.open||shop?.busy||companions?.busy||life.busy||(kitchen.busy||rest?.busy)});
 const guardianCardsButton=document.createElement('button');guardianCardsButton.id='guardian-cards-open';guardianCardsButton.className='adventure-control';guardianCardsButton.dataset.uiIcon='🃏';guardianCardsButton.dataset.uiLabel='好友卡';guardianCardsButton.textContent='守護者好友卡';guardianCardsButton.setAttribute('aria-label','守護者好友卡');guardianCardsButton.onclick=()=>expedition.openCards();document.querySelector('.world-actions').append(guardianCardsButton);
-shop=createShop({travel,openBag:openEmbeddedBag,state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||wardrobe.open||companions?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||visits?.busy||exploration?.busy});
+shop=createShop({needFood,travel,openBag:openEmbeddedBag,state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||wardrobe.open||companions?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||visits?.busy||exploration?.busy});
 visits=createIslandVisits({travel,openBag:openEmbeddedBag,state:()=>state,art:()=>art,save,stop:stopMoving,toast,apply:next=>{state=sanitizeState(next);renderState();}});
 exploration=createExplorationUI({travel,study:approachStudyBeast,visits:()=>visits.open(),state:()=>state,scene:()=>scene,enter:enterExit,switchArea,shop:id=>shop.open(id),expedition:(id,options)=>expedition.open(id,options),battle:m=>startBattle(m),stop:stopMoving,walkTo,toast,blocked:()=>exitsBlocked()||chapter?.busy});
 visitedMap=createVisitedMap({state:()=>state,scene:()=>scene,save,stop:stopMoving,blocked:()=>exitsBlocked()||chapter?.busy,
@@ -605,7 +618,7 @@ function renderCloset(){
     // The profile also opens the wardrobe outside the house. Only owned
     // clothes can be changed here. Purchases stay in the clothing shop.
     const id=b.dataset.buy;
-    if(!wardrobe.open||!b.isConnected||eligibility(state,id)!=='owned'||!hasEnergy(state))return;
+    if(!wardrobe.open||!b.isConnected||eligibility(state,id)!=='owned'||needFood(false,undefined,wardrobe))return;
     const token=++wardrobeRequest,owner=state;
     const current=()=>wardrobe.open&&token===wardrobeRequest&&owner===state&&state.companions.active===character&&b.isConnected;
     b.disabled=true;
@@ -660,7 +673,7 @@ function endBattle({focus=true}={}){
 async function startBattle(encounter=null){
   if(expedition){if(!scene||!['forest','grove'].includes(scene.area)||switching)return;const m=encounter||scene.monster;if(!m?.visible)return;if(encounter)scene.monster=m;await expedition.openEncounter(scene.area,m.id||'mushroom',()=>{if(scene.area==='grove')dismissEncounter(m,true);else{m.visible=false;setTimeout(()=>{if(scene.area==='forest')m.visible=true;},12000);}});return;}
  if(!scene||round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||!['forest','grove'].includes(scene.area)||switching)return;
- if(!canSpendEnergy(state,'battle')){openBackpack('森林挑戰需要 8 體力，先吃點東西吧。');return;}
+ if(needFood(true))return;
  const spec=scene.area==='grove'?enemySpec(encounter?.id):enemySpec('mushroom');if(scene.area==='grove'&&(!encounter?.visible||!scene.encounters.includes(encounter)))return;
  if(encounter)scene.monster=encounter;stopMoving();const token=++roundGeneration,area=scene.area,m=scene.monster;round={id:crypto.randomUUID(),spec,index:0,phase:'loading',errors:0};canvas.dataset.battle='loading';setBattleControls(true);toast('♫ 準備小挑戰…');
  forestMusic.setBattle(true);
@@ -668,7 +681,7 @@ async function startBattle(encounter=null){
  if(token!==roundGeneration||!round||scene.area!==area||!m.visible)return;Object.assign(round,prepared,{phase:'approach'});canvas.dataset.battle='approach';
  const candidates=[{x:m.x-95,y:m.y+35},{x:m.x+95,y:m.y+35},{x:m.x,y:m.y+70}],bounds=area==='grove'?GROVE_WORLD:ISLAND_WORLD;
  const target=candidates.find(p=>findPath(scene.player,p,canWalk,bounds));if(!target){endBattle();return;}
- if(!walkTo(target,()=>{if(!round||scene.monster!==m)return;if(!spendEnergy(state,'battle')){endBattle();needFood();return;}save();renderState();scene.player.direction=face(m.x-scene.player.x,m.y-scene.player.y);m.hp=spec.hp;m.maxHp=spec.hp;document.body.classList.add('in-battle');$('battle-panel').hidden=false;$('battle-title').textContent=spec.name+' · '+'★'.repeat(spec.level);$('battle-kicker').textContent=modeIcon(spec.mode)+' · ✦ '+spec.reward;$('reward-actions').hidden=true;$('question-row').hidden=false;$('battle-leave').hidden=false;showQuestion();}))endBattle();
+ if(!walkTo(target,()=>{if(!round||scene.monster!==m)return;if(!spendEnergy(state,'battle')){endBattle();needFood(true);return;}save();renderState();scene.player.direction=face(m.x-scene.player.x,m.y-scene.player.y);m.hp=spec.hp;m.maxHp=spec.hp;document.body.classList.add('in-battle');$('battle-panel').hidden=false;$('battle-title').textContent=spec.name+' · '+'★'.repeat(spec.level);$('battle-kicker').textContent=modeIcon(spec.mode)+' · ✦ '+spec.reward;$('reward-actions').hidden=true;$('question-row').hidden=false;$('battle-leave').hidden=false;showQuestion();}))endBattle();
 }
 monsterButton.addEventListener('click',()=>startBattle());
 monsterButton.addEventListener('pointerenter',()=>monsterHovered=true);monsterButton.addEventListener('pointerleave',()=>monsterHovered=false);monsterButton.addEventListener('focus',()=>monsterHovered=true);monsterButton.addEventListener('blur',()=>monsterHovered=false);

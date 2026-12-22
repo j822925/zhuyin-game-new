@@ -16,7 +16,8 @@ const kinds={...TRADE_KINDS,card:'收藏卡',tool:'道具',relic:'展示寶物'}
 const foodFor=i=>i.kind==='meal'?RECIPES[i.id]:i.kind==='harvest'?RAW_FOOD[i.id]:null;
 export function backpackItems(state,{home=false,foodOnly=false}={}){
  const owned=inventoryItems(state);
- if(!home) return owned.filter(i=>foodFor(i)||(!foodOnly&&['seeds','bait'].includes(i.kind)));
+ if(foodOnly)return owned.filter(i=>foodFor(i));
+ if(!home)return owned.filter(i=>foodFor(i)||['seeds','bait'].includes(i.kind));
  for(const role of state.companions?.unlocked||[]){
   const id=defaultOutfit(role);
   if(!owned.some(i=>i.kind==='clothes'&&i.id===id)){
@@ -87,7 +88,7 @@ export function createMapBackpack({state,art,stop,save,changed,roomChanged,decor
    const b=button(icons[kind]+' '+kinds[kind],()=>{category=kind;refresh();});
    b.dataset.kind=kind;b.setAttribute('aria-pressed',String(kind===category));return b;
   }));
-  if(options.home){
+  if(options.home&&!options.foodOnly){
    const guide=button('🖼 布置參考',()=>openHomeReference(state(),options.room||'room',{art:art(),save:options.browseOnly||options.embedded?null:save,done:()=>{bag.close();roomChanged?.();changed?.();}}));
    guide.setAttribute('aria-label','布置參考圖');tabs.prepend(guide);
   }
@@ -142,11 +143,18 @@ export function createMapBackpack({state,art,stop,save,changed,roomChanged,decor
    else if(item.kind==='seeds'||item.kind==='bait')tile.append(element('small',item.kind==='seeds'?'農田播種':'池塘垂釣'));
    list.append(tile);
   }
-  if(!list.childElementCount&&category!=='furniture')list.append(element('li','目前沒有可用的物品。'));
+  if(!list.childElementCount&&category!=='furniture'){
+   const empty=element('li',options.hungry
+    ?vitals.energy>=(options.required||1)?'✓ 體力夠了！關閉背包，繼續冒險吧！':'🍽️ 食物吃完了，回家睡一覺或去農場收成吧！'
+    :'目前沒有可用的物品。');
+   if(options.hungry)empty.style.gridColumn='1 / -1';
+   list.append(empty);
+  }
   list.scrollTop=top;
  }
  function open(next={}){
-  if(bag.open)return;stop();options=next;category='all';finder?.reset();title.textContent=options.home?'🎒 我的物品':'🎒 背包';
+  if(bag.open)return;stop();options=next;category='all';finder?.reset();title.textContent=options.hungry?'🍙 吃東西':options.home?'🎒 我的物品':'🎒 背包';
+  bag.dataset.hungry=String(!!options.hungry);
   bag.showModal();refresh(next.notice||'');close.focus({preventScroll:true});
  }
  bag.addEventListener('keydown',e=>e.stopPropagation());

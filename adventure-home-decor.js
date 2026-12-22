@@ -111,7 +111,7 @@ export function createHomeDecor(api){
  }
  function select(id){
   if(exhibits().has(id)){api.toast(exhibitNotice);return;}
-  if(loading||category!=='furniture')return;if(!hasEnergy(state())){api.toast('🥄 先吃點東西，再布置');return;}const f=furnitureFor(id);if(!f||!state().furnitureOwned.includes(id)||!api.art()[f.atlas||'furniture'])return;autoOrient=true;
+  if(loading||category!=='furniture')return;if(!hasEnergy(state())){if(!api.needFood?.())api.toast('🥄 先吃點東西，再布置');return;}const f=furnitureFor(id);if(!f||!state().furnitureOwned.includes(id)||!api.art()[f.atlas||'furniture'])return;autoOrient=true;
   let pos=layoutFor(state(),area()).find(p=>p.id===id);
   // A saved direction is the child's choice. Only a new item follows its host
   // automatically; attaching it must never overwrite an explicit rotation.
@@ -255,7 +255,7 @@ export function createHomeDecor(api){
  }
  function commitDecor(action){
   const s=state(),p=scene().placement;
-  if(!hasEnergy(s)){close();api.toast('🥄 先吃點東西');return;}
+  if(!hasEnergy(s)){if(!api.needFood?.())api.toast('🥄 先吃點東西');return;}
   if(action==='wallpaper'){
    if(loading||!isInterior(area()))return;
   }else{
@@ -288,7 +288,7 @@ export function createHomeDecor(api){
  $('decor-open').onclick=open;$('decor-close').onclick=close;
  async function openItem(item){
   if(!isInterior(scene()?.area)||api.blocked())return;
-  if(!hasEnergy(state())){api.toast('🥄 先吃點東西，再布置');return;}
+  if(!hasEnergy(state())){if(!api.needFood?.())api.toast('🥄 先吃點東西，再布置');return;}
   let key=item.id;
   if(item.kind==='furniture'){
    const displayed=exhibits(),copies=state().furnitureOwned.filter(id=>furnitureFor(id)?.id===item.id&&!displayed.has(id));

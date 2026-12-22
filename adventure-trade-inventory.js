@@ -66,7 +66,7 @@ export function inventoryItems(s,shop=null){
  }).filter(v=>Number.isSafeInteger(v.quantity)&&v.quantity>0&&(!shop||shopAcceptsItem(shop,v.kind,v.id))));
 }
 export function quoteSale(s,shop,lines){
- if(!hasEnergy(s))return {ok:false,reason:'🥄 先吃點東西'};
+ if(!hasEnergy(s))return {ok:false,needsFood:true,reason:'🥄 先吃點東西'};
  if(!shopIsOpen(s,shop)||(!zoneShop(shop)&&!DESTINATIONS.some(d=>d.id===shop&&d.kind==='shop')))return {ok:false,reason:'🔒 商店尚未開放'};
  if(!Array.isArray(lines)||!lines.length)return {ok:false,reason:'賣出籃還是空的'};
  const inventory=new Map(inventoryItems(s,shop).map(v=>[v.kind+':'+v.id,v])),seen=new Set();let total=0;

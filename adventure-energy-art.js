@@ -1,6 +1,6 @@
 // Apply mood around the active character renderer; keep every walking sprite intact.
 export function withEnergyMood(draw,getEnergy){return function(c,art,options){
- if(getEnergy()>0){draw(c,art,options);return;}
+ if(options.portrait||getEnergy()>0){draw(c,art,options);return;}
  // Keep the tired pose inexpensive: filtering every layered atlas draw stalls
  // software rendering on low-power devices, even when the character is tiny.
  const {x,y,height=116}=options;c.save();c.translate(x,y);c.rotate(options.walking?-.025:-.06);draw(c,art,{...options,x:0,y:0});c.restore();

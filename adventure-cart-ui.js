@@ -25,10 +25,10 @@ export function createShop(api){
  function disconnect(){observers.forEach(o=>o.disconnect());observers=[];}
  function close(){if(preview.open)preview.close();version++;disconnect();room.unmount();dialog.close();active=null;baskets={buy:[],sell:[]};api.stop();const callback=onReturn;onReturn=null;if(callback)callback();else api.travel?.arrived(api.scene()?.area);}
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
- function fail(reason){checkoutSound(false);notice=reason;void render();}
+ function fail(reason,needsFood){if(needsFood&&api.needFood?.(false,undefined,dialog))return;checkoutSound(false);notice=reason;void render();}
  function commit(fn){
   if(committing||!near())return false;committing=true;const before=structuredClone(s());
-  try{const result=fn();if(!result?.ok){fail(result?.reason||'暫時無法交易');return false;}
+  try{const result=fn();if(!result?.ok){fail(result?.reason||'暫時無法交易',result?.needsFood);return false;}
    if(!api.save())throw new Error('save');
   }catch{if(!Object.hasOwn(before,'galleryStyles'))delete s().galleryStyles;Object.assign(s(),before);fail('💾 尚未儲存，星幣和物品都沒有變動，請再試一次');return false;}finally{committing=false;}
   api.changed();checkoutSound(true);return true;
@@ -97,7 +97,7 @@ export function createShop(api){
   if(stage==='confirm'){
    summary.insertAdjacentHTML('beforeend',`<p>${selling?'確定賣出這些物品？':'確定購買這些物品？'}</p>`);
    summary.append(btn(selling?'✓ 確認賣出':'✓ 確認付款',()=>{const count=basket().reduce((n,l)=>n+l.quantity,0);if(commit(()=>selling?checkoutSale(s(),active.id,basket()):checkoutCart(s(),active.id,basket()))){baskets[mode]=[];stage='browse';notice=selling?`✓ 已賣出 ${count} 件，獲得 ${total} 星幣！`:`✓ 已買好 ${count} 件，已放入下方持有物！`;void render();if(!selling)completeAction('buy',{host:dialog,detail:count+' 件 ✓'});}},'primary'),btn('↩ 再看看',()=>{stage='browse';void render();}));
-  }else{const checkout=btn(selling?'查看賣出明細':'🛍️ 去結帳',()=>{const q=selling?quoteSale(s(),active.id,basket()):quoteCart(s(),active.id,basket());if(!q.ok){fail(q.reason);return;}stage='confirm';notice='請確認右側明細與金額';void render();},'primary');checkout.disabled=!basket().length;summary.append(checkout);}
+  }else{const checkout=btn(selling?'查看賣出明細':'🛍️ 去結帳',()=>{const q=selling?quoteSale(s(),active.id,basket()):quoteCart(s(),active.id,basket());if(!q.ok){fail(q.reason,q.needsFood);return;}stage='confirm';notice='請確認右側明細與金額';void render();},'primary');checkout.disabled=!basket().length;summary.append(checkout);}
  }
  function grid(host,list,inventory,token){
   const grid=document.createElement('div');grid.className='trade-grid';grid.dataset.scroll=inventory?'inventory':'goods';host.append(grid);
@@ -143,7 +143,7 @@ export function createShop(api){
   }
   nav.append(btn('✕',close));nav.lastChild.ariaLabel='離開商店';
   if(api.openBag&&(stage==='room'||stage==='welcome'))nav.append(btn('🎒 背包',()=>{if(committing)return;room.pause();api.openBag({home:false,embedded:true});}));
-  if(!shopIsOpen(s(),active.id)){aside.hidden=true;body.innerHTML=`<h2>${active.icon}</h2><p>開放店鋪 ✦ ${active.price}</p><small>只付這一次，以後自由進店</small>`;body.append(btn('🔓 確認開放',()=>{if(commit(()=>({ok:unlockDestination(s(),active.id),reason:'✦ 星幣或體力不足'}))){stage='room';notice='';void render(true);completeAction('unlock',{host:dialog});}},'primary'));return;}
+  if(!shopIsOpen(s(),active.id)){aside.hidden=true;body.innerHTML=`<h2>${active.icon}</h2><p>開放店鋪 ✦ ${active.price}</p><small>只付這一次，以後自由進店</small>`;body.append(btn('🔓 確認開放',()=>{if(api.needFood?.(false,undefined,dialog))return;if(commit(()=>({ok:unlockDestination(s(),active.id),reason:'✦ 星幣或體力不足'}))){stage='room';notice='';void render(true);completeAction('unlock',{host:dialog});}},'primary'));return;}
   if(stage==='room'){
    const id=active.id;addTravelButton(nav,api.travel);
    await room.mount(dialog,id,{reset});

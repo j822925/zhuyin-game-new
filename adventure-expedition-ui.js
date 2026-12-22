@@ -410,11 +410,11 @@ export function createExpedition(api){
  function packButton(){
   const b=button('🎒 背包',openPack);b.setAttribute('aria-label','打開背包');return b;
  }
- function openPack(){
+ function openPack(hungry=false){
   if(resolving||!run()||!dialog.open)return;
   travelBag??=createMapBackpack({id:'expedition-backpack',state,art:api.art,stop:stopWalk});
   travelBag.open({
-   foodOnly:!!run().battle,
+   foodOnly:!!run().battle||hungry===true,hungry:hungry===true,
    note:run().battle?'戰鬥中吃一份食物會用掉這次攻擊。':'',
    foodDisabled:()=>{
     const b=run()?.battle,e=exp();
@@ -520,8 +520,11 @@ export function createExpedition(api){
    details:['♥ '+stats.hp+'　⚔ '+stats.attack+'　🛡 '+stats.defense+'　· 獸形不回滿生命',expeditionSupplyHint(state(),z,{boss:true})]});
   requestAnimationFrame(fitIntro);
  }
- async function begin(slot){if(loading)return;stopWalk();const token=generation;loading=true;const allowed=await (globalThis.ForestAccess?.check()??true);if(token!==generation)return;loading=false;if(!allowed||!dialog.open)return;if(slot===run().monsters.length){loading=true;try{await preloadGuardianArt(z);}catch{if(token!==generation)return;message='圖片還沒載入，請再點一次挑戰。';loading=false;if(dialog.open)render();return;}if(token!==generation)return;loading=false;if(!dialog.open)return;}
-  if(transaction(()=>startExpeditionBattle(state(),slot))){mixed.reset();view='battle';message='';await startStage(render);}else{message='🥄 每場需要 8 體力，可以先吃東西。';render();}}
+ async function begin(slot){if(loading||!run()||run().battle)return;stopWalk();
+  if(api.needFood?.(true,()=>openPack(true),dialog))return;
+  const token=generation;loading=true;const allowed=await (globalThis.ForestAccess?.check()??true);if(token!==generation)return;loading=false;if(!allowed||!dialog.open)return;if(slot===run().monsters.length){loading=true;try{await preloadGuardianArt(z);}catch{if(token!==generation)return;message='圖片還沒載入，請再點一次挑戰。';loading=false;if(dialog.open)render();return;}if(token!==generation)return;loading=false;if(!dialog.open)return;}
+  if(api.needFood?.(true,()=>openPack(true),dialog))return;
+  if(transaction(()=>startExpeditionBattle(state(),slot))){mixed.reset();view='battle';message='';await startStage(render);}else{if(!saveFailed)message='這場挑戰已變動，請重新選擇。';render();}}
  async function prepareQuestion(){
   const b=run()?.battle;if(!b||b.question||loading||b.phase==='transform')return;loading=true;const token=generation;const retry=dialog.querySelector('[data-question-load]');if(retry){retry.disabled=true;retry.textContent='⏳ 題目準備中';}
   try{const mode=currentEnemy(state()).mode,{deck,pool}=await encounterDeck({mode,level:z.index===0?1:2,hp:1}),q=deck[0];
@@ -594,10 +597,14 @@ export function createExpedition(api){
   }enter();
  }
  function enter(options){if(!transaction(()=>enterExpedition(state(),z.id,Math.random,options))){api.toast(saveFailed?message:'🥄 先吃點東西');close();return;}if(!dialog.open)dialog.showModal();view=run().battle?'battle':'field';const [px,py]=fieldLayout(z.id).spawn;position=fieldPoint(z.id,{x:px,y:py});playerFacing=2;exitArrivalHeld=true;shopArrivalHeld=false;actors=makeFieldActors(z.id,run().monsters.length);target=null;if(run().battle)void startStage(render);else render();}
- async function openEncounter(area,id,onWon){if(opening||dialog.open||api.blocked())return;opening=true;const entry=generation;
+ async function openEncounter(area,id,onWon){if(opening||dialog.open||api.blocked())return;
+  // Resuming the same paid fight is free, even at zero energy.
+  const prior=exp().runs['local-'+area];
+  if(!(prior?.battle&&prior.encounter===id)&&api.needFood?.(true))return;
+  opening=true;const entry=generation;
   visitingBeforeBattle=false;
   try{if(!(await(globalThis.ForestAccess?.check()??true))||entry!==generation||dialog.open||api.blocked())return;loading=false;message='';questionFailed=false;local=true;localWon=onWon;
-   if(!transaction(()=>enterLocalEncounter(state(),area,id))){local=false;api.toast(saveFailed?message:'🥄 先補充體力；未完成的挑戰可點原來的小怪繼續。');return;}
+   if(!transaction(()=>enterLocalEncounter(state(),area,id))){local=false;if(!saveFailed&&api.needFood?.(true))return;api.toast(saveFailed?message:'未完成的挑戰可點原來的小怪繼續。');return;}
    z=expeditionZone(exp());generation++;api.stop();view='battle';await startStage(()=>{dialog.showModal();render();});
   }finally{opening=false;}
   }

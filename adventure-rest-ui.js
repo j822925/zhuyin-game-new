@@ -18,7 +18,7 @@ export function createHomeRest(api){
   api.clearFeedback?.();
   if(isSeat(f)){useSeat(api,item);return;}
   if(f.dining){if(area==='room')api.dine?.(id);else api.toast('把餐桌放在客廳，就可以在桌邊吃飯。');return;}
-  if(f.play){if(!hasEnergy(s())){api.toast('🥄 先吃點東西，或躺床休息');return;}api.stop();scene().homePlay={item:{...item},kind:f.play,start:performance.now(),duration:2200};if(f.play==='music')music();return;}
+  if(f.play){if(!hasEnergy(s())){if(!api.needFood?.())api.toast('🥄 先吃點東西，或躺床休息');return;}api.stop();scene().homePlay={item:{...item},kind:f.play,start:performance.now(),duration:2200};if(f.play==='music')music();return;}
   const status=restStatus(s(),id,area);if(!status.ok){api.toast(message(status));return;}
   const target=restApproach(s(),area,item,scene().player);
   if(!target){api.toast('旁邊要空出一點位置，才走得過去喔。');return;}
