@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant-TW"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f5e7"><title>小白板｜池東探險島</title>
+<link rel="icon" href="whiteboard.svg"><link rel="stylesheet" href="whiteboard.css?v=20261222-board1">
+</head><body>
+<header><a id="back" href="./">⌂ 回廣場</a><h1><img src="whiteboard.svg" alt="">小白板</h1><span id="owner"></span></header>
+<main>
+<div id="info"><div role="status" id="status">正在連線…</div><button hidden id="retry">↻ 重新連線</button></div>
+<div class="frame">
+ <canvas id="paper" width="1500" height="960" aria-label="我的小白板，可用手指或觸控筆畫圖寫字"></canvas>
+ <div id="cover"><img src="whiteboard.svg" alt=""><strong id="title">準備中</strong><span id="guide">等老師開始，就可以寫字畫畫。</span></div>
+</div>
+<div id="tools">
+ <div id="palette" role="group" aria-label="畫筆顏色"></div>
+ <div id="sizes" role="group" aria-label="筆畫粗細"></div>
+ <div id="edits"><button id="erase" aria-pressed="false">橡皮擦</button><button id="undo">↶ 復原</button><button id="clear">清空</button></div>
+</div>
+</main>
+<script type="module" src="whiteboard.js?v=20261222-board1"></script>
+</body></html>
