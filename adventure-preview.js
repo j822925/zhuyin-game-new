@@ -177,7 +177,7 @@ function renderState(){
   }
 }
 const hunger=createHungerHelp({
- state:()=>state,stop:stopMoving,
+ state:()=>state,stop:stopMoving,goFarm,
  paint:(c,pose)=>{
   if(equippedOutfit(state)==='daisy'){
    drawRabbit(c,art,{...pose,outfit:'daisy',wand:false});return 'daisy';
@@ -440,9 +440,32 @@ const bag=document.createElement('button');
 bag.type='button';bag.id='island-bag-open';bag.className='adventure-control';bag.dataset.uiIcon='🎒';
 document.querySelector('.world-actions').prepend(bag);
 function openEmbeddedBag(options){openBackpack('',options);}
+let travellingToFarm=false;
+async function goFarm(){
+ if(travellingToFarm||!scene||switching||round||studyBattle.busy||chapter?.busy)return;
+ travellingToFarm=true;
+ try{
+  stopMoving();
+  if(visits?.busy&&!visits.leaveForMap())return;
+  if(playerProfile.open)playerProfile.panel.close();
+  if(wardrobe.open)closeWardrobe();
+  if(trail.open)trail.close();
+  if($('life-dialog').open)life.close();
+  if(shop?.busy)shop.close(); // A regional shop restores the expedition first.
+  if(expedition?.busy&&!await expedition.leaveForMap({fromHunger:true})){
+   toast('進度還沒存好，請稍後再試。');return;
+  }
+  if(scene.editing)closeDecor();
+  if(scene.area==='farm'){canvas.focus({preventScroll:true});return;}
+  // Never purchase an unlock here. Use the same confirmation as the farm sign.
+  if(!state.life.farmUnlocked)life.visit('farm');
+  else await switchArea('farm');
+ }catch{toast('暫時無法前往農場，請再試一次。');}
+ finally{travellingToFarm=false;}
+}
 function openBackpack(notice='',options={}){
   if(!scene||switching||((scene.editing||visitedMap?.busy)&&!options.hungry)||(shop?.busy&&!options.embedded))return;
-  backpack??=createMapBackpack({state:()=>state,art:()=>art,stop:stopMoving,save,changed:renderState,roomChanged:renderArea,
+  backpack??=createMapBackpack({goFarm,state:()=>state,art:()=>art,stop:stopMoving,save,changed:renderState,roomChanged:renderArea,
     decorate:item=>decor.openItem(item),wardrobe:()=>openWardrobe(true),cards:item=>expedition.openCards(item.id)});
   backpack.open({home:isInterior(scene.area),room:scene.area,...options,notice});
 }
@@ -557,7 +580,7 @@ $('grove-unlock').addEventListener('click',()=>{
 
 rest=createHomeRest({needFood,clearFeedback:()=>actionFeedback.clear(),dine:id=>kitchen.eatAtHome(id),state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,walkTo,toast,blocked:()=>!scene||switching||scene.editing||!!round||wardrobe.open||trail.open||life.busy||kitchen.busy||shop?.busy||expedition?.busy||companions?.busy});
 const decor=createHomeDecor({needFood,switchArea,useInventory:(kind)=>{if(kind==='clothes')openWardrobe(true);else if(kind==='seeds')life.visit('farm');else if(kind==='fish')kitchen.cookAtHome();else kitchen.eatAtHome();},state:()=>state,scene:()=>scene,art:()=>art,stopMoving,save,renderState,toast,changed:()=>renderArea(),blocked:()=>!scene||studyBattle.busy||chapter?.busy||!!round||switching||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)});
-expedition=createExpedition({needFood,questionSource:globalThis.ForestStudent?.guideQuestionSource,
+expedition=createExpedition({needFood,goFarm,questionSource:globalThis.ForestStudent?.guideQuestionSource,
  travel,chapter,presentation,groundCoins,party:travelParty,profile:playerProfile,openShop:(id,onReturn)=>shop.openRegion(id,onReturn),state:()=>state,scene:()=>scene,art:()=>art,save,flush:()=>globalThis.ForestStudent?.flush()??true,changed:renderState,stop:stopMoving,toast,defeated:()=>switchArea('forest',()=>completeAction('lose',{detail:'🥄 吃點東西，補充體力'})),blocked:()=>!scene||!!round||switching||wardrobe.open||shop?.busy||companions?.busy||life.busy||(kitchen.busy||rest?.busy)});
 const guardianCardsButton=document.createElement('button');guardianCardsButton.id='guardian-cards-open';guardianCardsButton.className='adventure-control';guardianCardsButton.dataset.uiIcon='🃏';guardianCardsButton.dataset.uiLabel='好友卡';guardianCardsButton.textContent='守護者好友卡';guardianCardsButton.setAttribute('aria-label','守護者好友卡');guardianCardsButton.onclick=()=>expedition.openCards();document.querySelector('.world-actions').append(guardianCardsButton);
 shop=createShop({needFood,travel,openBag:openEmbeddedBag,state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||wardrobe.open||companions?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||visits?.busy||exploration?.busy});

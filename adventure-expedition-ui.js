@@ -66,11 +66,11 @@ export function createExpedition(api){
   render();dialog.focus({preventScroll:true});
  }
  function leaveNeighborhood(){if(currentHome)visitHome(null);else changeDistrict(false);}
- function canTravel(){return dialog.open&&!local&&roaming()&&!run()?.battle&&!opening&&!resolving&&!loading&&!exitDock?.open&&!cards.busy&&!presentation?.busy;}
- async function leaveForMap(){
-  if(!canTravel())return false;
+ function canTravel(fromHunger=false){return dialog.open&&!local&&(roaming()||fromHunger&&view==='intro')&&!run()?.battle&&!opening&&!resolving&&!loading&&!exitDock?.open&&!cards.busy&&!presentation?.busy;}
+ async function leaveForMap({fromHunger=false}={}){
+  if(!canTravel(fromHunger))return false;
   stopWalk();const token=generation;
-  if(!await api.flush()||generation!==token||!canTravel())return false;
+  if(!await api.flush()||generation!==token||!canTravel(fromHunger))return false;
   return leaveArea(true);
  }
  async function goWithin(place){
@@ -412,9 +412,10 @@ export function createExpedition(api){
  }
  function openPack(hungry=false){
   if(resolving||!run()||!dialog.open)return;
-  travelBag??=createMapBackpack({id:'expedition-backpack',state,art:api.art,stop:stopWalk});
+  travelBag??=createMapBackpack({id:'expedition-backpack',state,art:api.art,stop:stopWalk,goFarm:api.goFarm});
   travelBag.open({
    foodOnly:!!run().battle||hungry===true,hungry:hungry===true,
+   allowFarm:!local&&!run().battle,
    note:run().battle?'戰鬥中吃一份食物會用掉這次攻擊。':'',
    foodDisabled:()=>{
     const b=run()?.battle,e=exp();

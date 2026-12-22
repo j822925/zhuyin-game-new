@@ -1,8 +1,15 @@
-import {ENERGY_COST,canSpendEnergy,hasEnergy} from './adventure-food-model.js';
+import {ENERGY_COST,canSpendEnergy,hasEnergy,RAW_FOOD,RECIPES} from './adventure-food-model.js';
+import {guideText,foodAction} from './adventure-hunger-reading.js';
 import {speakDialogue,stopDialogueVoice} from './adventure-dialogue-voice.js';
 import {bellySound} from './adventure-shop-sound.js';
 
 export const hungerLine='我好餓喔！先吃點東西吧！';
+export const emptyLine='我好餓喔！沒有食物了，去農場種田吧！';
+export function hasBackpackFood(state){
+ const {nutrition,harvest}=state.life;
+ return Object.keys(nutrition.meals).some(id=>nutrition.meals[id]>0&&Object.hasOwn(RECIPES,id))||
+  Object.keys(harvest).some(id=>harvest[id]>0&&Object.hasOwn(RAW_FOOD,id));
+}
 export function needsFood(state,battle=false){
  return !(battle?canSpendEnergy(state,'battle'):hasEnergy(state));
 }
@@ -33,7 +40,7 @@ function standingPaws(c){
 
 // No save, network, or automatic meal. The owning scene supplies its usual
 // backpack so that an expedition retains its own transaction and turn rules.
-export function createHungerHelp({state,stop,paint,openFood}){
+export function createHungerHelp({state,stop,paint,openFood,goFarm}){
  let dialog,chip,voice,collapseTimer,required,lastShown=-Infinity,endSound;
  function dismiss(){
   clearTimeout(collapseTimer);
@@ -54,12 +61,13 @@ export function createHungerHelp({state,stop,paint,openFood}){
   required=battle?ENERGY_COST.battle:1;
   const energy=state().life.nutrition.energy;
   const parent=host||document.activeElement?.closest('dialog[open]')||document.body;
-  const eat=()=>{dismiss();open(required);};
+  const farm=!!goFarm&&!hasBackpackFood(state());
+  const act=()=>{dismiss();if(farm&&!hasBackpackFood(state()))void goFarm();else open(required);};
   function compact(){
    dismiss();
    if(!parent.isConnected||parent.tagName==='DIALOG'&&!parent.open||!needsFood(state(),battle))return;
    const b=document.createElement('button');
-   b.className='hunger-snack';b.type='button';b.textContent='🍙 吃東西';b.onclick=e=>{e.stopPropagation();eat();};
+   b.className='hunger-snack';b.type='button';foodAction(b,farm);b.onclick=e=>{e.stopPropagation();act();};
    parent.append(b);chip=b;
   }
   const now=performance.now();
@@ -69,23 +77,30 @@ export function createHungerHelp({state,stop,paint,openFood}){
   box.id='island-hunger';box.setAttribute('aria-labelledby','hunger-title');
   box.innerHTML=`<button class="hunger-close" type="button" aria-label="先關閉">×</button>
    <div class="hunger-portrait" aria-hidden="true"><div class="hunger-actor"><canvas width="480" height="456"></canvas>
-    <i class="hunger-rumble"></i></div><span>咕嚕</span></div>
+    <i class="hunger-rumble"></i></div><span></span></div>
    <div class="hunger-words">
-    <h2 id="hunger-title">我好餓喔！</h2>
-    <button class="hunger-voice" type="button" aria-label="再聽一次">🔊 先吃點東西吧！</button>
-    <div class="hunger-meter"><strong>體力 ${energy}</strong>${battle?'　挑戰需要 '+required+' 點':''}</div>
-    <button class="hunger-eat" type="button" autofocus>🍙 吃東西</button>
+    <h2 id="hunger-title"></h2>
+    <button class="hunger-voice" type="button" aria-label="再聽一次"></button>
+    <div class="hunger-meter"><strong></strong></div>
+    <button class="hunger-eat" type="button" autofocus></button>
    </div>`;
   dialog=box;
   voice=box.querySelector('.hunger-voice');
+  box.querySelector('.hunger-portrait>span').append(guideText('咕嚕'));
+  box.querySelector('h2').append(guideText('我好餓喔'),'！');
+  voice.append('🔊 ',guideText(farm?'沒有食物了':'先吃點東西吧'),'！');
+  const meter=box.querySelector('.hunger-meter');
+  meter.querySelector('strong').append(guideText('體力'),' '+energy);
+  if(battle)meter.append('　',guideText('挑戰需要'),' '+required+' ',guideText('點'));
+  foodAction(box.querySelector('.hunger-eat'),farm);
   function replay(){
    clearTimeout(collapseTimer);
-   collapseTimer=setTimeout(compact,5000);
-   speakDialogue(voice,'棉花兔',hungerLine,{replay:true});
+   collapseTimer=setTimeout(compact,farm?6800:5000);
+   speakDialogue(voice,'棉花兔',farm?emptyLine:hungerLine,{replay:true});
   }
   voice.onclick=replay;
   box.querySelector('.hunger-close').onclick=dismiss;
-  box.querySelector('.hunger-eat').onclick=eat;
+  box.querySelector('.hunger-eat').onclick=act;
   box.onkeydown=e=>e.stopPropagation();
   box.oncancel=e=>{e.preventDefault();dismiss();};
   box.onclose=()=>{if(dialog===box)dismiss();};

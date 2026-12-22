@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {freshState} from '../adventure-model.js';
-import {needsFood} from '../adventure-hunger.js';
+import {needsFood,hasBackpackFood} from '../adventure-hunger.js';
+import {hungerReadings} from '../adventure-hunger-reading.js';
 import {backpackItems,eatFromBackpack} from '../adventure-map-backpack.js';
 import {ENERGY_COST,ENERGY_DECAY_MS,canSpendEnergy} from '../adventure-food-model.js';
 import {enterLocalEncounter,enterExpedition,startExpeditionBattle,expeditionFood} from '../adventure-expedition-model.js';
@@ -39,6 +40,27 @@ test('food shortcut shows only edible inventory at home and away, and failed sav
  assert.equal(s.life.harvest.carrot,0);assert.equal(s.life.nutrition.meals[meal],2);
  assert(!needsFood(s,true));assert.equal(s.stars,before.stars);
  assert(!quoteSale(s,'furniture',[]).needsFood);
+});
+test('farm shortcut follows the full edible inventory, even on another tab',()=>{
+ const s=freshState(),meal=CLASS_MEALS[0].id;
+ s.life.seeds.carrot=4;s.life.bait.basic=8;s.life.harvest.pumpkin=1;
+ for(const [count,carrots] of [[0,0],[1,0],[1,2],[0,2],[0,0]]){
+  s.life.nutrition.meals[meal]=count;s.life.harvest.carrot=carrots;
+  const before=structuredClone(s);
+  assert.equal(hasBackpackFood(s),!!(count||carrots));
+  assert.equal(hasBackpackFood(s),backpackItems(s,{foodOnly:true}).length>0);
+  assert.deepEqual(s,before);
+ }
+});
+test('hunger hints have one reading per character and contextual tones',()=>{
+ for(const [text,reading] of hungerReadings){
+  assert.equal(reading.split(' ').length,text.length);
+  for(const syllable of reading.split(' '))assert.match(syllable,/^(?:˙[ㄅ-ㄩ]{1,3}|[ㄅ-ㄩ]{1,3}[ˊˇˋ]?)$/);
+ }
+ assert.equal(hungerReadings.get('我好餓喔'),'ㄨㄛˇ ㄏㄠˇ ㄜˋ ㄛ');
+ assert.equal(hungerReadings.get('去農場種田'),'ㄑㄩˋ ㄋㄨㄥˊ ㄔㄤˇ ㄓㄨㄥˋ ㄊㄧㄢˊ');
+ assert.equal(hungerReadings.get('吃東西'),'ㄔ ㄉㄨㄥ ˙ㄒㄧ');
+ assert.equal(hungerReadings.get('吃一份'),'ㄔ ㄧˊ ㄈㄣˋ');
 });
 test('a paid warm-village fight resumes at zero without another charge',()=>{
  const s=freshState();s.life.nutrition.energy=7;

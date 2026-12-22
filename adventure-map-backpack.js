@@ -10,6 +10,7 @@ import {walkCharacter} from './data/walk-catalog.js';
 import {ZONES} from './data/adventure-zones.js';
 import {mediaUrl} from './media-url.js';
 import {relics} from './adventure-gallery-model.js';
+import {foodAction,guideText} from './adventure-hunger-reading.js';
 
 const icons={all:'🎒',furniture:'🪑',wallpaper:'🏠',gallery:'🏛️',clothes:'👕',bait:'🪱',seeds:'🌱',meal:'🍲',harvest:'🥕',fish:'🐟',card:'🃏',tool:'🪄',relic:'💎'};
 const kinds={...TRADE_KINDS,card:'收藏卡',tool:'道具',relic:'展示寶物'};
@@ -36,13 +37,19 @@ export function eatFromBackpack(state,item,save){
 }
 function element(tag,text){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;}
 function button(text,action){const b=element('button',text);b.type='button';b.onclick=action;return b;}
-export function createMapBackpack({state,art,stop,save,changed,roomChanged,decorate,wardrobe,cards,id='island-backpack'}){
+export function createMapBackpack({state,art,stop,save,changed,roomChanged,decorate,wardrobe,cards,goFarm,id='island-backpack'}){
  const bag=element('dialog');bag.className='island-backpack unified-backpack';bag.id=id;
  const header=element('header'),title=element('h2');title.id=id+'-title';bag.setAttribute('aria-labelledby',title.id);
  const close=button('✕',()=>bag.close());close.setAttribute('aria-label','關閉物品欄');header.append(title,close);
  const status=element('p');status.className='pack-status';status.setAttribute('role','status');
  const tabs=element('nav');tabs.setAttribute('aria-label','物品分類');
  const list=element('ul');list.setAttribute('aria-label','持有物');bag.append(header,tabs,status,list);document.body.append(bag);
+ const farmLink=element('div');farmLink.className='pack-farm-link';farmLink.hidden=true;
+ if(goFarm){
+  const farmButton=button('',()=>{if(!farmLink.hidden)leaveFor(goFarm);});
+  foodAction(farmButton,true);
+  farmLink.append(guideText('沒有食物了'),farmButton);header.after(farmLink);
+ }
  let options={},category='all',observer,finder;
  function furnitureList(items,overview=false){
   const products=new Map(items.filter(item=>item.kind==='furniture').map(item=>[item.id,item]));
@@ -83,6 +90,10 @@ export function createMapBackpack({state,art,stop,save,changed,roomChanged,decor
   if(!filterOnly)decayEnergy(state().life.nutrition);
   const vitals=foodVitals(state());
   const items=backpackItems(state(),options),top=preserveScroll?list.scrollTop:0;
+  // Inspect all foods, not just the selected backpack tab. Seeds, bait,
+  // uncooked fish and non-edible ingredients do not count as a meal.
+  farmLink.hidden=!goFarm||options.allowFarm===false||items.some(foodFor)||
+    (options.hungry&&vitals.energy>=(options.required||1));
   const available=['all',...new Set(items.map(i=>i.kind))];if(!available.includes(category))category='all';
   tabs.replaceChildren(...available.map(kind=>{
    const b=button(icons[kind]+' '+kinds[kind],()=>{category=kind;refresh();});
@@ -129,7 +140,8 @@ export function createMapBackpack({state,art,stop,save,changed,roomChanged,decor
      if(result){changed?.();if(options.afterEat){bag.close();options.afterEat(foodChangeText(before,foodVitals(state())));return;}}
      refresh(result?'吃了一份'+name+'，'+foodChangeText(before,foodVitals(state()))+'。':result===null?'尚未儲存，食物仍在背包。':'這份食物目前無法使用。',true);
     });
-    b.setAttribute('aria-label','吃一份'+name);b.disabled=!!reason;
+     if(options.hungry)b.replaceChildren('🥄 ',guideText('吃一份'));
+     b.setAttribute('aria-label','吃一份'+name);b.disabled=!!reason;
     tile.append(b);
     if(reason&&!foodIsFull(vitals))tile.querySelector('.food-details').append(element('small',reason));
    }else if(item.kind==='gallery'){
@@ -143,17 +155,20 @@ export function createMapBackpack({state,art,stop,save,changed,roomChanged,decor
    else if(item.kind==='seeds'||item.kind==='bait')tile.append(element('small',item.kind==='seeds'?'農田播種':'池塘垂釣'));
    list.append(tile);
   }
-  if(!list.childElementCount&&category!=='furniture'){
-   const empty=element('li',options.hungry
-    ?vitals.energy>=(options.required||1)?'✓ 體力夠了！關閉背包，繼續冒險吧！':'🍽️ 食物吃完了，回家睡一覺或去農場收成吧！'
-    :'目前沒有可用的物品。');
-   if(options.hungry)empty.style.gridColumn='1 / -1';
+  if(!list.childElementCount&&category!=='furniture'&&farmLink.hidden){
+   const empty=element('li');
+   if(options.hungry&&vitals.energy>=(options.required||1)){
+    empty.append(guideText('體力夠了'),guideText('繼續冒險吧'));
+    empty.style.gridColumn='1 / -1';
+   }else empty.textContent='目前沒有可用的物品。';
    list.append(empty);
   }
   list.scrollTop=top;
  }
  function open(next={}){
-  if(bag.open)return;stop();options=next;category='all';finder?.reset();title.textContent=options.hungry?'🍙 吃東西':options.home?'🎒 我的物品':'🎒 背包';
+  if(bag.open)return;stop();options=next;category='all';finder?.reset();
+  if(options.hungry)title.replaceChildren('🍙 ',guideText('吃東西'));
+  else title.textContent=options.home?'🎒 我的物品':'🎒 背包';
   bag.dataset.hungry=String(!!options.hungry);
   bag.showModal();refresh(next.notice||'');close.focus({preventScroll:true});
  }
