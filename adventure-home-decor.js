@@ -10,6 +10,7 @@ import {completeAction} from './adventure-action-feedback.js';
 import {hasEnergy} from './adventure-food-model.js';
 import {FURNITURE,layoutFor,surfaceLayoutFor,visibleHomeGroups,isInterior,hasFurnitureOverlap,canPlaceFurniture,placementState,furnitureSurfacePlan,canReachInterior,placeFurniture,storeFurniture} from './adventure-model.js';
 import {furnitureFor} from './data/home-furniture.js';
+import {canRestOn,classPrize} from './class-prize-display.js';
 import {createFurnitureFinder,ownedFurniture} from './home-furniture-filter.js';
 import {ensureHomeArt} from './adventure-home-art.js?v=20261010-light2';
 import {ensureWardrobeArt} from './adventure-wardrobe-art.js';
@@ -123,7 +124,7 @@ export function createHomeDecor(api){
   $('furniture-palette').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.furniture===id)));
  }
  function move(at){const p=scene().placement;if(!p)return;const f=furnitureFor(p.id),layout=surfaceLayoutFor(state(),area());let snapped=null,best=Infinity,canSnap=false;
-  if(f.small)for(const host of layout.filter(x=>x.id!==p.id))for(const [i,s]of furnitureSurfaces(furnitureFor(host.id),host).entries()){const distance=surfaceDistance(host,s,at),facing=surfacePlacement(p,{on:host.id,surface:i},host).facing,plan=planSurfacePlacement(p.id,host,i,layout,FURNITURE,at,{facing});if(plan.position&&distance<45&&((plan.ok&&!canSnap)||(plan.ok===canSnap&&distance<best))){best=distance;canSnap=plan.ok;snapped=plan.position;}}
+  if(f.small||classPrize(f))for(const host of layout.filter(x=>x.id!==p.id&&canRestOn(f,furnitureFor(x.id))))for(const [i,s]of furnitureSurfaces(furnitureFor(host.id),host).entries()){const distance=surfaceDistance(host,s,at),facing=surfacePlacement(p,{on:host.id,surface:i},host).facing,plan=planSurfacePlacement(p.id,host,i,layout,FURNITURE,at,{facing});if(plan.position&&distance<45&&((plan.ok&&!canSnap)||(plan.ok===canSnap&&distance<best))){best=distance;canSnap=plan.ok;snapped=plan.position;}}
   delete p.on;delete p.surface;delete p.offsetX;
   // Dragging chooses a new physical spot. Return to natural occlusion there.
   delete p.layer;delete p.layerMove;
@@ -144,12 +145,13 @@ export function createHomeDecor(api){
    $('decor-hint').before(box);
   }
   const scroll=box.dataset.item===p?.id?box.scrollTop:0;
-  box.replaceChildren();box.hidden=!f?.small;box.dataset.item=p?.id||'';
-  if(!f?.small)return;
+  box.replaceChildren();box.hidden=!f?.small&&!classPrize(f);box.dataset.item=p?.id||'';
+  if(box.hidden)return;
   const layout=surfaceLayoutFor(state(),area());
   for(const host of layout){
    if(host.id===p.id||host.on)continue;
    const base=furnitureFor(host.id);
+   if(!canRestOn(f,base))continue;
    const name=base.name+(host.id===base.id?'':'・第'+host.id.slice(host.id.lastIndexOf('__')+2)+'件');
    furnitureSurfaces(base,host).forEach((surface,i)=>{
     const facing=surfacePlacement(p,{on:host.id,surface:i},host).facing;
@@ -166,6 +168,7 @@ export function createHomeDecor(api){
     box.append(b);
    });
   }
+  box.hidden=!box.children.length;
   box.scrollTop=scroll;
  }
  function layerChoices(p){
@@ -233,6 +236,9 @@ export function createHomeDecor(api){
   if(f?.wall)$('decor-hint').textContent=valid?'🖼️ 可以掛！點牆面選位置，再按 ✓。左右牆會自動轉成側面。':'🖼️ 請點房間後方或左右兩側的牆面。';
   if(f?.ceiling)$('decor-hint').textContent='選房間上方的位置掛好吊扇，再按 ✓。';
   if(f?.small)$('decor-hint').textContent=p.on?surfaceCapacityText(surfacePlan):!valid?'請放在地板上，或選擇可擺放的檯面。':'選上面的家具放上去，或點地板擺放。';
+  else if(classPrize(f)&&!$('decor-supports').hidden){
+   $('decor-hint').textContent=layoutFor(state(),area()).some(item=>item.on===p.id)?'先收起架上的東西，再放進展示櫃。':p.on?(valid?'已縮小展示，按 ✓ 擺好。':surfaceCapacityText(surfacePlan)):'選展示櫃的一層，就能縮小展示。';
+  }
   else if(p&&layoutFor(state(),area()).some(item=>item.on===p.id)&&!valid)$('decor-hint').textContent='這個方向放不下檯面上的物品，請先移走一件，原本的擺設會保留。';
   if(valid&&p?.layerMove&&!p.on){
    const name=furnitureFor(p.layerMove.id)?.name;

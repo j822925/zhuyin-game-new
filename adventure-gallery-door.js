@@ -29,7 +29,7 @@ async function enterGallery() {
   let timer;
   try {
     const trial = document.querySelector('link[href*="adventure-candidate-baisha-v1.css"]');
-    const path = trial ? './adventure-gallery.bundle.js?v=20261220-health1' : './adventure-gallery-stride.bundle.js?v=20261220-health1';
+    const path = trial ? './adventure-gallery.bundle.js?v=20261222-prizes1' : './adventure-gallery-stride.bundle.js?v=20261222-prizes1';
     const next = galleryFailures ? path+'&retry='+galleryFailures : path;
     const {openGallery} = await Promise.race([
       import(next),

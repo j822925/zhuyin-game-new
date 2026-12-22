@@ -1,4 +1,5 @@
 import {furnitureFor} from './data/home-furniture.js';
+import {classPrize} from './class-prize-display.js';
 
 // Shelf zero always holds the original collection. Physical alignment is
 // defined per illustration in adventure-gallery-art.js.
@@ -23,8 +24,13 @@ export function galleryCollection(state){
  const items=[];
  for(const id of new Set(state.furnitureOwned||[])){
   const f=furnitureFor(id);
-  if(!f||!(f.small||/^(plush-|gift-|class-gift-|class-reward-)/.test(id)))continue;
-  items.push({id,name:f.name,size:Math.max(1,Math.min(3,Math.ceil(f.fw/45))),f,placed:rooms.some(k=>state[k]?.some(p=>p.id===id))});
+  // Resolve the owned copy first. Classroom prizes include full-size wall
+  // decorations, rugs and furniture as well as tabletop pieces.
+  const prize=classPrize(f);
+  if(!f||!(prize||f.small||/^(plush-|gift-|class-gift-|class-reward-)/.test(id)))continue;
+  // Display larger prizes in miniature. Existing one/two-slot pieces keep
+  // their original footprint, so neighbouring exhibits never shift.
+  items.push({id,name:f.name,size:Math.max(1,Math.min(prize?2:3,Math.ceil(f.fw/45))),f,placed:rooms.some(k=>state[k]?.some(p=>p.id===id))});
  }
  for(const [key,[name,size]] of Object.entries(relics)){
   if(state.chapter?.seals?.[key]===true)items.push({id:'relic-'+key,name,size,relic:key});

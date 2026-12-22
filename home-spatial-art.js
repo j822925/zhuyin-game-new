@@ -1,4 +1,6 @@
 import {decodeSceneImage} from './adventure-image.js';
+import {classPrize,displayCase,displayWidth} from './class-prize-display.js';
+import {furnitureFor} from './data/home-furniture.js';
 import {pieceBounds,paintPiece} from './home-piece-art.js';
 import {turnedBounds,drawTurned} from './home-furniture-turns.js';
 import {HOME_SPATIAL_ART} from './data/home-spatial-art.js';
@@ -31,7 +33,19 @@ export function furnitureAtScale(f,item){
  if(f.role==='dining-chair'||f.role==='dining-chair-extra')return {...f,height:145};
  return f;
 }
+// Use the original prize illustration for a miniature. Full-size furniture
+// art (e.g. the boat bookcase) would otherwise cover other shelves.
+function prizeBox(art,f,item){
+ if(!item.on||!classPrize(f)||!displayCase(furnitureFor(item.on)))return null;
+ const sprite=turnedBounds(art,f,item)?.sprite;
+ const cell=sprite||art[f.atlas]?.cells?.[f.index];
+ if(!cell)return null;
+ const scale=Math.min(36/cell.h,(displayWidth(f)-2)/cell.w,42/cell.w);
+ const w=cell.w*scale,h=cell.h*scale;
+ return {x:item.x-w/2,y:item.y-h,w,h,sprite};
+}
 export function furnitureVisualBounds(art,f,item){
+ const prize=prizeBox(art,f,item);if(prize)return prize;
  const piece=pieceBounds(art,f,item);if(piece)return piece;
  f=furnitureAtScale(f,item);
  const rotated=turnedBounds(art,f,item);if(rotated)return rotated;
@@ -43,6 +57,17 @@ export function furnitureVisualBounds(art,f,item){
  return {x:item.x-w/2,y:item.y-h+(h-height)/2,w,h};
 }
 export function drawSpatialFurniture(c,art,f,item){
+ const prize=prizeBox(art,f,item);
+ if(prize){
+  const atlas=art[f.atlas],s=prize.sprite||atlas.cells[f.index];
+  const mirror=prize.sprite?s.mirror:item.facing==='left'&&!f.flat&&!f.wall;
+  c.save();
+  c.translate(mirror?prize.x+prize.w:prize.x,prize.y);
+  if(mirror)c.scale(-1,1);
+  c.drawImage(prize.sprite?.image||atlas.image,s.x,s.y,s.w,s.h,0,0,prize.w,prize.h);
+  c.restore();
+  return true;
+ }
  const piece=pieceBounds(art,f,item);if(piece){paintPiece(c,piece);return true;}
  f=furnitureAtScale(f,item);
  if(drawTurned(c,art,f,item))return true;

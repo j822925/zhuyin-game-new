@@ -275,7 +275,7 @@ export function roomWalkable(x,y,state,area='room'){
 export function canPlaceFurniture(state,id,pos,area='room',{allowDoorOverlap=false}={}){
  const f=furnitureFor(id);if(!f||!isInterior(area)||!state.furnitureOwned?.includes(id)||(f.areas&&!f.areas.includes(area))||!pos||!Number.isFinite(pos.x)||!Number.isFinite(pos.y))return false;
  if(!allowDoorOverlap&&placementBlocksDoor(f,pos,area))return false;
- if(f.wall)return wallPlacementValid(f,pos,area);
+ if(f.wall&&!pos.on)return wallPlacementValid(f,pos,area);
  if(pos.on){const p=attachedPosition({id,...pos},surfaceLayoutFor(state,area),FURNITURE);return !!p&&p.x>=60&&p.x<=1220&&p.y>=50&&p.y<=728;}
  return spatialFloorValid(f,pos);
 }

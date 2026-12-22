@@ -1,6 +1,7 @@
 import {albumShape,collectibleCell} from './home-staging.js';
 import {effectiveTurn} from './home-spatial-model.js';
 import {lookupFurniture} from './furniture-instance.js';
+import {canRestOn,displayWidth} from './class-prize-display.js';
 import {displayProjection,DISPLAY_TYPES} from './data/home-displays.js';
 import {surfaceVector,spatialFields,spatialRole,furnitureWallDepth,HOME_FLOOR} from './home-spatial-model.js';
 import {nativeCabinetGeometry,nativeBookcaseGeometry,NATIVE_CABINET_LANDMARKS_BY_STYLE} from './home-native-cabinet-geometry.js';
@@ -124,7 +125,7 @@ export function surfaceForHost(host,surface){
  const sign=host.mount==='left'?1:-1;
  return {...surface,...surface.nativeSide,dx:surface.nativeSide.dx*sign,physicalWidth:surface.physicalWidth||surface.width,projectedSpan:surface.nativeSide.width,depth:0,nativeSideSurface:true};
 }
-export function surfaceItemWidth(f,item,host,surface){const effective=surfaceForHost(host,surface),facing=item?.facing??host.facing;if(effective.nativeCabinetProjection)return f?.fw||20;return (f?.fw||20)*(effective.nativeSideSurface&&['left','right'].includes(facing)?.45:1);}
+export function surfaceItemWidth(f,item,host,surface){const effective=surfaceForHost(host,surface),facing=item?.facing??host.facing;if(effective.nativeCabinetProjection)return displayWidth(f);return displayWidth(f)*(effective.nativeSideSurface&&['left','right'].includes(facing)?.45:1);}
 // The end-on view shows a shallow horizontal strip of worktop. Project the
 // available length across that strip rather than stacking all props on one x.
 function endOnCounter(host,surface){
@@ -161,11 +162,12 @@ export function surfaceDistance(host,surface,point){surface=surfaceForHost(host,
 export function attachedPosition(item,layout,catalog){
  if(!item?.on)return null;
  const f=lookupFurniture(catalog,item.id),host=layout.find(p=>p.id===item.on),base=lookupFurniture(catalog,host?.id),surface=furnitureSurfaces(base,host)[item.surface];
- if(!f?.small||!host||host.on||host.id===item.id||!surface||!Number.isFinite(item.offsetX)||Math.abs(item.offsetX)+surfaceItemWidth(f,item,host,surface)/2>surface.width/2+1)return null;
+ if(!canRestOn(f,base)||!host||host.on||host.id===item.id||!surface||!Number.isFinite(item.offsetX)||Math.abs(item.offsetX)+surfaceItemWidth(f,item,host,surface)/2>surface.width/2+1)return null;
  const v=surfaceAxis(host,surface),a=surfaceAnchor(host,surface),facing=item.facing??(surface.nativeSideSurface?host.facing:undefined);return {x:a.x+item.offsetX*v.x,y:a.y+item.offsetX*v.y,on:host.id,surface:item.surface,offsetX:item.offsetX,...spatialFields({...item,facing})};
 }
 export function freeSurfacePosition(id,host,index,layout,catalog,preferredPoint,options={}){
- const f=lookupFurniture(catalog,id),surface=furnitureSurfaces(lookupFurniture(catalog,host.id),host)[index];if(!f?.small||!surface||host.on)return null;
+ const f=lookupFurniture(catalog,id),base=lookupFurniture(catalog,host.id),surface=furnitureSurfaces(base,host)[index];
+ if(!canRestOn(f,base)||!surface||host.on||host.id===id||layout.some(p=>p.on===id))return null;
  const facing=options.facing??layout.find(p=>p.id===id)?.facing??(surface.nativeSideSurface?host.facing:undefined),itemWidth=surfaceItemWidth(f,{facing},host,surface);
  const limit=surface.width/2-itemWidth/2;if(limit<0)return null;
  const peers=layout.filter(p=>p.id!==id&&p.on===host.id&&p.surface===index);
@@ -187,8 +189,8 @@ export function freeSurfacePosition(id,host,index,layout,catalog,preferredPoint,
 export const SURFACE_GAP=3;
 const epsilon=1e-7;
 function surfaceContext(id,host,index,layout,catalog,options={}){
- const f=lookupFurniture(catalog,id),surface=host&&furnitureSurfaces(lookupFurniture(catalog,host.id),host)[index];
- if(!f?.small||!surface||host.on)return null;
+ const f=lookupFurniture(catalog,id),base=host&&lookupFurniture(catalog,host.id),surface=host&&furnitureSurfaces(base,host)[index];
+ if(!canRestOn(f,base)||!surface||host.on||host.id===id||layout.some(p=>p.on===id))return null;
  const facing=options.facing??layout.find(p=>p.id===id)?.facing??(surface.nativeSideSurface?host.facing:undefined);
  const peers=layout.filter(p=>p.id!==id&&p.on===host.id&&p.surface===index).map(p=>({...p,width:surfaceItemWidth(lookupFurniture(catalog,p.id),p,host,surface)})).sort((a,b)=>a.offsetX-b.offsetX||a.id.localeCompare(b.id));
  return {f,surface,facing,peers,itemWidth:surfaceItemWidth(f,{facing},host,surface)};
@@ -199,7 +201,7 @@ export function surfaceCapacity(id,host,index,layout,catalog,options={}){
  const data=surfaceContext(id,host,index,layout,catalog,options);if(!data)return {fits:false,reason:'invalid-surface'};
  const {surface,peers,itemWidth}=data,occupied=peers.reduce((sum,p)=>sum+p.width,0)+Math.max(0,peers.length-1)*SURFACE_GAP;
  const required=occupied+itemWidth+(peers.length?SURFACE_GAP:0),remaining=Math.max(0,surface.width-occupied-(peers.length?SURFACE_GAP:0));
- const physicalWidth=surface.physicalWidth||surface.width,physicalRequired=(data.f.fw||20)+peers.reduce((sum,p)=>sum+(lookupFurniture(catalog,p.id)?.fw||20),0)+peers.length*SURFACE_GAP,physicalFits=physicalRequired<=physicalWidth+epsilon;
+ const physicalWidth=surface.physicalWidth||surface.width,physicalRequired=displayWidth(data.f)+peers.reduce((sum,p)=>sum+displayWidth(lookupFurniture(catalog,p.id)),0)+peers.length*SURFACE_GAP,physicalFits=physicalRequired<=physicalWidth+epsilon;
  const fits=required<=surface.width+epsilon,projectionLimited=!!surface.projectionLimited&&!fits&&physicalFits;
  return {width:surface.width,itemWidth,occupied,remaining,required,count:peers.length,fits,physicalWidth,physicalRequired,physicalFits,projectionLimited,reason:projectionLimited?'projection-limited':itemWidth>surface.width+epsilon?'item-too-wide':!fits?'surface-full':null};
 }
