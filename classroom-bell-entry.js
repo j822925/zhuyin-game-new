@@ -4,7 +4,7 @@ function attach(){
  const label=home?.querySelector('.setup #seat')?.closest('label');
  if(!label)return;
  if(window.schoolTeacherPreview||new URL(location.href).searchParams.get('demo')==='1'){observer.disconnect();return;}
- const dest=(file,version='20261221-class3')=>file+'?class='+encodeURIComponent(currentClass)+'&v='+version;
+ const dest=(file,version='20261223-match1')=>file+'?class='+encodeURIComponent(currentClass)+'&v='+version;
  if(!home.querySelector('#classroom-bell-entry')){
    const style=document.createElement('style');
    style.textContent=`
@@ -27,7 +27,7 @@ function attach(){
    const board=document.createElement('a');board.href=dest('whiteboard.html','20261222-board1');
    board.id='whiteboard-entry';board.setAttribute('aria-label','小白板');
    board.innerHTML='<img alt="" width="34" height="34" src="whiteboard.svg"><span>小白板</span>';
-   const clock=document.createElement('a');clock.href=dest('little-clock.html','20261223-clock3');
+   const clock=document.createElement('a');clock.href=dest('little-clock.html','20261223-match1');
    clock.id='little-clock-entry';clock.setAttribute('aria-label','小時鐘');
    clock.innerHTML='<img alt="" width="34" height="34" src="little-clock.svg"><span>小時鐘</span>';
    label.before(board,clock,bell);

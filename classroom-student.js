@@ -1,3 +1,4 @@
+import {actorFigure,actorLabel,ownActor} from './class-actors.js?v=20261223-match1';
 import {reliableCommands,audioStore,questionClock} from './classroom-reliable.js?v=20261221-class3';
 import {createBattlePlayer,withDeadline} from './game-requests.js?v=20261220-health1';
 import {createCompletion} from './classroom-completion.js?v=20261221-class3';
@@ -18,6 +19,16 @@ Object.assign(messages,{no_players:'先等孩子加入活動，再開始。',cho
 let transport=host&&params.get('transport')==='peer'?'peer':'cloud';let teacher=null,auth=null,state=null,socket=null,code='',seat='',offset=0,audioKey='',pendingAnswer=null,stopped=false,retry=0,heartbeat=null,lastPong=0,reconnectTimer=null,generation=0,connecting=null,firstStateTimer=null,preparing=false,prepared=0,prepareTotal=0,playGeneration=0,teacherMediaCode='',teacherAudioDone='';
 const audio=new Audio();audio.preload='auto';let armed=false;
 const board=subjectBoard(),completion=createCompletion({board,document,rankTable,storage:tabStorage}),sounds=audioStore();
+let player;
+if(studentIdentity)ownActor(studentIdentity,classId).then(actor=>{
+ if(!actor||studentSession.read()?.token!==studentIdentity.token)return;
+ player=actor;showMe($('my-seat'));
+ const h=document.getElementById('my-player');if(h)showMe(h);
+}).catch(()=>{});
+function showMe(node){
+ if(!player)return;
+ node.replaceChildren(actorFigure(player),document.createTextNode(actorLabel(studentIdentity.seat,player)));
+}
 const commands=reliableCommands({getState:()=>state,getSocket:()=>socket,onChange:()=>{pendingAnswer=commands.answer()?{key:code+':'+commands.answer().index,value:commands.answer().value}:null;if(state)render();},onError:error,storage:tabStorage,key:'zhuyin.classroom.pending.'+(host?'teacher':classId+':'+(studentIdentity?.seat||'guest'))});let ready=false;$('message').after($('reconnect'));
 const playQuestion=createBattlePlayer(audio),clock=questionClock($('timer'));
 function stopQuestion(){playGeneration++;playQuestion.stop();}
@@ -108,7 +119,7 @@ async function prepare(){if(preparing)return;preparing=true;prepared=0;const med
 
 async function prepareTeacherAudio(){const activity=code;preparing=true;prepared=0;prepareTotal=state.media.length;try{for(const url of state.media){await sounds.load(url);if(activity!==code)return;prepared++;render();}}catch{message('老師端有聲音尚未下載完成，可以先開始；聽不到時請按喇叭重試。');}finally{preparing=false;if(activity===code)render();}}
 function hostControl(label,kind,more={}){$('controls').append(button(label,()=>{message('');if(kind==='start'&&state.players.some(p=>!p.ready)){if(!confirm('還有孩子沒有準備好，要先開始嗎？'))return;more.force=true;}if(kind==='open'&&state.audioMode==='teacher'&&teacherAudioDone!==code+':'+state.index&&!confirm('老師端尚未播完題目，確定現在開始計時嗎？'))return;if(kind==='open'&&state.audioMode!=='teacher'&&state.players.some(p=>!p.heard)){if(!confirm('還有孩子沒有聽完，要開始計時嗎？'))return;more.force=true;}if(kind==='close'&&!confirm('確定結束這個活動嗎？'))return;send(kind,more);}));$('controls').lastChild.disabled=commands.hostPending()||!ready||socket?.readyState!==1||(kind==='start'&&!state.players.length);}
-function render(){refreshClock();const s=state,key=s.code+':'+s.index,subject=subjectName(s.mode);if(s.transport==='peer'){transport='peer';$('peer-status').hidden=false;document.querySelector('.notice').textContent='🖥️ P2P 教師電腦主機試玩・不發星星、不寫正式錯題紀錄；老師可下載 CSV。請保持電腦不休眠、主持頁不關閉。';}else $('peer-status').hidden=true;if(completion.render(s)){stopQuestion();return;}document.body.classList.add('classroom-active');$('room-title').textContent=(s.practiceOnly?'試連線・':'')+s.title;$('my-seat').textContent=host?'👩‍🏫 老師主持':seat+' 號';$('invite').hidden=!host||s.phase!=='lobby';$('student-link').href=s.authenticated?'https://j822925.github.io/zhuyin-game-new/classroom.html?class='+encodeURIComponent(s.classId):location.origin+'/trial/classroom.html?room='+s.code;if(host&&s.authenticated)$('invite').querySelector('p').textContent='孩子用原本主畫面圖示進遊戲、選座號並輸入密碼，再點「加入全班問答」，選本班活動即可。';
+function render(){refreshClock();const s=state,key=s.code+':'+s.index,subject=subjectName(s.mode);if(s.transport==='peer'){transport='peer';$('peer-status').hidden=false;document.querySelector('.notice').textContent='🖥️ P2P 教師電腦主機試玩・不發星星、不寫正式錯題紀錄；老師可下載 CSV。請保持電腦不休眠、主持頁不關閉。';}else $('peer-status').hidden=true;if(completion.render(s)){stopQuestion();return;}document.body.classList.add('classroom-active');$('room-title').textContent=(s.practiceOnly?'試連線・':'')+s.title;if(player)showMe($('my-seat'));else $('my-seat').textContent=host?'👩‍🏫 老師主持':seat+' 號';$('invite').hidden=!host||s.phase!=='lobby';$('student-link').href=s.authenticated?'https://j822925.github.io/zhuyin-game-new/classroom.html?class='+encodeURIComponent(s.classId):location.origin+'/trial/classroom.html?room='+s.code;if(host&&s.authenticated)$('invite').querySelector('p').textContent='孩子用原本主畫面圖示進遊戲、選座號並輸入密碼，再點「加入全班問答」，選本班活動即可。';
  $('phase-title').textContent=({lobby:'🌈 等大家加入',listening:'🔊 先聽題目，等老師開始',question:subject||'✨ 選出你聽到的注音！',paused:'⏸️ 老師暫停中',reveal:'🌟 一起看正確答案',finished:'🏆 全班挑戰完成！',closed:'活動已結束'})[s.phase];$('progress').textContent=s.index<0?`已加入 ${s.players.length} 位，準備好 ${s.players.filter(p=>p.ready).length} 位`:`第 ${s.index+1} / ${s.total} 題・已作答 ${s.players.filter(p=>p.answered).length} / ${s.players.length} 位`;
  const choices=$('choices'),stamp=JSON.stringify([key,s.phase,s.mine?.answer,pendingAnswer?.value,ready,s.question?.choices]);
  const redraw=choices.dataset.stamp!==stamp;
@@ -160,7 +171,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted){stopped=false;refreshCloc
 async function studentRooms(){
  const entry=$('student-entry');entry.replaceChildren(el('h2','🎒 加入全班問答'));
  if(!studentIdentity){entry.append(el('p',tabStorage?'先用平常的學號和密碼登入，就可以和同學一起答題囉！':'瀏覽器無法保留登入資料。請允許網站儲存資料，再回首頁登入。'));const link=el('a','🏡 回首頁登入');link.className='home';link.href=homeUrl;entry.append(link);return;}
- seat=studentIdentity.seat;entry.append(el('h3',seat+' 號，選老師開的活動吧！'));const list=el('div');list.className='activity-list';entry.append(list);const refresh=button('↻ 重新看看老師開好了沒',studentRooms);entry.append(refresh);refresh.disabled=true;message('');
+ seat=studentIdentity.seat;const h=el('h3',actorLabel(seat));h.id='my-player';showMe(h);entry.append(h,el('p','選老師開的活動吧！'));const list=el('div');list.className='activity-list';entry.append(list);const refresh=button('↻ 重新看看老師開好了沒',studentRooms);entry.append(refresh);refresh.disabled=true;message('');
  try{const [cloud,peer]=await Promise.all([api('/student-rooms',{device}).catch(e=>({rooms:[],failure:e})),api('/peer/student-rooms',{device}).catch(e=>({rooms:[],failure:e}))]);if(cloud.failure&&peer.failure)throw cloud.failure;const out={rooms:[...cloud.rooms,...peer.rooms]};if(!out.rooms.length)list.append(el('p','🌱 老師還沒有開活動。等老師開好，再按下面的重新讀取。'));if(cloud.failure||peer.failure)list.append(el('p','⚠ 部分活動暫時無法讀取；請確認老師開的活動是否出現，必要時重新讀取。'));
  for(const room of out.rooms){const b=button((room.transport==='peer'?'🖥️ P2P 試玩・':'🚀 ')+room.title+(room.phase==='lobby'?'・加入活動':'・回到活動'),async()=>{if(connecting||socket?.readyState<=1)return;await unlock();transport=room.transport||'cloud';code=room.code;stopped=false;retry=0;await connect();});b.className='primary activity-join';list.append(b);}
  }catch(e){error(e);const link=el('a','🏡 回首頁');link.className='home';link.href=homeUrl;list.append(link);}finally{refresh.disabled=false;}

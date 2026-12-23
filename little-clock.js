@@ -1,3 +1,4 @@
+import {actorFigure,actorLabel,countdown} from './class-actors.js?v=20261223-match1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 import {currentClass,classStorageKey} from './class-context.js?v=20261023-exam1';
 import {boardSocket} from './whiteboard-core.js?v=20261222-board1';
@@ -13,7 +14,15 @@ try{
 const same=()=>identity&&session.read()?.token===identity.token;
 let minutes=420,seconds=null,marks=false,turn=null,tick,round='',revision=0,dirty=false,inflight,timeout,delay,stopped=false;
 let quiz=null,answer=0,submitting=false;
-const frozen=()=>!!quiz&&(quiz.preview||quiz.rank!=null||submitting||!round||!link.ready);
+const timer=countdown($('remaining'),n=>{
+ if(!n&&quiz&&!quiz.closed){turn=null;quiz.elapsed=true;showQuiz();render();}
+});
+function showPlayer(actor,pose='idle'){
+ $('title').hidden=!!actor;$('self').hidden=!actor;
+ $('player').replaceChildren();
+ if(actor)$('player').append(actorFigure(actor,pose,54),document.createTextNode(actorLabel(identity.seat,actor)));
+}
+const frozen=()=>!!quiz&&(quiz.closed||quiz.elapsed||quiz.preview||quiz.rank!=null||submitting||!round||!link.ready);
 function adjust(unit,delta){
  if(quiz?.mode!=='read'||frozen())return;
  const size=unit===60?12:unit===10?6:10;
@@ -37,20 +46,44 @@ function paintAnswer(){
 }
 function showQuiz(){
  $('question').hidden=!quiz;
+ face.hidden=!!quiz?.final;
+ document.getElementById('my-result')?.remove();
+ document.body.toggleAttribute('data-final',!!quiz?.final);
  if(!quiz){
+  timer(null);showPlayer(null);
   delete document.body.dataset.mode;delete document.body.dataset.locked;
   face.removeAttribute('aria-disabled');return;
  }
  const reading=quiz.mode==='read',locked=frozen();
+ const won=quiz.final?quiz.total?.cheer:quiz.rank>0;
+ const pose=quiz.closed||!quiz.duration&&quiz.rank!=null?(won?'win':'lose'):'idle';
+ showPlayer(quiz.actor,pose);
+ $('player').className=pose;
  document.body.dataset.mode=quiz.mode;
  document.body.toggleAttribute('data-locked',locked);
  face.setAttribute('aria-disabled',String(locked||reading));
  $('prompt').textContent=quiz.preview?'看老師撥鐘':reading?'現在是幾點？':'請撥到';
- $('goal').hidden=reading;$('goal').textContent=reading?'':digital(quiz.target);
+ $('goal').hidden=reading;$('goal').textContent=reading||quiz.final?'':digital(quiz.target);
  $('answer-clock').hidden=!reading||quiz.preview;
  paintAnswer();
  for(const b of $('answer-clock').querySelectorAll('button'))b.disabled=locked;
  $('confirm-answer').disabled=$('confirm-answer').hidden=locked;
+ if(quiz.final){
+  $('prompt').textContent='全班總結算';
+  $('answer-clock').hidden=true;$('goal').hidden=false;
+  $('goal').textContent=quiz.total.score+' 分';
+  $('feedback').textContent='第 '+quiz.total.place+' 名　'+(won?'太棒了！':'下次再加油！');
+  const figure=actorFigure(quiz.actor,pose,360);
+  figure.id='my-result';face.after(figure);
+  return;
+ }
+ if(quiz.closed){
+  $('feedback').textContent=(won?'✓ 答對了！':quiz.submitted?'再接再厲！':'時間到！')+'　答案 '+digital(quiz.target);
+  return;
+ }
+ if(quiz.duration&&(quiz.submitted||quiz.elapsed)){
+  $('feedback').textContent=quiz.submitted?'已交卷，等揭曉':'時間到！';return;
+ }
  $('feedback').textContent=quiz.rank!=null?(quiz.rank?'✓ 答對了！第 '+quiz.rank+' 名':'已交卷，等老師講解'):
   submitting?'送出中…':!round||!link.ready?'等待連線':quiz.preview?'等老師出題':reading?'':'↻ 順時針撥紅色長針';
 }
@@ -112,7 +145,7 @@ face.onpointerdown=e=>{
  e.preventDefault();turn={id:e.pointerId,move};face.setPointerCapture(e.pointerId);render();
 };
 face.onpointermove=e=>{
- if(turn?.id!==e.pointerId)return;
+ if(turn?.id!==e.pointerId||frozen())return;
  const m=turn.move(...point(e));if(m!==minutes)setTime(m);
 };
 function finish(e){
@@ -141,17 +174,21 @@ function receive(d){
   round=d.open?d.round:'';
   const keepDraft=round&&quiz?.round===round;
   submitting=false;
-  quiz=round&&d.mode?{round,mode:d.mode,target:d.target,preview:d.preview,rank:d.board.rank}:null;
+  quiz=round&&d.mode?{round,mode:d.mode,target:d.target,preview:d.preview,
+   actor:d.actor,duration:d.duration,closed:d.closed,final:d.final,total:d.total,submitted:d.board.submitted,
+   rank:d.duration?(d.board.submitted?Number(!!d.board.correct):null):d.board.rank}:null;
+  timer(quiz?d:null);
   if(quiz){
    if(!keepDraft)answer=0;
    if(quiz.rank!=null)answer=d.board.lines[0][0];
    minutes=quiz.mode==='read'?quiz.target:quiz.rank!=null?answer:keepDraft?minutes:d.start;
    marks=false;$('marks').setAttribute('aria-pressed','false');
    setReadouts({digits:false,words:false});secondsOn(false);showQuiz();
-   show(quiz.rank!=null?'已交卷':quiz.preview?'跟著老師':'作答中',true);
+   show(quiz.final?'已結算':quiz.closed?'已揭曉':quiz.rank!=null?'已交卷':quiz.preview?'跟著老師':'作答中',true);
    return;
   }
   showQuiz();
+  if(round)showPlayer(d.actor);
   if(!round){setReadouts();show(d.excluded?'本輪自己練習':'自己練習');render();return;}
   revision=d.board.rev;minutes=d.board.lines[0]?.[0]??d.start??420;
   setReadouts(d);
@@ -169,9 +206,10 @@ function receive(d){
 }
 function status(s){
  if(s==='ready')return;
+ timer(null);
  resetQueue();delay=null;turn=null;round='';
  submitting=false;showQuiz();
- if(s==='denied'){if(!quiz)setReadouts();return show('自己練習 · 請先登入');}
+ if(s==='denied'){showPlayer(null);if(!quiz)setReadouts();return show('自己練習 · 請先登入');}
  if(s==='replaced')return show('另一台已開啟');
  if(s==='offline'||s==='limit')return show('未連線',false,true);
  show(s==='retrying'?'重新連線中':'連線中');
@@ -179,13 +217,16 @@ function status(s){
 const link=boardSocket({url:api+'socket'+cid,receive,status,issue:async()=>{
  if(!same())throw Error('denied');
  const r=await fetch(api+'join'+cid,{method:'POST',headers:{Authorization:'Bearer '+identity.token,'Content-Type':'application/json'},body:'{}',cache:'no-store'});
+ if(r.status===403&&(await r.clone().json().catch(()=>null))?.error==='activity_unavailable'){
+   link.stop();quiz=null;showQuiz();show('自己練習');setReadouts();render();throw Error('denied');
+ }
  if([401,403].includes(r.status))throw Error('denied');
  if([429,503].includes(r.status))throw Error('limit');
  if(!r.ok)throw Error('network');
  return r.json();
 }});
 $('retry').onclick=()=>link.start();
-function leave(){stopped=true;link.stop();resetQueue();turn=null;submitting=false;showQuiz();secondsOn(false);}
+function leave(){timer(null);stopped=true;link.stop();resetQueue();turn=null;submitting=false;showQuiz();secondsOn(false);}
 function resume(){if(!document.hidden&&stopped){stopped=false;if(same())link.start();else{quiz=null;showQuiz();setReadouts();show('自己練習');}}}
 addEventListener('pagehide',leave);addEventListener('pageshow',resume);
 document.addEventListener('visibilitychange',()=>document.hidden?leave():resume());

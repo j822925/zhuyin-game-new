@@ -1,3 +1,4 @@
+import {actorFigure,actorLabel,ownActor} from './class-actors.js?v=20261223-match1';
 import {currentClass,classStorageKey} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 const $=id=>document.getElementById(id),cid=encodeURIComponent(currentClass);
@@ -10,6 +11,7 @@ try{
 }catch{}
 let ws,timeout,heartbeat,retryTimer,request,version=0,attempts=0,view,sending=false,last=0,running=false;
 const same=()=>identity&&session.read()?.token===identity.token;
+const profile=identity?ownActor(identity,currentClass).catch(()=>null):null;
 function show(status,title,label,tip){
  document.body.dataset.state=status;
  $('status').textContent=title;$('tip').textContent=tip;
@@ -42,7 +44,11 @@ function connect(){
  if(!same())return login();
  if(navigator.onLine===false)return lost(false);
  running=true;const v=version;
- $('account').textContent=identity.seat+' 號';
+ $('account').textContent=actorLabel(identity.seat);
+ profile?.then(actor=>{
+  if(!actor||!same())return;
+  $('account').replaceChildren(actorFigure(actor),document.createTextNode(actorLabel(identity.seat,actor)));
+ });
  show('waiting','正在連線…','等一下','請等畫面顯示可以搶答。');
  try{ws=new WebSocket('wss://'+host+'/bell/connect?class='+cid);}catch{return lost(false);}
  timeout=setTimeout(()=>lost(),12000);

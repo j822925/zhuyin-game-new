@@ -69,3 +69,20 @@ body[data-locked] .picker button{visibility:hidden;min-height:0;height:0;overflo
  #feedback{font-size:16px}
 }
 @media(max-height:600px) and (orientation:landscape){body[data-mode] .dial{width:min(47vw,calc(100dvh - 60px))}body[data-mode] .key{display:none}}
+#self,#player{display:flex;align-items:center;justify-content:center;gap:.4em;max-width:50vw;min-width:0}
+#player{font-size:clamp(16px,2.2vw,26px);overflow-wrap:anywhere;line-height:1.1}
+#player canvas{flex:none}
+#remaining{flex:none;color:#fff8db;background:#275b50;border-radius:1em;padding:.2em .58em;font:bold clamp(20px,3.1vw,37px)/1.2 system-ui;font-variant-numeric:tabular-nums}
+#remaining.urgent{background:#ae3e24}
+body[data-locked] #player.win canvas{animation:cheer .55s ease-in-out 3}
+body[data-locked] #player.lose canvas{animation:rest 1.5s ease-out 2}
+@keyframes cheer{45%{transform:translateY(-9px) rotate(5deg)}}
+@keyframes rest{45%{transform:translateY(4px) rotate(-8deg)}}
+@media(max-width:660px){#player{font-size:0}#player canvas{width:42px!important;height:42px!important}#remaining{font-size:17px}header a{font-size:14px;padding:4px 6px}}
+@media(prefers-reduced-motion:reduce){#player canvas{animation:none!important}}
+body[data-final] .key{display:none}
+#my-result{display:block;width:min(75%,44dvh)!important;height:auto!important;margin:auto;filter:drop-shadow(0 1.4vh 1vh #154a3826)}
+@media(prefers-reduced-motion:no-preference){
+ #my-result.win{animation:cheer .6s ease-in-out 4}
+ #my-result.lose{animation:rest 1.5s ease-out 2}
+}
