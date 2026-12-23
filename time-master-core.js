@@ -42,3 +42,12 @@ export function makeRound(level,rng=Math.random){
   return {start,add,answer,isDigital,options:shuffled(choices,rng)};
  });
 }
+// Use the same shuffle in the browser and the reward verifier.
+export function roundFromId(level,id){
+ let seed=Number.parseInt(id.slice(0,8),16);
+ return makeRound(level,()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296));
+}
+export function perfectRound(level,id,answers){
+ if(!Number.isInteger(level)||!levels[level]||typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id))return false;
+ return Array.isArray(answers)&&answers.length===10&&roundFromId(level,id).every((q,i)=>answers[i]===q.answer);
+}

@@ -7,7 +7,7 @@ const entrances=[
  './tone-entry.js?v=20261220-health1',
  './teacher-hub.js?v=20261220-health1',
  './annual-challenge-entry.js?v=20261220-health1',
- './arithmetic-entry.js?v=20261220-health1',
+ './arithmetic-entry.js?v=20261223-clock3',
  './hanzi-entry.js?v=20261220-health1',
  './helper-entry.js?v=20261201-fragments1'
 ];

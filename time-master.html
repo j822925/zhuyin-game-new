@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>時間達人｜池東探險島</title>
-<link rel="icon" href="little-clock.svg"><link rel="stylesheet" href="time-master.css?v=20261223-time1"></head>
+<link rel="icon" href="little-clock.svg"><link rel="stylesheet" href="time-master.css?v=20261223-time2"></head>
 <body>
 <header><a id="home" href="index.html">‹ 學習廣場</a><h1><img src="little-clock.svg" alt="">時間達人</h1><button id="pick" hidden>選難度</button></header>
 <main>
 <section id="entry" hidden>
  <h2>今天想挑戰哪一關？</h2>
  <div id="levels" role="group" aria-label="選擇難度"></div>
- <button class="primary" id="start">開始挑戰 ▶</button><p>每回合 10 題</p>
+ <button class="primary" id="start">開始挑戰 ▶</button><p>每回合 10 題，全對得 1 顆星，每天最多 30 顆。</p>
 </section>
 <section id="play" hidden>
  <div class="meter"><b id="stage"></b><div id="progress"></div><span id="count"></span></div>
@@ -22,10 +22,11 @@
 </section>
 <section id="result" hidden>
  <img id="mascot" alt=""><h2 id="finish">完成了！</h2><div id="score"></div>
+ <p id="award" role="status" hidden></p><button id="claim" hidden>重新領星</button>
  <div class="actions"><button id="retry" hidden>再練錯題</button><button id="repeat" class="primary">再玩一次 ▶</button></div>
  <div id="review"></div>
 </section>
 <section id="login" hidden><h2>請回學習廣場登入</h2><a id="return" class="primary">回學習廣場</a></section>
 </main>
-<script type="module" src="time-master.js?v=20261223-time1"></script>
+<script type="module" src="time-master.js?v=20261223-time2"></script>
 </body></html>

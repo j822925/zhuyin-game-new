@@ -41,7 +41,7 @@ function attach(){
   }
  }
  if(!permitted){link?.remove();return;}if(link)return;
- link=document.createElement('a');link.id='arithmetic-island-entry';link.className='world forest';link.href=classUrl('arithmetic.html'+(demo?'?demo=1':''));link.innerHTML='<h3 class="home-level-title">加減玩</h3><span class="world-art" aria-hidden="true"><img loading="eager" decoding="async" class="character-portrait" src="assets/performance-v1/269d92a095f3e923.webp?v=cozy-final" alt="" draggable="false"><i>3＋2＝？</i></span><span class="world-status">開始玩 →</span>';worlds.append(link);
+ link=document.createElement('a');link.id='arithmetic-island-entry';link.className='world forest';link.href=classUrl('arithmetic.html'+(demo?'?demo=1':''));link.innerHTML='<h3 class="home-level-title">加減玩</h3><span class="world-art" aria-hidden="true"><img loading="eager" decoding="async" class="character-portrait" src="arithmetic-cover.svg?v=20261223-clock3" alt="" draggable="false" style="align-self:center;object-fit:contain;max-width:96%;max-height:98%"></span><span class="world-status">開始玩 →</span>';worlds.append(link);
 }
 function trial(){const grid=document.querySelector('#teacher-testing-hub .teacher-test-grid');if(!demo||!grid||grid.querySelector('[data-math-trial]'))return;const a=document.createElement('a');a.dataset.mathTrial='1';a.href=classUrl('arithmetic.html?demo=1');a.innerHTML='<b>＋ 加減玩</b><span>選範圍、計算打怪。</span>';grid.append(a);}
 function refresh(){attach();if(demo)trial();}

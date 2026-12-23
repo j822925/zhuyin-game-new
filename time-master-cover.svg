@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 220">
+ <defs>
+  <linearGradient id="gold" x2="0.2" y2="1"><stop stop-color="#fff397"/><stop offset=".55" stop-color="#ffc457"/><stop offset="1" stop-color="#e68a2b"/></linearGradient>
+  <linearGradient id="mint" x2=".3" y2="1"><stop stop-color="#b8f7df"/><stop offset=".48" stop-color="#60caba"/><stop offset="1" stop-color="#289285"/></linearGradient>
+  <linearGradient id="red" x2=".2" y2="1"><stop stop-color="#ffc795"/><stop offset=".5" stop-color="#f9855c"/><stop offset="1" stop-color="#da5742"/></linearGradient>
+  <linearGradient id="wood" x2=".35" y2="1"><stop stop-color="#ffdda4"/><stop offset=".6" stop-color="#d99654"/><stop offset="1" stop-color="#b66638"/></linearGradient>
+  <path id="star" d="M0-15Q2-2 12 0Q2 2 0 15Q-2 2-12 0Q-2-2 0-15" fill="#ffd157" stroke="#bf7830" stroke-width="1.8"/>
+ </defs>
+ <ellipse cx="120" cy="201" rx="89" ry="10" fill="#396d48" opacity=".16"/>
+ <use href="#star" transform="translate(20 88) scale(.86)"/><use href="#star" transform="translate(220 142) scale(.85)"/>
+ <g stroke="#764529" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="none" d="M85 55C85 0 155 0 155 55" stroke-width="8"/>
+  <path d="M110 39V25Q120 18 130 25V39" fill="url(#gold)"/>
+  <g id="side">
+   <path d="M64 165L52 193Q50 203 63 200L94 177M63 23L84 61" fill="url(#wood)" stroke-width="6"/>
+   <g transform="rotate(-36 57 43)">
+    <rect x="52" y="9" width="10" height="21" rx="5" fill="#cd7431"/>
+    <path d="M22 50C22 5 92 5 92 50Z" fill="url(#gold)"/>
+    <path d="M32 39Q37 26 51 25" stroke="#ffface" fill="none" stroke-width="6"/>
+    <rect x="18" y="44" width="78" height="12" rx="6" fill="url(#gold)"/>
+   </g>
+  </g>
+  <use href="#side" transform="translate(240) scale(-1 1)"/>
+  <circle cx="120" cy="118" r="84" fill="#278276" stroke="#215e59" stroke-width="5"/>
+  <circle cx="120" cy="113" r="82" fill="url(#mint)" stroke="#236964"/>
+  <path d="M49 94Q59 58 95 45" fill="none" stroke="#dbfff1" stroke-width="7"/>
+  <circle cx="120" cy="116" r="71" fill="#fff9df" stroke="#276958"/>
+  <g stroke="#a58250" stroke-width="3"><path transform="rotate(0 120 116)" d="M120 50v4"/><path transform="rotate(30 120 116)" d="M120 50v4"/><path transform="rotate(60 120 116)" d="M120 50v4"/><path transform="rotate(90 120 116)" d="M120 50v4"/><path transform="rotate(120 120 116)" d="M120 50v4"/><path transform="rotate(150 120 116)" d="M120 50v4"/><path transform="rotate(180 120 116)" d="M120 50v4"/><path transform="rotate(210 120 116)" d="M120 50v4"/><path transform="rotate(240 120 116)" d="M120 50v4"/><path transform="rotate(270 120 116)" d="M120 50v4"/><path transform="rotate(300 120 116)" d="M120 50v4"/><path transform="rotate(330 120 116)" d="M120 50v4"/></g>
+ </g>
+ <g fill="#204e48" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle" font-size="18"><text x="120" y="70">12</text><text x="146" y="77">1</text><text x="165" y="96">2</text><text x="172" y="122">3</text><text x="165" y="148">4</text><text x="146" y="167">5</text><text x="120" y="174">6</text><text x="94" y="167">7</text><text x="75" y="148">8</text><text x="68" y="122">9</text><text x="75" y="96">10</text><text x="94" y="77">11</text></g>
+ <g stroke-linecap="round"><path stroke="#1c5889" stroke-width="11" d="M120 116L85 125"/><path stroke="#d84531" stroke-width="7" d="M120 107V157"/></g>
+ <circle cx="120" cy="116" r="9" fill="url(#gold)" stroke="#764529" stroke-width="3"/>
+</svg>

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {makeRound,label,levels} from '../time-master-core.js';
+import {makeRound,label,levels,roundFromId,perfectRound} from '../time-master-core.js';
 import {cycle} from '../clock-face.js';
 test('time options display exact hour, half past and digital forms',()=>{
  assert.equal(label(300,false),'五點');assert.equal(label(330,false),'五點半');
@@ -25,5 +25,20 @@ for(let level=0;level<levels.length;level++)test('choice validity and difficulty
    if(level===3)assert(q.start%5!==0);
    if(level===4)assert(q.add>0&&q.add<=60&&q.start%5===0);
   }
+ }
+});
+test('time rewards require the ten original answers on the same difficulty',()=>{
+ const id='3cd05965-a879-4b19-b32c-38fa826418b2';
+ for(let level=0;level<5;level++){
+  const keys=roundFromId(level,id).map(q=>q.answer);
+  assert(perfectRound(level,id,keys));
+  assert(!perfectRound(level,id,keys.slice(1)));
+  assert(!perfectRound(level,id,[...keys,keys[0]]));
+  assert(!perfectRound(level,id,[keys[0]+1,...keys.slice(1)]));
+  assert(!perfectRound(level,id,keys.map(String)));
+  assert(!perfectRound(level,id.slice(1),keys));
+  assert(!perfectRound(level,'44444444'+id.slice(8),keys));
+  assert(!perfectRound((level+1)%5,id,keys));
+  assert(!perfectRound(5,id,keys));
  }
 });

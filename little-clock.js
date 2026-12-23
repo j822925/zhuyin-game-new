@@ -12,6 +12,56 @@ try{
 }catch{}
 const same=()=>identity&&session.read()?.token===identity.token;
 let minutes=420,seconds=null,marks=false,turn=null,tick,round='',revision=0,dirty=false,inflight,timeout,delay,stopped=false;
+let quiz=null,answer=0,submitting=false;
+const frozen=()=>!!quiz&&(quiz.preview||quiz.rank!=null||submitting||!round||!link.ready);
+function adjust(unit,delta){
+ if(quiz?.mode!=='read'||frozen())return;
+ const size=unit===60?12:unit===10?6:10;
+ const part=Math.floor(answer/unit)%size;
+ answer+=((part+delta+size)%size-part)*unit;
+ paintAnswer();
+}
+for(const [id,unit,name] of [['hours',60,'小時'],['tens',10,'分鐘十位'],['ones',1,'分鐘個位']]){
+ const control=delta=>{
+  const b=document.createElement('button');
+  b.textContent=delta>0?'▲':'▼';b.setAttribute('aria-label',name+(delta>0?'增加':'減少'));
+  b.onclick=()=>adjust(unit,delta);return b;
+ };
+ $(id).append(control(1),document.createElement('strong'),control(-1));
+}
+function paintAnswer(){
+ const [h,m]=digital(answer).split(':');
+ $('hours').children[1].textContent=h;
+ $('tens').children[1].textContent=m[0];
+ $('ones').children[1].textContent=m[1];
+}
+function showQuiz(){
+ $('question').hidden=!quiz;
+ if(!quiz){
+  delete document.body.dataset.mode;delete document.body.dataset.locked;
+  face.removeAttribute('aria-disabled');return;
+ }
+ const reading=quiz.mode==='read',locked=frozen();
+ document.body.dataset.mode=quiz.mode;
+ document.body.toggleAttribute('data-locked',locked);
+ face.setAttribute('aria-disabled',String(locked||reading));
+ $('prompt').textContent=quiz.preview?'看老師撥鐘':reading?'現在是幾點？':'請撥到';
+ $('goal').hidden=reading;$('goal').textContent=reading?'':digital(quiz.target);
+ $('answer-clock').hidden=!reading||quiz.preview;
+ paintAnswer();
+ for(const b of $('answer-clock').querySelectorAll('button'))b.disabled=locked;
+ $('confirm-answer').disabled=$('confirm-answer').hidden=locked;
+ $('feedback').textContent=quiz.rank!=null?(quiz.rank?'✓ 答對了！第 '+quiz.rank+' 名':'已交卷，等老師講解'):
+  submitting?'送出中…':!round||!link.ready?'等待連線':quiz.preview?'等老師出題':reading?'':'↻ 順時針撥紅色長針';
+}
+$('confirm-answer').onclick=()=>{
+ if(!quiz||frozen()||turn)return;
+ if(!same()){link.stop();status('denied');return;}
+ const value=quiz.mode==='read'?answer:minutes;
+ submitting=true;showQuiz();
+ if(!link.send({op:'submit',round,id:crypto.randomUUID(),minutes:value})){link.interrupt();return;}
+ timeout=setTimeout(()=>link.interrupt(),6500);
+};
 // Wait for the classroom settings before showing a time to a signed-in child.
 let showDigits=!identity,showWords=!identity;
 function setReadouts(d={}){
@@ -24,7 +74,7 @@ function renderReadouts(){
  $('digital').textContent=showDigits?digital(minutes):'';
  $('words').textContent=showWords?words(minutes):'';
  const label=showWords?words(minutes):showDigits?digital(minutes):'';
- face.setAttribute('aria-label',(label?label+'，':'')+'順時針撥動紅色長針');
+ face.setAttribute('aria-label',quiz?.mode==='read'?'老師的鐘面':(label?label+'，':'')+'順時針撥動紅色長針');
 }
 function render(){
  drawClock(face,minutes,{seconds,marks,active:!!turn});
@@ -38,7 +88,7 @@ function resetQueue(){
 }
 function send(){
  clearTimeout(delay);
- if(!round||!dirty||inflight||!link.ready)return;
+ if(quiz||!round||!dirty||inflight||!link.ready)return;
  if(!same()){link.stop();status('denied');return;}
  inflight={op:'time',id:crypto.randomUUID(),base:revision,round,minutes};
  dirty=false;
@@ -47,7 +97,7 @@ function send(){
 }
 function setTime(value,finish=false){
  minutes=cycle(value);render();
- if(!round||!link.ready)return;
+ if(quiz||!round||!link.ready)return;
  dirty=true;
  if(finish)send();
  else if(!delay)delay=setTimeout(()=>{delay=null;send();},220);
@@ -57,7 +107,7 @@ function point(e){
  return [(e.clientX-r.left)*400/r.width-200,(e.clientY-r.top)*400/r.height-200];
 }
 face.onpointerdown=e=>{
- if(turn||e.button!==0)return;
+ if(turn||e.button!==0||quiz?.mode==='read'||frozen())return;
  const move=beginTurn(minutes,...point(e));if(!move)return;
  e.preventDefault();turn={id:e.pointerId,move};face.setPointerCapture(e.pointerId);render();
 };
@@ -82,19 +132,34 @@ function secondsOn(on){
  },1000);
  render();
 }
-$('seconds').onclick=()=>secondsOn(seconds===null);
+$('seconds').onclick=()=>{if(!quiz)secondsOn(seconds===null);};
 function receive(d){
  if(!same()){link.stop();status('denied');return;}
  if(d.type==='state'){
   const changed=d.round!==round;
   resetQueue();delay=null;turn=null;
   round=d.open?d.round:'';
+  const keepDraft=round&&quiz?.round===round;
+  submitting=false;
+  quiz=round&&d.mode?{round,mode:d.mode,target:d.target,preview:d.preview,rank:d.board.rank}:null;
+  if(quiz){
+   if(!keepDraft)answer=0;
+   if(quiz.rank!=null)answer=d.board.lines[0][0];
+   minutes=quiz.mode==='read'?quiz.target:quiz.rank!=null?answer:keepDraft?minutes:d.start;
+   marks=false;$('marks').setAttribute('aria-pressed','false');
+   setReadouts({digits:false,words:false});secondsOn(false);showQuiz();
+   show(quiz.rank!=null?'已交卷':quiz.preview?'跟著老師':'作答中',true);
+   return;
+  }
+  showQuiz();
   if(!round){setReadouts();show(d.excluded?'本輪自己練習':'自己練習');render();return;}
   revision=d.board.rev;minutes=d.board.lines[0]?.[0]??d.start??420;
   setReadouts(d);
   if(changed)secondsOn(false);else render();
   show(revision?'已同步':'全班練習',true);
- }else if(d.type==='readouts'&&round&&d.round===round){
+ }else if(d.type==='guide'&&quiz?.preview&&round&&d.round===round){
+  minutes=d.target;render();
+ }else if(d.type==='readouts'&&!quiz&&round&&d.round===round){
   // Keep the current drag and any unacknowledged hand movement intact.
   setReadouts(d);
  }else if(d.type==='ack'&&d.round===round&&inflight?.id===d.id){
@@ -105,7 +170,8 @@ function receive(d){
 function status(s){
  if(s==='ready')return;
  resetQueue();delay=null;turn=null;round='';
- if(s==='denied'){setReadouts();return show('自己練習 · 請先登入');}
+ submitting=false;showQuiz();
+ if(s==='denied'){if(!quiz)setReadouts();return show('自己練習 · 請先登入');}
  if(s==='replaced')return show('另一台已開啟');
  if(s==='offline'||s==='limit')return show('未連線',false,true);
  show(s==='retrying'?'重新連線中':'連線中');
@@ -119,8 +185,8 @@ const link=boardSocket({url:api+'socket'+cid,receive,status,issue:async()=>{
  return r.json();
 }});
 $('retry').onclick=()=>link.start();
-function leave(){stopped=true;link.stop();resetQueue();turn=null;secondsOn(false);}
-function resume(){if(!document.hidden&&stopped){stopped=false;if(same())link.start();else{setReadouts();show('自己練習');}}}
+function leave(){stopped=true;link.stop();resetQueue();turn=null;submitting=false;showQuiz();secondsOn(false);}
+function resume(){if(!document.hidden&&stopped){stopped=false;if(same())link.start();else{quiz=null;showQuiz();setReadouts();show('自己練習');}}}
 addEventListener('pagehide',leave);addEventListener('pageshow',resume);
 document.addEventListener('visibilitychange',()=>document.hidden?leave():resume());
 render();if(identity)link.start();

@@ -88,3 +88,8 @@ article canvas{width:98px;height:auto}article del{display:block;color:#a9391c}ar
  #answers button{min-height:clamp(46px,14dvh,75px)}#answers.digital button{font-size:31px}
  #response{min-height:49px}#next{font-size:17px;min-height:40px}#feedback{font-size:15px}
 }
+#award{width:fit-content;max-width:100%;margin:0 auto 18px;padding:10px 19px;border:2px solid #e9c36b;border-radius:18px;background:#fff4c4;color:#664210;font-size:clamp(17px,2.3vw,26px);line-height:1.3}
+#claim{margin-bottom:16px}
+@media(max-height:535px) and (orientation:landscape){
+ #result #mascot{height:65px}#result #score,#result #award{margin:4px auto 9px}#result #award{padding:4px 10px}
+}

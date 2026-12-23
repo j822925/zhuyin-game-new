@@ -41,3 +41,31 @@ output{color:#163e3b;display:block;font:bold clamp(54px,8.2vw,104px)/1.1 ui-mono
  .tip{font-size:16px}.reading{margin:5px auto;padding:2px;display:flex;align-items:center;justify-content:space-around}output{font-size:32px}#words{font-size:18px}
  .toggles{gap:7px}.toggles button{font-size:16px;min-height:40px;padding:3px}.toggles{margin-top:9px}.key{margin-top:6px;font-size:14px}
 }
+
+body[data-mode] .toggles,body[data-mode] .tip,body[data-mode] .reading{display:none}
+body[data-mode=read] #clock,body[data-locked] #clock{cursor:default;touch-action:auto}
+#question h2{font-size:clamp(21px,2.7vw,34px);margin:0 0 .42em;color:#295950}
+#goal,#answer-clock{font-variant-numeric:tabular-nums;border-radius:20px;color:#173f3a}
+#goal{font-size:clamp(56px,8.4vw,100px);font-weight:800;line-height:1.35;background:#e5f3e9;border:2px solid #c4decb}
+#answer-clock{display:grid;grid-template-columns:1.55fr auto 1fr 1fr;align-items:center;gap:6px;margin:auto;max-width:380px;font:bold clamp(36px,5vw,64px)/1.23 system-ui}
+.picker{display:grid;gap:5px;min-width:0}
+.picker button{padding:0;min-height:46px;line-height:1.05;background:#ffedb9;border-color:#e4c36e;box-shadow:0 3px #d1b36c;font-size:25px}
+.picker strong{background:#e5f3e9;border-radius:10px;padding:.06em 0}
+#confirm-answer{margin-top:18px;width:100%;border-color:#1e614d;background:#277356;color:white;box-shadow:0 4px #174c3c;font-size:clamp(23px,2.6vw,32px);min-height:54px}
+#feedback{font-size:clamp(18px,2.2vw,26px);font-weight:700;color:#236349;margin:12px 0 0}
+#feedback:empty{display:none}
+body[data-locked] .picker button{visibility:hidden;min-height:0;height:0;overflow:hidden}
+@media(orientation:portrait){
+ body[data-mode] .dial{width:min(84vw,51dvh)}
+ #question h2{font-size:24px}
+ #confirm-answer{margin-top:12px}
+}
+@media(max-height:600px),(max-width:600px){
+ body[data-mode] .dial{width:min(78vw,calc(100dvh - 355px));min-width:188px}
+ #question h2{font-size:18px}
+ #answer-clock{font-size:31px;gap:4px}
+ .picker button{min-height:38px;font-size:19px}
+ #confirm-answer{margin-top:10px;min-height:42px;font-size:20px;padding:3px}
+ #feedback{font-size:16px}
+}
+@media(max-height:600px) and (orientation:landscape){body[data-mode] .dial{width:min(47vw,calc(100dvh - 60px))}body[data-mode] .key{display:none}}
