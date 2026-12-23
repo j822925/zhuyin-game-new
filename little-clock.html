@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>小時鐘｜池東探險島</title><link rel="stylesheet" href="little-clock.css?v=20261223-clock1"></head>
+<body>
+<header><a id="back" href="index.html">‹ 學習廣場</a><h1><img src="little-clock.svg" width="40" height="40" alt="">小時鐘</h1><div class="connection"><span id="status" role="status">自己練習</span><button id="retry" hidden>重連</button></div></header>
+<main>
+ <div class="dial"><canvas id="clock" width="900" height="900" aria-label="順時針撥動紅色分針" role="group"></canvas></div>
+ <section>
+  <div class="tip"><span aria-hidden="true">↻</span> 順時針撥動<b>紅色長針</b></div>
+  <div class="reading"><output id="digital"></output><div id="words"></div></div>
+  <div class="toggles"><button id="marks" aria-pressed="false">分鐘刻度</button><button id="seconds" aria-pressed="false">秒針</button></div>
+  <div class="key"><span>時針</span><span>分針</span><span hidden id="second-label">秒針</span></div>
+ </section>
+</main>
+<script type="module" src="little-clock.js?v=20261223-clock1"></script></body></html>
