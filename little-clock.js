@@ -12,10 +12,23 @@ try{
 }catch{}
 const same=()=>identity&&session.read()?.token===identity.token;
 let minutes=420,seconds=null,marks=false,turn=null,tick,round='',revision=0,dirty=false,inflight,timeout,delay,stopped=false;
+// Wait for the classroom settings before showing a time to a signed-in child.
+let showDigits=!identity,showWords=!identity;
+function setReadouts(d={}){
+ showDigits=d.digits!==false;showWords=d.words!==false;
+ renderReadouts();
+}
+function renderReadouts(){
+ $('reading').hidden=!showDigits&&!showWords;
+ $('digital').hidden=!showDigits;$('words').hidden=!showWords;
+ $('digital').textContent=showDigits?digital(minutes):'';
+ $('words').textContent=showWords?words(minutes):'';
+ const label=showWords?words(minutes):showDigits?digital(minutes):'';
+ face.setAttribute('aria-label',(label?label+'，':'')+'順時針撥動紅色長針');
+}
 function render(){
  drawClock(face,minutes,{seconds,marks,active:!!turn});
- $('digital').textContent=digital(minutes);$('words').textContent=words(minutes);
- face.setAttribute('aria-label',words(minutes)+'，順時針撥動紅色長針');
+ renderReadouts();
 }
 function show(s,live=false,retry=false){
  $('status').textContent=s;document.body.dataset.live=String(live);$('retry').hidden=!retry;
@@ -76,10 +89,14 @@ function receive(d){
   const changed=d.round!==round;
   resetQueue();delay=null;turn=null;
   round=d.open?d.round:'';
-  if(!round){show(d.excluded?'本輪自己練習':'自己練習');render();return;}
+  if(!round){setReadouts();show(d.excluded?'本輪自己練習':'自己練習');render();return;}
   revision=d.board.rev;minutes=d.board.lines[0]?.[0]??d.start??420;
+  setReadouts(d);
   if(changed)secondsOn(false);else render();
   show(revision?'已同步':'全班練習',true);
+ }else if(d.type==='readouts'&&round&&d.round===round){
+  // Keep the current drag and any unacknowledged hand movement intact.
+  setReadouts(d);
  }else if(d.type==='ack'&&d.round===round&&inflight?.id===d.id){
   clearTimeout(timeout);revision=d.rev;inflight=null;show('已同步',true);
   if(dirty&&!turn)send();
@@ -88,7 +105,7 @@ function receive(d){
 function status(s){
  if(s==='ready')return;
  resetQueue();delay=null;turn=null;round='';
- if(s==='denied')return show('自己練習 · 請先登入');
+ if(s==='denied'){setReadouts();return show('自己練習 · 請先登入');}
  if(s==='replaced')return show('另一台已開啟');
  if(s==='offline'||s==='limit')return show('未連線',false,true);
  show(s==='retrying'?'重新連線中':'連線中');
@@ -103,7 +120,7 @@ const link=boardSocket({url:api+'socket'+cid,receive,status,issue:async()=>{
 }});
 $('retry').onclick=()=>link.start();
 function leave(){stopped=true;link.stop();resetQueue();turn=null;secondsOn(false);}
-function resume(){if(!document.hidden&&stopped){stopped=false;if(same())link.start();else show('自己練習');}}
+function resume(){if(!document.hidden&&stopped){stopped=false;if(same())link.start();else{setReadouts();show('自己練習');}}}
 addEventListener('pagehide',leave);addEventListener('pageshow',resume);
 document.addEventListener('visibilitychange',()=>document.hidden?leave():resume());
 render();if(identity)link.start();
