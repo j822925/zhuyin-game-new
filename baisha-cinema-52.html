@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0c2931">
+<title>阿橘與十盞星燈｜白沙線動畫試映室</title>
+<link rel="icon" href="assets/baisha-post/ajyu.jpg">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0c2931;--sea:#17434b;--paper:#fff7dd;--gold:#f5cf86;--soft:#b0cfc9;--edge:#7fb7ad36;--mint:#7be2cf;--base:clamp(12px,2.5vw,26px)}
+html,body{margin:0;min-height:100%;font-family:system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;color:var(--paper);background:var(--bg);-webkit-text-size-adjust:100%}
+body{background:radial-gradient(ellipse at 8% -8%,#295760,transparent 55vw),var(--bg);padding:env(safe-area-inset-top) max(env(safe-area-inset-right),var(--base)) max(env(safe-area-inset-bottom),24px) max(env(safe-area-inset-left),var(--base))}
+button,select{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{background:none;border:none;display:flex;align-items:center;justify-content:center;padding:0;min-height:44px;min-width:44px;gap:6px;font-weight:650}
+button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:active{opacity:.77}
+button:disabled{opacity:.32;cursor:default}
+button svg{width:21px;height:21px;fill:currentColor;flex:none}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}
+header,main{max-width:1340px;margin:auto}
+header{display:flex;align-items:center;padding:clamp(13px,2vw,25px) 0;gap:13px}
+.seal{width:54px;height:54px;flex:none;border:2px solid var(--gold);border-radius:50%;object-fit:cover;object-position:50% 21%;box-shadow:0 4px 14px #0316194d}
+h1{font-size:clamp(20px,2.2vw,29px);letter-spacing:.06em;line-height:1.3;font-family:"Songti TC","PMingLiU",serif}
+header p{font-size:13px;letter-spacing:.16em;color:var(--gold);margin-bottom:3px}
+header>span{margin-left:auto;text-align:right;font-size:14px;font-weight:600;color:var(--soft)}
+header b{color:var(--paper);font-size:18px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(329px,31%);gap:clamp(16px,2vw,26px);align-items:start}
+#deck{position:sticky;top:max(0px,env(safe-area-inset-top));z-index:5;min-width:0;background:#10343d;border:1px solid var(--edge);overflow:hidden;border-radius:20px;box-shadow:0 8px 30px #03171e66}
+#screen{position:relative;isolation:isolate;background:#04191e;aspect-ratio:16/9;overflow:hidden}
+#frame,.lp-screen,#cover,#glass,#frame canvas,#frame video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#cover{object-fit:cover;object-position:center 25%;opacity:.93}
+.lp-sub{pointer-events:none;position:absolute;bottom:3%;left:50%;transform:translateX(-50%);text-align:center;font-weight:700;line-height:1.4;padding:.32em .74em;border-radius:12px;color:#fff9e3;background:#061c24dc;width:max-content;max-width:96%;font-size:clamp(15px,1.8vw,26px);text-shadow:0 1px 3px #061c24}
+.lp-sub:empty,.post-video-controls,#frame progress{display:none}
+#glass{z-index:2;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0;gap:12px}
+#glass.start{background:linear-gradient(transparent 30%,#09161966 68%,#09191cb3);justify-content:flex-end;padding-bottom:10%}
+#glass.start span{border-radius:44px;background:var(--paper);font-size:clamp(17px,2vw,22px);padding:11px 23px;color:#154a48;box-shadow:0 4px 25px #011c24a1;display:flex;align-items:center;gap:9px}
+#glass:not(.start){background:transparent}
+#glass:not(.start) span{display:none}
+#flash{z-index:3;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:90%;background:#082128f2;text-align:center;padding:10px 16px;color:var(--paper);border-radius:14px;pointer-events:none}
+#track{height:4px;background:#48656a}
+#fill{height:100%;background:var(--gold);width:0}
+#details{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 4px;gap:9px}
+#meta{display:flex;align-items:center;gap:7px;color:var(--soft);font-size:14px;font-weight:600;letter-spacing:.02em}
+#num{color:var(--gold);font-variant-numeric:tabular-nums}
+#name{font-size:clamp(18px,2vw,25px);line-height:1.35;margin-top:4px}
+#type{font-size:12px;border:1px solid #b1d4d052;color:#bfe5db;padding:2px 7px;border-radius:6px}
+#type.movie,.movie{color:var(--gold);border-color:#f5cf8666}
+#max{color:var(--soft)}
+#ctrl{display:flex;justify-content:space-between;align-items:center;padding:9px 14px 14px;gap:5px}
+#toggle{background:var(--gold);color:#172f35;border-radius:30px;min-width:100px;font-size:16px}
+#ctrl button:not(#toggle){color:var(--paper);font-size:14px}
+#ctrl button{border-radius:30px;padding:0 9px}
+#ctrl #repeat{color:var(--soft)}
+#auto i{width:32px;height:19px;background:#567178;border-radius:13px;display:inline-block;position:relative}
+#auto i:after{content:'';position:absolute;width:13px;height:13px;border-radius:50%;top:3px;left:3px;background:#fff}
+#auto[aria-checked=true] i{background:var(--mint)}
+#auto[aria-checked=true] i:after{left:16px;background:#0a4141}
+#aside{border:1px solid var(--edge);border-radius:18px;overflow:hidden;background:#11353d}
+#tools{padding:14px 14px 12px;border-bottom:1px solid var(--edge);display:flex;align-items:center;gap:8px}
+#tools h2{font-size:18px;margin-right:auto}
+select{font-size:15px;max-width:53%;border:1px solid #9fc9c244;border-radius:12px;background-color:#173e45;color:var(--paper);padding:8px 4px;min-height:44px}
+#locate{color:var(--mint);font-size:14px}
+#list{max-height:calc(100vh - 222px);max-height:calc(100dvh - 222px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#50767d transparent;padding:0 7px 9px}
+#list h3{font-size:14px;color:var(--gold);letter-spacing:.05em;font-weight:600;padding:16px 10px 7px}
+#list button{width:100%;text-align:left;justify-content:flex-start;gap:10px;padding:8px 10px;font-size:16px;border-radius:12px;color:#effbf3;line-height:1.45}
+#list button[aria-current=true]{background:#22565c;box-shadow:inset 3px 0 var(--mint)}
+#list button em{font-size:14px;font-style:normal;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#a8ccc8}
+#list button[aria-current=true] em{color:var(--mint)}
+#list button small{color:var(--soft);font-size:12px;font-weight:500;margin-left:auto;white-space:nowrap}
+#list button small.movie{color:var(--gold)}
+#list button img{width:58px;aspect-ratio:1.65;object-fit:cover;border-radius:6px;background:#27505a}
+#info{margin:12px 6px 0;font-size:14px;line-height:1.65;color:#a6c4c3}
+#info summary{min-height:42px;cursor:pointer;color:#c6dfdc}
+#info p{margin:-6px 0 14px}
+@media(hover:hover){#list button:hover,#ctrl button:not(#toggle):hover,#max:hover{background:#22505a}}
+@media(max-width:950px){
+ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+ main{display:flex;flex-direction:column;gap:0;align-items:stretch}
+ header{margin:0 14px;gap:9px}
+ header p{font-size:11px;letter-spacing:.12em}
+ header>span{font-size:12px}
+ .seal{width:44px;height:44px}
+ #deck{border:none;border-radius:0;box-shadow:0 4px 14px #00111877}
+ #screen{max-height:48vh;max-height:48dvh}
+ #aside{background:none;border:none;border-radius:0}
+ #list{max-height:none;overflow:visible;padding:0 6px}
+ #list button{padding:9px 12px}
+ #list button img{width:68px}
+ #tools{padding:9px 16px 6px}
+ #info{margin:14px}
+ #details{padding:9px 13px 2px}
+ #ctrl{padding:4px 9px 9px}
+ #ctrl button{padding:0 6px}
+ #meta{font-size:13px}
+ #name{margin-top:2px}
+ #ctrl #toggle{min-width:86px}
+}
+@media(max-width:580px){#ctrl .words{display:none}#ctrl #repeat{min-width:40px}#list button{gap:8px;font-size:15px}#list button img{width:54px}#tools h2{font-size:17px}}
+@media(max-width:355px){#ctrl{gap:0;padding-left:3px;padding-right:3px}#ctrl button{padding:0 4px}#ctrl #toggle{min-width:74px}#list button img{display:none}header>span{font-size:0}#meta{gap:4px}#tools{padding-inline:9px}#tools h2{font-size:15px}}
+@media(orientation:landscape) and (max-height:540px){
+ body:not(.wide){padding-top:0}
+ body:not(.wide) header{display:none}
+ body:not(.wide) main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(242px,1fr);height:100dvh}
+ body:not(.wide) #list{overflow:auto;max-height:calc(100dvh - 67px)}
+ body:not(.wide) #list button img,body:not(.wide) #info,body:not(.wide) #ctrl .words,body:not(.wide) #list small{display:none}
+ body:not(.wide) #screen{max-height:calc(100dvh - 125px)}
+ body:not(.wide) #details{padding:4px 8px 0}
+ body:not(.wide) #name{font-size:16px}
+ body:not(.wide) #tools h2{font-size:14px}
+ body:not(.wide) #tools{padding:6px 8px}
+ body:not(.wide) #ctrl{gap:0;padding-inline:3px}
+ body:not(.wide) #ctrl button{padding-inline:4px;white-space:nowrap}
+ body:not(.wide) #ctrl #toggle{min-width:74px}
+}
+@media(orientation:landscape) and (max-width:650px){
+ body:not(.wide) #tools h2{display:none}
+ body:not(.wide) #tools{justify-content:space-between;gap:6px}
+ body:not(.wide) select{max-width:calc(100% - 66px)}
+}
+.wide{overflow:hidden;background:black}
+.wide #deck{position:fixed;inset:0;z-index:12;background:#031820;border:none;border-radius:0;display:flex;flex-direction:column;justify-content:center;width:100%;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wide #screen{width:100%;max-height:none;flex:1}
+.wide #details{padding:0 10px;gap:10px}
+.wide #heading{display:flex;align-items:center;gap:10px;min-width:0}
+.wide #name{font-size:16px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.wide #meta{white-space:nowrap}
+.wide #ctrl{width:min(630px,100%);margin:0 auto;padding-block:2px 8px}
+.wide #cover{object-fit:contain;object-position:center}
+.wide #glass.start{justify-content:center;padding:0}
+.wide .lp-sub{bottom:4%}
+.wide #aside,.wide header{visibility:hidden}
+@media(orientation:landscape){
+ .wide #details{position:absolute;top:env(safe-area-inset-top);right:env(safe-area-inset-right);left:env(safe-area-inset-left);justify-content:end}
+ .wide #heading{display:none}
+ .wide #max{background:#031820b0;border-radius:50%}
+ .wide #ctrl .words{display:inline}
+ .wide #ctrl{padding-bottom:3px}
+}
+@media(max-width:600px){.wide #place,.wide #type{display:none}}
+</style>
+</head>
+<body>
+<header>
+ <img class="seal" src="assets/baisha-post/ajyu.jpg" alt="">
+ <div><p>白沙線　動畫試映室</p><h1>阿橘與十盞星燈</h1></div>
+ <span><b>52</b> 段　無配樂</span>
+</header>
+<main>
+ <section id="deck" aria-label="動畫播放器">
+  <div id="screen">
+   <img id="cover" src="assets/baisha-post/counterview.jpg" alt="阿橘在送信小屋等你">
+   <div id="frame"></div>
+   <button id="glass" class="start" aria-label="開始播放"><span id="start">從頭連播</span></button>
+   <div id="flash" role="status" hidden></div>
+  </div>
+  <div id="track"><div id="fill"></div></div>
+  <div id="details">
+   <div id="heading">
+    <div id="meta"><span id="num"></span><span id="place"></span><span id="type"></span></div>
+    <h2 id="name" aria-live="polite">郵袋破了一個洞</h2>
+   </div>
+   <button id="max" aria-label="放大畫面"></button>
+  </div>
+  <div id="ctrl">
+   <button id="repeat" aria-label="重播這段"></button>
+   <button id="prev" aria-label="上一段"></button>
+   <button id="toggle">播放</button>
+   <button id="next" aria-label="下一段"></button>
+   <button id="auto" role="switch" aria-checked="true" aria-label="自動連播"><i></i>連播</button>
+  </div>
+ </section>
+ <section id="aside" aria-label="全部動畫">
+  <div id="tools"><h2>選段</h2><select id="filter" aria-label="篩選動畫"></select><button id="locate">回到本段</button></div>
+  <div id="list"></div>
+  <details id="info"><summary>影片和即時動畫有什麼不同？</summary>
+   <p>3 段影片已預先錄好，播放時讀取 MP4。49 段即時動畫由手機當場繪製，每次啟動才載入該幕的角色與場景。兩種都不用答題，畫面流暢度會受網速和裝置效能影響。</p>
+  </details>
+ </section>
+</main>
+<noscript>請用開啟 JavaScript 的 Safari 或 Chrome 播放。</noscript>
+<script type="module">
+const $=id=>document.getElementById(id);
+const icons={
+ play:'M6 4v16l14-8Z',pause:'M5 4h5v16H5zm9 0h5v16h-5z',
+ prev:'M4 5h3v14H4zm4 7 12 7V5Z',next:'M17 5h3v14h-3zM4 5v14l12-7Z',
+ repeat:'M7 7h6a5 5 0 1 1-4.8 6.5H5.1a8 8 0 1 0 8-9.5H7V1L1.5 6 7 11Z',
+ max:'M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5Z',
+ min:'M3 8h5V3h2v7H3zm11-5h2v5h5v2h-7zM3 14h7v7H8v-5H3zm11 0h7v2h-5v5h-2Z'
+};
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
+const pad=n=>String(n).padStart(2,'0');
+const make=(parent,tag,cls='',copy='')=>{const elem=document.createElement(tag);elem.className=cls;elem.textContent=copy;parent.append(elem);return elem;};
+const action=(parent,label,fn)=>{const b=make(parent,'button','',label);b.onclick=fn;b.tabIndex=-1;return b;};
+// Display numbers follow the story. Source IDs stay identical to the game.
+const movie={0:'assets/baisha-post/F00.mp4',2:'assets/baisha-post/bridge-twins.mp4',3:'assets/baisha-films/starwing-mobile.mp4'};
+const groups=[
+ ['序章','送信小屋','home',[[0,'郵袋破了一個洞']]],
+ ['第一區','星鹿霧原','fog',[[1,'星翼女帝喚醒十張好友卡'],[2,'霧裡的第二座橋'],[3,'霧散，星翼女帝降臨'],[50,'阿橘跑過星門長橋']]],
+ ['第二區','榕芽小徑','bud',[[4,'花冠之主的新芽燈'],[5,'封印藤蔓螳螂'],[6,'木花盆上的小帆船']]],
+ ['第三區','小蟹灣','sand',[[32,'竹籃下的客人'],[7,'耀沙守衛的紅珠燈'],[8,'封印珊瑚海盜長'],[49,'沿著浮球收網'],[9,'比船還大的螃蟹']]],
+ ['第四區','帆影瓦巷','stone',[[10,'石堡公爵的回音燈'],[11,'封印砂岩巨龜'],[12,'阿公，船畫對了嗎？']]],
+ ['第五區','追風草坡','sail',[[13,'風帆騎士的順風燈'],[14,'封印暴風小獅鷲'],[15,'從高處看見一張弓']]],
+ ['第六區','貝鈴亭','shell',[[33,'咾咕石牆邊的瓜田'],[34,'妹妹沒有拉繩子'],[35,'會移動的貝殼'],[16,'銀貝女王的貝鈴燈'],[17,'封印珍珠貝精'],[18,'妹妹，腳跟放下來！']]],
+ ['第七區','月光鯨灣','whale',[[36,'長椅上的惡夢'],[19,'鯨冠法師的好夢燈'],[20,'封印夢魘獨角獸'],[47,'打開老照片'],[21,'永遠為妳留著的位子']]],
+ ['第八區','雙旗海岸','watch',[[37,'照片裡消失的老路'],[22,'玄潮守護者的真潮燈'],[51,'鏡子裡的假浪'],[23,'封印冰鏡女爵'],[24,'兩村的藍旗']]],
+ ['第九區','暖燈碼頭','port',[[38,'三次經過同一塊礁石'],[25,'提燈船長的暖港燈'],[26,'封印深海燈籠魚'],[48,'小星號靠岸'],[27,'泛黃的信封']]],
+ ['第十區','星光海路','deep',[[39,'一道光和三道光'],[40,'星盤裂成三條路'],[28,'幻潮龍皇的歸途燈'],[29,'封印迷途霧蛟'],[41,'十盞星燈的光箭'],[42,'小小的飯碗'],[30,'金燈下的擁抱'],[43,'明天，換你當郵差了']]],
+ ['終章','郵差阿橘先生，有你的信！','end',[[31,'椅子上多了一隻狐狸'],[44,'最甜的那一片'],[45,'快來，還少了你！'],[46,'沒有信的日子']]]
+];
+const pics={home:'assets/baisha-post/counterview.jpg',end:'assets/baisha-post/sunset.webp'};
+const films=groups.flatMap(([chapter,place,area,list],group)=>list.map(([id,name])=>({id,name,group,chapter,place,art:pics[area]||'assets/baisha-battles-v1/'+area+'.webp',video:movie[id]})));
+const all=films.map((_,i)=>i),frame=$('frame'),filter=$('filter'),list=$('list');
+let index=Number(location.hash.slice(1))-1;
+if(!all.includes(index))index=0;
+let queue=all,auto=true,seq=0,disposed=null,movieNode=null,raf=0,watchdog=0,step=null,mode='start',cinema,wide=false,restoreScroll=0;
+const buttons=[];
+const option=(value,label)=>filter.add(new Option(label,value));
+option('all','全部 52 段');option('video','影片 3 段');option('live','即時動畫 49 段');
+const heads=groups.map(([chapter,place],i)=>{
+ option(String(i),i===11?'終章':chapter+'・'+place);
+ const heading=make(list,'h3','',chapter+'　'+place);
+ for(const k of all.filter(j=>films[j].group===i)){
+  const clip=films[k],b=make(list,'button');
+  b.dataset.film=clip.id;
+  make(b,'em','',pad(k+1));
+  const img=make(b,'img');img.alt='';img.loading='lazy';img.src=clip.art;
+  make(b,'span','',clip.name);
+  make(b,'small',clip.video?'movie':'',clip.video?'影片':'即時動畫');
+  b.onclick=()=>start(k);
+  buttons.push(b);
+ }
+ return heading;
+});
+for(const [k,label] of [['repeat','重播'],['prev','上一段'],['next','下一段']])$(k).innerHTML=icon(k)+'<span class="words">'+label+'</span>';
+function message(s=''){$('flash').textContent=s;$('flash').hidden=!s;}
+function state(value){
+ mode=value;
+ const playing=mode==='playing',idle=mode==='start',restart=mode==='end'||mode==='error';
+ $('glass').classList.toggle('start',idle||restart||mode==='paused');
+ const label=playing?'暫停':mode==='error'?'重試':mode==='paused'?'繼續':restart?'重播':'播放';
+ $('toggle').innerHTML=icon(playing?'pause':restart?'repeat':'play')+label;
+ $('toggle').disabled=mode==='loading';
+ $('glass').setAttribute('aria-label',label);
+ $('start').innerHTML=icon(restart?'repeat':'play')+(idle?(auto?(index===0?'從頭連播':'從這段連播'):'播放這段'):mode==='end'?'重播這段':mode==='error'?'重新載入':'繼續播放');
+}
+function details(){
+ const f=films[index],p=queue.indexOf(index);
+ $('name').textContent=f.name;$('place').textContent=f.group===11?'終章':f.place;
+ $('num').textContent=pad(index+1)+' / 52';
+ $('type').textContent=f.video?'影片':'即時動畫';
+ $('type').classList.toggle('movie',!!f.video);
+ $('prev').disabled=p<=0;$('next').disabled=p<0||p>=queue.length-1;
+ buttons.forEach((b,i)=>b.setAttribute('aria-current',String(i===index)));
+ if(mode==='start')$('cover').src=f.art;
+}
+function progress(f){$('fill').style.width=(100*Math.min(1,Math.max(0,f||0)))+'%';}
+function clean(){
+ ++seq;clearTimeout(watchdog);cancelAnimationFrame(raf);
+ disposed?.();disposed=step=null;
+ if(movieNode){movieNode.pause();movieNode.removeAttribute('src');movieNode.load();movieNode=null;}
+ frame.replaceChildren();message();progress(0);
+}
+function choose(){
+ const v=filter.value;
+ queue=all.filter(i=>v==='all'||(v==='video'?!!films[i].video:v==='live'?!films[i].video:films[i].group===Number(v)));
+ buttons.forEach((b,i)=>b.hidden=!queue.includes(i));
+ heads.forEach((h,k)=>h.hidden=!queue.some(i=>films[i].group===k));
+ list.scrollTop=0;
+ if(!queue.includes(index)){
+  clean();index=queue[0];$('cover').hidden=false;state('start');hash();
+ }
+ details();
+}
+function hash(){try{history.replaceState(null,'','#'+pad(index+1));}catch{}}
+function locate(){
+ const b=buttons[index],scroller=getComputedStyle(list).overflowY==='auto';
+ if(scroller)list.scrollTop+=b.getBoundingClientRect().top-list.getBoundingClientRect().top-list.clientHeight*.34;
+ else{
+  const above=$('deck').getBoundingClientRect().bottom+10;
+  window.scrollBy(0,b.getBoundingClientRect().top-above);
+ }
+}
+async function start(i){
+ if(!all.includes(i))return;
+ clean();const turn=seq,clip=films[i];
+ index=i;state('loading');details();hash();$('cover').hidden=true;
+ const valid=()=>turn===seq;
+ const failed=()=>{
+  if(!valid())return;
+  clean();state('error');$('cover').src=clip.art;$('cover').hidden=false;
+ };
+ function done(){
+  if(!valid())return;
+  clearTimeout(watchdog);cancelAnimationFrame(raf);progress(1);
+  const next=queue[queue.indexOf(i)+1];
+  if(auto&&next!==undefined){start(next);return;}
+  state('end');message();
+ }
+ function wait(){
+  if(!valid())return;
+  message('正在載入…');clearTimeout(watchdog);
+  watchdog=setTimeout(failed,35000);
+ }
+ function ready(){clearTimeout(watchdog);message();}
+ wait();
+ try{
+  if(clip.video){
+   const v=movieNode=make(frame,'video');
+   v.muted=true;v.defaultMuted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('aria-label',clip.name);
+   v.onplaying=()=>{if(valid()){ready();state('playing');}};
+   v.onpause=()=>{if(valid()&&!v.ended&&mode!=='end'){ready();state('paused');}};
+   v.onended=done;v.onerror=failed;v.onwaiting=wait;
+   v.ontimeupdate=()=>{if(valid())progress(v.currentTime/v.duration);};
+   const resume=()=>v.play().catch(err=>{
+    if(!valid()||err.name==='AbortError')return;
+    if(err.name==='NotAllowedError'){ready();state('paused');}else failed();
+   });
+   step=()=>v.paused?resume():v.pause();
+   v.src=clip.video;resume();
+   return;
+  }
+  if(!cinema)cinema=await import('./adventure-baisha-cinema.js?v=20261225-eb41ba27');
+  if(!valid())return;
+  const reel=cinema.playStory(frame,clip.id,done,{el:make,action});
+  disposed=()=>reel.dispose();
+  const tap=frame.querySelector('.post-video-controls button'),meter=frame.querySelector('progress'),sub=frame.querySelector('.lp-sub');
+  step=()=>{tap.click();state(mode==='playing'?'paused':'playing');};
+  function read(){
+   if(!valid()||mode==='end')return;
+   if(mode==='loading'&&(meter.value>0||sub.textContent!=='正在準備故事…')){
+    ready();state('playing');
+   }
+   progress(meter.value/meter.max);raf=requestAnimationFrame(read);
+  }
+  read();
+ }catch{failed();}
+}
+function toggle(){
+ if(mode==='loading')return;
+ if(mode==='start'||mode==='end'||mode==='error')start(index);
+ else step?.();
+}
+function expand(force){
+ wide=force;
+ if(wide)restoreScroll=window.scrollY;
+ document.body.classList.toggle('wide',wide);
+ $('max').innerHTML=icon(wide?'min':'max');
+ $('max').setAttribute('aria-label',wide?'回到選單':'放大畫面');
+ if(!wide)window.scrollTo(0,restoreScroll);
+}
+$('max').onclick=()=>expand(!wide);
+$('glass').onclick=$('toggle').onclick=toggle;
+$('repeat').onclick=()=>start(index);
+$('next').onclick=()=>start(queue[queue.indexOf(index)+1]);
+$('prev').onclick=()=>start(queue[queue.indexOf(index)-1]);
+$('auto').onclick=()=>{auto=!auto;$('auto').setAttribute('aria-checked',String(auto));if(mode==='start')state('start');};
+$('locate').onclick=locate;
+filter.onchange=choose;
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&wide)expand(false);
+ if(e.target.closest('select,button'))return;
+ if(e.key===' '){e.preventDefault();toggle();}
+ if(e.key==='ArrowRight')$('next').click();
+ if(e.key==='ArrowLeft')$('prev').click();
+});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&mode==='playing')step?.();
+});
+window.addEventListener('hashchange',()=>{
+ const dest=Number(location.hash.slice(1))-1;
+ if(!all.includes(dest))return;
+ if(!queue.includes(dest)){filter.value='all';choose();}
+ start(dest);
+});
+expand(false);details();state('start');
+if(location.hash&&index>0)start(index);
+</script>
+</body>
+</html>
