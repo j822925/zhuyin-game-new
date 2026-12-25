@@ -71,6 +71,32 @@ for(const [p,rec] of meta){
  info.types[ext]=(info.types[ext]||0)+1;
  info.files++;
 }
+// Cloudflare-only films must survive the next static deployment. Pin each path,
+// byte length and SHA-256 to the reviewed movie. Git stores this list, not the MP4.
+const films=[{p:'assets/baisha-films/ten-lanterns-20261225.mp4',n:10499226,h:'ee39909679383d8873d6c41d046c5972440e10ef11abb733d21e59eb2ad35175'}];
+const mediaHost='https://zhuyin-island-static.j822925.workers.dev/';
+const getPublic=async p=>{
+ const response=await fetch(mediaHost+p,{redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(90000)});
+ assert.equal(response.status,200,'Check the last public deployment before replacing it: '+p);
+ return response;
+};
+const lastRelease=await (await getPublic('island-release.json')).json();
+assert(Array.isArray(lastRelease.films),'Check the last published movie inventory.');
+for(const old of lastRelease.films){
+ assert(films.some(row=>row.p===old.p&&row.h===old.h&&row.n===old.n),'Refusing to drop a deployed movie: '+old.p);
+}
+for(const {p,n,h} of films){
+ assert(/^assets\/baisha-films\/[a-z0-9-]+\.mp4$/.test(p)&&!meta.has(p));
+ assert(Number.isSafeInteger(n)&&n>0&&n<=12*1024*1024&&/^[a-f0-9]{64}$/.test(h));
+ const response=await getPublic(p);
+ assert(response.headers.get('content-type')?.startsWith('video/mp4'),p);
+ const bytes=Buffer.from(await response.arrayBuffer());
+ assert.equal(bytes.length,n,p);assert.equal(hash('sha256',bytes),h,p);
+ fs.writeFileSync(path.join(publish,p),bytes,{flag:'wx'});
+ paths.push([p,n,h]);
+ info.files++;info.types['.mp4']++;info.bytes+=n;info.largest=Math.max(info.largest,n);
+}
+assert(paths.length+3<=20000,'Release too large.');
 const base='https://j822925.github.io/zhuyin-game-new/';
 const redirects=['/ '+base+' 302'];
 // The pages on the teachers' iPads remain same-origin, including installed apps.
@@ -87,6 +113,6 @@ fs.writeFileSync(path.join(publish,'_headers'),[
  '  Referrer-Policy: no-referrer',''
 ].join('\n'));
 fs.writeFileSync(path.join(target,'release-files.json'),JSON.stringify({info,paths}));
-fs.writeFileSync(path.join(publish,'island-release.json'),JSON.stringify({version,files:info.files,bytes:info.bytes,manifest:hash('sha256',Buffer.from(JSON.stringify(paths)))}));
+fs.writeFileSync(path.join(publish,'island-release.json'),JSON.stringify({version,files:info.files,bytes:info.bytes,manifest:hash('sha256',Buffer.from(JSON.stringify(paths))),films}));
 writeSettings(target,paths);
 console.log(JSON.stringify(info));
