@@ -64,3 +64,28 @@ test('story saves isolate the trial, other accounts and the original inventory',
  assert.deepEqual(base,original);
  assert.equal(slotName(''),null);
 });
+
+test('a letter checkpoint, traced bow and the new reels survive a local reload',()=>{
+ const c=freshMail();c.phase='clear';c.stars=3;c.bridgeReady=true;
+ c.steps={'item-sail':3,watchLens:2,ending:5,unrelated:7,'item-sand':-1};
+ c.bow=[[430,55],[382,96],[NaN,100],['wrong',33]];
+ c.films=[1,31,41,50,51,51,52,-4];
+ const reloaded=restoreMail(c);
+ assert.deepEqual(reloaded.steps,{'item-sail':3,watchLens:2,ending:5});
+ assert.deepEqual(reloaded.bow,[[430,55],[382,96]]);
+ assert.deepEqual(reloaded.films,[1,31,41,50,51]);
+ assert.equal(reloaded.ended,false);
+});
+
+test('the three souvenirs remain local, even when replaying the adventure',()=>{
+ const base=freshState(),initial=structuredClone(base),cache=new Map();
+ const session=key=>createMailTrial({state:()=>base,save:()=>assert.fail('cloud write')},
+   {getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v)},slotName(key));
+ const user=session('test-a'),earned={earned:true,worn:true,placed:true};
+ Object.assign(user.state().chapter,{keeps:earned,steps:{ending:13},films:[46]});
+ assert.ok(user.save());assert.deepEqual(session('test-a').state().chapter.keeps,earned);
+ assert.ok(user.restart());const replay=session('test-a').state().chapter;
+ assert.deepEqual(replay.keeps,earned);assert.deepEqual(replay.steps,{});assert.equal(replay.ended,false);
+ assert.equal(session('test-b').state().chapter.keeps.earned,false);
+ assert.deepEqual(base,initial);
+});

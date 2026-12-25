@@ -1,3 +1,4 @@
+import {letterScenes,walkWithPostman,attachAlbum} from './adventure-baisha-letters.js';
 import {partyFigure} from './adventure-party-art.js';
 import {battleStageLayout} from './adventure-battle-layout.js';
 import {shoreEnemies} from './data/baisha-enemies.js';
@@ -27,7 +28,7 @@ import {showDrinkShop,addDrinksToBag} from './adventure-baisha-drink-ui.js';
 import {drinks} from './adventure-baisha-drinks.js';
 import {practiceLog,recordKey,duration,practiceCSV} from './adventure-baisha-logbook.js';
 
-import {postScenes,postRoute,lampGuide,introMail,gapMail,queenMail,returnMail} from './data/baisha-mail-story.js';
+import {postScenes,postRoute,lampGuide,introMail,gapMail,queenMail} from './data/baisha-mail-story.js';
 import {el,asset,action,sceneCopy,mountPostStyle,playLetterFilm,filmTitle} from './adventure-baisha-post-view.js';
 import {slotName,alignRun,unlocked,borrow,stageFor,createMailTrial,markDelivered} from './adventure-baisha-mail-run.js';
 import {LAMPS,lampBadge,lightFight,lampAnswer,lampMax} from './adventure-baisha-lamps.js';
@@ -63,6 +64,9 @@ export function createChapter(base){
  let foodBag=null,area='shore',lastDragonRound=null,drinkCounter=null,fieldReturn=null;
  let arrival=null,escape=null,focusAt=null,menu=null;
  const mapMemory={};
+ const letters=letterScenes({get,write,page,backButton,dispose:fn=>{disposeMap=fn;},film,tell,room,storyArt,logbook,close,sheet,guardian,openMap,shore,sendHome,island,speak,
+  mark:id=>{if(write(c=>markDelivered(c,id)))continueScene();}});
+ attachAlbum(get,()=>letters.friend());
  const mixed=mixedBattleWidget(chapterSource(api.questionSource ?? mixedSource));
  let disposeMap=null,stageObserver=null,request=null,audio=null,chapterCast=null,revision=0,busy=false;
  function write(change){
@@ -126,7 +130,7 @@ export function createChapter(base){
  }
  function openReels(back){
    const wrap=sheet('看動畫',back),films=get().films;
-   el(wrap,'h3','','走過的故事　'+films.length+' / 32');
+   el(wrap,'h3','','走過的故事　'+films.length+' / 52');
    line(wrap,'完成一段故事，就會在這裡留下動畫。重看不會更動進度。');
    const grid=el(wrap,'div','post-grid post-clips');
    for(const n of films.slice().sort((a,b)=>a-b))action(grid,String(n).padStart(2,'0')+'　'+filmTitle(n),()=>film(n,()=>openReels(back),true));
@@ -168,11 +172,11 @@ export function createChapter(base){
    const grid=el(wrap,'div','post-grid');
    for(const id of postRoute){
     const have=get().lamps.includes(id),spec=lantern(id);
-    const btn=action(grid,'',()=>have?hold(id,back):guardian(id,back));
+    const btn=action(grid,'',()=>have?hold(id,back):letters.album(null,()=>pack(back)));
     btn.disabled=!unlocked(get(),id);
     btn.append(lampBadge(id,false));const label=el(btn,'span');
     el(label,'strong','',spec.color+'・'+spec.lamp);
-    el(label,'small','',btn.disabled?'霧還沒散':have?(get().held===id?'提著這盞燈':'換上這盞燈'):'找'+guard(id).boss+'借燈');
+    el(label,'small','',btn.disabled?'霧還沒散':have?(get().held===id?'提著這盞燈':'換上這盞燈'):'翻好友卡找線索');
     btn.setAttribute('aria-pressed',String(get().held===id));
    }
    action(wrap,'先把燈收起來',()=>hold(null,back));
@@ -183,8 +187,7 @@ export function createChapter(base){
    if(get().battle)return resumeFight();
    if(!id)return startPost();
    if(stage(id)==='bridge')return bridgePuzzle();
-   if(stage(id)==='item')return puzzle(id);
-   if(!get().lamps.includes(id))return guardian(id);
+   if(stage(id)==='item')return letters.item(id);
    if(stage(id)==='done')return enter(id);
    enter(id);
  }
@@ -207,8 +210,7 @@ export function createChapter(base){
     tip=stage(id)==='item'?'到'+m.place+'，'+m.task+'。':stage(id)==='bridge'?'先看阿橘的明信片，認出現在的橋。':
      ids.length>1?'選一條路先走，另一邊隨時能回來。':'下一站是'+m.place+'。';
     for(const k of ids){
-     const go=stage(k)==='item'||stage(k)==='bridge'||c.lamps.includes(k);
-     choices.push([go?missions[k].place+' · '+(stage(k)==='item'?'幫忙':'出發'):missions[k].place+' · 找'+guard(k).boss,()=>next(k)]);
+     choices.push([missions[k].place+' · '+(stage(k)==='item'?'幫忙':'出發'),()=>next(k)]);
     }
    }else{
     tip=c.phase==='promise'?'去星門長橋找星翼女帝，問她怎麼驅散毒霧。':mailTip();
@@ -218,6 +220,8 @@ export function createChapter(base){
    for(const [label,fn] of choices)action(banner,label,fn);
    action(banner,'聽提示',()=>speak(tip+' '+choices.map(x=>x[0]).join('。')));
    const tools=el(wrap,'div','post-tools');
+   if(c.keeps.earned)action(tools,'展示室與通關禮物',()=>letters.gallery(again));
+   if(c.lamps.length&&!c.battle)action(tools,'好友卡',()=>letters.album(null,again));
    if(c.lamps.length&&!c.battle)action(tools,'換星燈',()=>pack(again));
    if(c.films.length)action(tools,'看動畫',()=>openReels(again));
    action(tools,'挑戰紀錄',()=>showStats(sheet('本機挑戰紀錄',again)));
@@ -232,7 +236,7 @@ export function createChapter(base){
      const caption=el(btn,'span');
      el(caption,'strong','',num(id)+'　'+missions[id].place);
      el(caption,'small','',status(id));
-     if(!btn.disabled)el(caption,'small','',guard(id).name+' · '+guard(id).boss);
+     if(c.lamps.includes(id))el(caption,'small','',lantern(id).lamp);
     }
    }
    el(wrap,'small','','星風島取材自西嶼，月沙島取材自白沙。試玩章節、食物和星幣使用本機副本。原有進度保留。');
@@ -254,12 +258,13 @@ export function createChapter(base){
     if(has)return arrive();
     film(3*num(id)-2,()=>tell(s.place,[[z.boss,'你已經提起'+info.color+'的'+info.lamp+'。記住燈上的'+info.icon+'圖案。']],[[id==='fog'?'去長橋看一看':'前往'+s.place,arrive],['先看手冊',()=>logbook()]],{picture:battleArt(id),badge:id,side:z.human}));
    };
+   if(id!=='fog'&&!has&&!get().met.includes(id))return tell(z.name,[[z.boss,'先去'+s.place+'看看妖怪身上的光，再來找我吧。']],[['去看看',()=>enter(id)]],{picture:battleArt(id),side:z.human},back);
    const copy=has?[[z.boss,stage(id)==='done'?s.done:'想換回我的'+info.lamp+'嗎？']]:[...(id==='fog'?queenMail:[]),[z.boss,s.ask]];
    tell(z.name+' · '+z.boss,copy,[[has?'換上'+info.lamp:'借'+info.lamp,give],['稍後再來',back]],{picture:battleArt(id),badge:id,side:z.human},back);
  }
  function bridgePuzzle(){
    const s=postScenes.fog;
-   tell(s.title,s.start,[['看明信片',()=>puzzle('fog')]],{picture:battleArt('fog')},()=>logbook());
+   film(2,()=>tell(s.title,s.start,[['看明信片',()=>puzzle('fog')]],{picture:battleArt('fog')},()=>logbook()));
  }
  function puzzle(id){
    const host=page(missions[id].task,'puzzle');
@@ -268,7 +273,7 @@ export function createChapter(base){
    disposeMap=mountPuzzle(host,num(id),()=>{
     if(ticket!==revision)return;
     if(id==='fog'){
-     if(write(c=>{c.bridgeReady=true;c.stars=3;c.island='baisha';return true;}))film(2,()=>enter('fog'));
+     if(write(c=>{c.bridgeReady=true;c.stars=3;c.island='baisha';return true;}))enter('fog');
     }else if(write(c=>markDelivered(c,id)))continueScene();
    });
  }
@@ -279,12 +284,13 @@ export function createChapter(base){
    if(id==='fog')art.side=guard('fog').human;
    const complete=()=>{
     if(!write(c=>{c.pending=null;return true;}))return;
-    if(seal&&id!=='fog')return puzzle(id);
-    if(id==='deep')return visitMail('home');
+    if(seal&&id!=='fog')return letters.item(id);
+    if(id==='deep')return island('home');
     logbook(()=>openMap(id));
    };
    const label=seal&&id!=='fog'?s.task:id==='deep'?'回送信小屋':'下一步';
-   film(id==='fog'?3:seal?3*n-1:3*n,()=>tell(s.place,seal?s.after:s.end,[[label,complete]],art));
+   if(!seal)return letters.delivery(id,complete);
+   film(id==='fog'?3:3*n-1,()=>tell(s.place,s.after,[[id==='fog'?'等阿橘過橋':label,id==='fog'?()=>film(50,complete):complete]],art));
  }
  function shore(){enter('shore');}
  function resumeFight(){
@@ -295,9 +301,10 @@ export function createChapter(base){
    const c=get();area=id;
    const main=id==='shore',shop=id==='shop',title=main?'月沙島':shop?'建屋材料行':missions[id].place;
    const body=page(title,'map');
-   const options={chapter:get,opponent:story(id),party:api.party,paintHero:api.paintHero,memory:mapMemory,onArrive:main?enter:target=>interact(id,target)};
+   const options={chapter:get,opponent:story(id),party:api.party,paintHero:walkWithPostman(api,get,id),memory:mapMemory,onArrive:main?enter:target=>interact(id,target)};
    options.setupBook=(roads,pause)=>{
      mapButton('任務手冊',()=>{pause();logbook(()=>openMap(id));});
+     if(!c.battle&&c.lamps.length)mapButton('好友卡',()=>{pause();letters.album(!main&&!shop&&stage(id)==='active'?id:null,()=>openMap(id));});
      if(!main&&!shop)mapButton('星燈',()=>{pause();pack(()=>openMap(id));});
    };
    if(main&&c.battle)options.resume={name:enemyName(c.battle.id),start:resumeFight};
@@ -314,9 +321,7 @@ export function createChapter(base){
    if(!['shore','shop'].includes(id)&&!unlocked(get(),id))return;
    if(get().island!=='baisha'&&!write(c=>{c.island='baisha';return true;}))return;
    if(postRoute.includes(id)&&id!=='fog'&&!get().met.includes(id)){
-    const s=postScenes[id];
-    const arrive=()=>{if(write(c=>{c.met.push(id);return true;}))openMap(id);};
-    tell(s.title,s.start,[['去找'+enemyName(id),arrive]],{picture:storyArt(id)},shore);return;
+    return letters.meet(id);
    }
    openMap(id);
  }
@@ -330,13 +335,14 @@ export function createChapter(base){
    if(target==='foe'){
     if(c.battle)return resumeFight();
     const held=c.held?lantern(c.held):null;
-    const ready=()=>{area=id;void launch(id);};
+    const begin=()=>{area=id;void launch(id);};
+    const ready=()=>id==='watch'&&c.held===id?letters.lens(begin,back):begin();
     const options=[['開始封印',ready],['換星燈',()=>pack(()=>interact(id,'foe'))]];
-    if(!c.lamps.includes(id))options.push(['找'+guard(id).boss,()=>guardian(id,back)]);
+    if(!c.lamps.includes(id))options.unshift(['翻好友卡',()=>letters.album(id,()=>interact(id,'foe'))]);
     const copy=held?'我提著'+held.color+'的'+held.lamp+'。':'我還沒提燈。';
     tell(enemyName(id),[[enemyName(id),s.threat],['我',copy+'牠身上的光是'+lantern(id).color+'，圖案是'+lantern(id).icon+'。']],options,pictureFor(id),back);return;
    }
-   if(target==='goal'&&stage(id)==='item')return puzzle(id);
+   if(target==='goal'&&stage(id)==='item')return letters.item(id);
    if(target==='goal')tell(s.thing,[['阿橘',s.done]],[['下一步',()=>logbook(back)],['看動畫',()=>openReels(back)],['再逛逛',back]],{picture:battleArt(id)},back);
  }
  function fieldAudience(id){
@@ -520,7 +526,10 @@ export function createChapter(base){
      const result=write(c=>{
        if(api.presentation)c.battle.question={prompt:'隨機題',choices:['出招'],answer:'出招',retried:c.battle.question?.retried===true};
        const finished=c.battle;
+       const following=c.mail.partner;
+       c.mail.partner=false; // Story companionship must never add a combat turn or damage.
        const outcome=lampAnswer(answerChallenge,api.state(),c,correct,ids,c.held);
+       c.mail.partner=following;
        if(outcome==='won'||outcome==='lost'){
          c.report={id:b.id,roundId:b.roundId,won:outcome==='won',snapshot:before,after:battleSnapshot(api.state()),remainingHP:Math.max(0,finished.heroHP)};
          c.report.wrong=c.held!==b.id;
@@ -557,7 +566,7 @@ export function createChapter(base){
     mixed.reset();
     if(won)return continueScene();
     const back=()=>openMap(id),options=wrong?
-     [get().lamps.includes(id)?['換上這盞燈',()=>hold(id,back)]:['去找守護者',()=>guardian(id,back)],['回月沙島',shore]]:
+     [get().lamps.includes(id)?['換上這盞燈',()=>hold(id,back)]:['翻好友卡',()=>letters.album(id,back)],['回月沙島',shore]]:
      [['再挑戰一次',()=>interact(id,'foe')],['回月沙島',shore]];
     tell('再試一次',[['我',wrong?defeat:'已經找到正確的燈了。下回合記得用食物補血！']],options,pictureFor(id),back);
    };
@@ -571,6 +580,7 @@ export function createChapter(base){
   const m=get().mail;
   if(!eligible())return '先和星風島的十位守護者交朋友，集滿十張卡片再回來吧。';
   if(m.stage==='new')return '郵差阿橘在送信小屋等你。';
+  if(get().quests.deep==='done'&&!get().ended)return '明天換你當郵差！進送信小屋，親手把厚厚的信交給阿橘。';
   if(m.stage!=='search')return get().ended?'信都送到了！想再看看旅程，請點「阿橘送信」。':'點「阿橘送信」，看看下一步要去哪裡。';
   if(m.letters===3)return '兩封都找到了！到送信小屋門前，親手還給阿橘。';
   return m.letters===1?'還差小蟹信，去暖沙灣入口西邊的海邊小路找找。':
@@ -591,14 +601,9 @@ export function createChapter(base){
  }
  function sendHome(){
   if(!write(c=>{c.island='xiyu';return true;}))return;
-  if(!get().ended)return tell('隔天早晨 · 送信小屋',returnMail,[['看看阿橘的回信',()=>{
-   film(31,()=>{
-    if(!write(c=>{c.ended=true;c.mail.stage='friend';c.mail.partner=false;return true;}))return;
-    tell('阿橘與十盞星燈',[['我','阿橘在回信上，畫了一隻橘色的小狐狸。那張空椅子，終於有人坐了。'],['阿橘','等我把這封信送到，就留下來吃瓜！']],[['翻看旅程',()=>logbook(close)],['回到星風島',()=>island('home')]],room);
-   });
-  }]],room,close);
+  if(!get().ended||!get().keeps.earned)return letters.ending();
   const m=get().mail;
-  tell('送信小屋',[['阿橘',m.partner?'我跟你去看看下一戶還有誰在等信！':'今天的信全送到了。下次出門，我可以陪你走走嗎？']],[[m.partner?'請他留在小屋休息':'邀他一起走',()=>{if(write(c=>{c.mail.partner=!c.mail.partner;return true;}))island('home');}],['看動畫',()=>openReels(close)],['回星風島',()=>island('home')]],room,close);
+  tell('送信小屋',[['阿橘',m.partner?'我跟你去看看下一戶還有誰在等信！':'今天的信全送到了。下次出門，我可以陪你走走嗎？']],[['展示室與通關禮物',()=>letters.gallery(sendHome)],[m.partner?'請他留在小屋休息':'邀他一起走',()=>{if(write(c=>{c.mail.partner=!c.mail.partner;return true;}))island('home');}],['看動畫',()=>openReels(close)],['回星風島',()=>island('home')]],room,close);
  }
  function visitMail(which){
    if(!eligible())return tell('送信小屋',[...introMail,['阿橘',mailTip()]],[['繼續探險',close]],room,close);
@@ -656,7 +661,7 @@ export function createChapter(base){
    if(c.mail.stage==='search')return island('home');
    if(c.phase==='promise')return guardian('fog');
    if(!c.bridgeReady)return bridgePuzzle();
-   if(c.quests.deep==='done'&&!c.ended)return sendHome();
+   if(c.quests.deep==='done'&&(!c.ended||!c.keeps.earned))return sendHome();
    logbook(close);
  }
  function postButton(){

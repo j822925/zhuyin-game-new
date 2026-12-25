@@ -6,8 +6,17 @@ import {postRoute} from './data/baisha-mail-story.js';
 import {shoreEnemies} from './data/baisha-enemies.js';
 export const issue='post1';
 export const slotName=owner=>owner?'zhuyin.baisha.mail.'+issue+':'+owner:null;
+// A completed keepsake survives a story restart on this browser. No new
+// equipment, points or friend entitlements are added to the server save.
+function extras(raw){
+ const keeps=raw.keeps?.earned===true;
+ const paths=['intro','ending','watchLens',...postRoute.flatMap(k=>['meet-'+k,'item-'+k,'end-'+k])];
+ return {keeps:{earned:keeps,worn:keeps&&!!raw.keeps.worn,placed:keeps&&!!raw.keeps.placed},
+  steps:Object.fromEntries(paths.filter(k=>Number.isInteger(raw.steps?.[k])&&raw.steps[k]>=0&&raw.steps[k]<32).map(k=>[k,raw.steps[k]])),
+  bow:Array.isArray(raw.bow)?raw.bow.filter(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&n>=0&&n<=900)).slice(0,200):[]};
+}
 export function freshMail(){
- return {...freshChapter(),lamps:[],held:null,films:[],met:[],pending:null,ended:false,bridgeReady:false,letterIntro:false};
+ return {...freshChapter(),...extras({}),lamps:[],held:null,films:[],met:[],pending:null,ended:false,bridgeReady:false,letterIntro:false};
 }
 export function unlocked(c,id){
  if(id==='fog')return ['star','clear'].includes(c.phase);
@@ -42,8 +51,8 @@ export function restoreMail(raw){
  c.letterIntro=raw.letterIntro===true;
  c.lamps=ids(raw.lamps).filter(id=>unlocked(c,id));
  c.held=c.lamps.includes(raw.held)?raw.held:null;
- c.met=ids(raw.met);
- c.films=Array.from({length:32},(_,i)=>i).filter(i=>Array.isArray(raw.films)&&raw.films.includes(i));
+ c.met=ids(raw.met);Object.assign(c,extras(raw));
+ c.films=Array.from({length:52},(_,i)=>i).filter(i=>Array.isArray(raw.films)&&raw.films.includes(i));
  c.ended=c.quests.deep==='done'&&raw.ended===true;
  c.mail.partner=c.ended&&raw.mail.partner===true;
  c.pending=null;
@@ -109,5 +118,5 @@ export function createMailTrial(api,storage,slot){
    for(const k of ['level','xp','cards'])s.expedition[k]=src.expedition[k];
    return s;
  }
- return {...api,state,save,changed:()=>{},restart(){const old=s;reset();if(save())return true;s=old;return false;}};
+ return {...api,state,save,changed:()=>{},restart(){const old=state();reset();s.chapter.keeps={...old.chapter.keeps};if(save())return true;s=old;return false;}};
 }

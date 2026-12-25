@@ -34,7 +34,13 @@ test('a saved defense can cross the bridge, resume once, and return to its origi
    beginChallenge(state,c,'bud');
    Object.assign(c.battle,{heroHP:17,hp:73,turn:'defend'});
    c.island='xiyu';
-   const ui=createChapter({state:()=>state,save:()=>true,available:()=>true,stop(){},paintHero(){},toast(){},returnToBridge(){},
+   const {slotName,freshMail}=await import('./adventure-baisha-mail-run.js');
+   window.ForestStudent={key:'offline-resume'};
+   const chapter={...freshMail(),...c,bridgeReady:true,held:'bud',lamps:['fog','bud'],met:['bud'],mail:{stage:'sent',letters:3,partner:false}};
+   localStorage.setItem(slotName(ForestStudent.key),JSON.stringify({chapter}));
+   state.chapter=freshChapter();
+   window.saved=()=>JSON.parse(localStorage.getItem(slotName(ForestStudent.key))).chapter.battle;
+   const ui=createChapter({direct:true,state:()=>state,save:()=>true,available:()=>true,stop(){},paintHero(){},toast(){},returnToBridge(){},
      questionSource:()=>({current:()=>true,next:async()=>({mode:'single',label:'ㄅ',options:['ㄅ','ㄉ'],answer:'ㄅ'})}),
      presentation:{changeScene:fn=>fn()}});
    window.qa={ui,state};
@@ -52,20 +58,22 @@ test('a saved defense can cross the bridge, resume once, and return to its origi
  assert.equal(await menu.isVisible(),false);
  await nav.getByRole('button',{name:/繼續挑戰/}).tap();
  await map.locator('[data-opponent=bud]').waitFor();
- assert.deepEqual(await page.evaluate(()=>qa.state.chapter.battle),initial);
+ assert.deepEqual(await page.evaluate(()=>[saved().hp,saved().turn,qa.state.chapter.battle]),[initial.hp,initial.turn,null]);
  await page.keyboard.press('Escape');
- await map.getByRole('heading',{name:'通梁榕根路'}).waitFor();
- assert.deepEqual(await page.evaluate(()=>qa.state.chapter.battle),initial);
- const book=page.getByRole('dialog',{name:'白沙任務手冊'});
+ await map.getByRole('heading',{name:'榕芽小徑'}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>[saved().hp,saved().turn,qa.state.chapter.battle]),[initial.hp,initial.turn,null]);
+ const book=map.locator('.post-sheet');
  await map.getByRole('button',{name:'任務手冊'}).tap();
- assert.match(await book.locator('.bs-book-detail').innerText(),/繼續挑戰/);
+ assert.match(await book.locator('.post-next').innerText(),/繼續挑戰/);
  await book.getByRole('button',{name:'挑戰紀錄'}).tap();
- assert.equal(await book.locator('tbody tr').count(),10);
+ assert.equal(await book.locator('.post-score').count(),10);
  await page.keyboard.press('Escape');
+ await book.locator('.post-next').waitFor();
+ await map.getByRole('button',{name:'返回',exact:true}).tap();
  assert.equal(await book.count(),0);
- assert.deepEqual(await page.evaluate(()=>qa.state.chapter.battle),initial);
+ assert.deepEqual(await page.evaluate(()=>[saved().hp,saved().turn,qa.state.chapter.battle]),[initial.hp,initial.turn,null]);
  await map.getByRole('button',{name:'任務手冊'}).tap();
- await book.getByRole('button',{name:'繼續挑戰'}).tap();
+ await book.getByRole('button',{name:'繼續挑戰',exact:true}).tap();
  await map.locator('[data-opponent=bud]').waitFor();
- assert.deepEqual(await page.evaluate(()=>qa.state.chapter.battle),initial);
+ assert.deepEqual(await page.evaluate(()=>[saved().hp,saved().turn,qa.state.chapter.battle]),[initial.hp,initial.turn,null]);
 });

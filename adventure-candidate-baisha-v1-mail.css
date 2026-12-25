@@ -76,3 +76,46 @@ body:not(.on-painted-island) .post-ground-letter,.post-ground-letter[hidden]{dis
  #baisha-adventure .post-crest{top:auto;bottom:7px}
  #baisha-adventure .post-room{background-position:62% 40%}
 }
+
+/* The chapter overlay owns its controls. Nothing here changes the public album. */
+:is(#baisha-adventure,#guardian-cards) .letter-lamp{display:grid!important;place-items:center;position:absolute;z-index:3;top:5px;right:5px;min-width:39px;min-height:40px;border-radius:16px;background:#123743ed;padding:3px;color:white;font-size:18px;box-shadow:0 2px 6px #10342044}
+#baisha-adventure .letter-deck{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:12px 0}
+#baisha-adventure .letter-deck button,#baisha-adventure .letter-detail{display:flex;position:relative;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px;padding:8px;border:2px solid #dac083;border-radius:18px;background:radial-gradient(ellipse at 50% 37%,#fff,#f4f5da 50%,#f5dca6);color:#203f40;font-size:18px}
+#baisha-adventure .letter-deck img{width:100%;height:clamp(100px,18vh,211px);object-fit:contain}
+#baisha-adventure .letter-detail{width:fit-content;max-width:96%;margin:0 auto 12px}
+#baisha-adventure .letter-detail img{height:clamp(130px,46vh,460px);max-width:100%;object-fit:contain}
+#baisha-adventure .letter-wall{min-height:35vh;background:center/cover url(assets/baisha-post/counterview.jpg);border-radius:16px;display:grid;place-items:center;overflow:hidden;padding:2vh}
+#baisha-adventure .letter-wall button,#baisha-adventure .letter-wall strong{background:#fff2d0;padding:8px;box-shadow:0 5px 13px #2624226e;border:7px ridge #bf8149}
+#baisha-adventure .letter-wall img{max-width:100%;max-height:39vh;display:block}
+#baisha-adventure .letter-zoom{width:100%;height:100%;object-fit:contain}
+#baisha-adventure .letter-game{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:radial-gradient(#42868a,#0c3544);color:#fff8d4}
+#baisha-adventure .lp-bar,#baisha-adventure .lp-note{display:flex;align-items:center;justify-content:center;gap:10px;font:700 clamp(16px,2.5vw,25px)/1.4 system-ui;text-align:center;margin:0;padding:7px 12px}
+#baisha-adventure .lp-bar h3{font:inherit;margin:0;color:#fff9dd}
+#baisha-adventure .lp-bar button{flex:none;font-size:16px}
+#baisha-adventure .lp-note{padding-bottom:max(12px,env(safe-area-inset-bottom));background:#0c3544;font-size:clamp(16px,2vw,22px)}
+#baisha-adventure .lp-solved .lp-note{background:#256155}
+#baisha-adventure .lp-board{background:center/cover no-repeat;touch-action:none;user-select:none;overflow:hidden;-webkit-user-select:none}
+#baisha-adventure .lp-board svg{height:100%;width:100%;overflow:hidden;display:block;stroke-linejoin:round;stroke-linecap:round}
+#baisha-adventure .lp-hit{cursor:pointer;outline:none;pointer-events:all}
+#baisha-adventure .lp-hit:is(:hover,:focus-visible) rect{stroke:#ffefa2;stroke-width:5;fill:#fffbd51c}
+#baisha-adventure .lp-tide{animation:lp-tide 2.3s ease-in-out infinite alternate}
+#baisha-adventure .lp-bob{animation:lp-bob 1.65s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 90%}
+#baisha-adventure .lp-hide{animation:lp-hide 3.1s infinite}
+#baisha-adventure .lp-shake{animation:lp-hide 3.1s .07s infinite reverse}
+#baisha-adventure .lp-ding{animation:lp-ding 3.1s infinite}
+#baisha-adventure .lp-reply{animation:lp-light .45s both}
+@keyframes lp-light{0%{opacity:0}45%{opacity:1;filter:brightness(2)}100%{opacity:1}}
+@keyframes lp-ding{0%,14%{opacity:1}25%,95%{opacity:0}}
+@keyframes lp-tide{from{transform:translate(16px,17px)}to{transform:translate(-17px,-15px)}}
+@keyframes lp-bob{from{transform:translateY(21px) rotate(-9deg)}to{transform:translateY(-21px) rotate(9deg)}}
+@keyframes lp-hide{4%{transform:translate(-22px,12px)}9%{transform:translate(16px,-13px)}19%,100%{transform:translate(0,0)}}
+#baisha-adventure .lp-screen{position:relative;overflow:hidden;min-height:0;display:grid;place-items:center}
+#baisha-adventure .lp-screen canvas{object-fit:contain;display:block;height:100%;width:100%;min-height:0}
+#baisha-adventure .lp-sub{position:absolute;bottom:2%;margin:0 3%;max-width:94%;padding:6px 18px;border-radius:24px;box-shadow:0 3px 12px #10283144;background:#071b25de;color:#fff5d5;font:700 clamp(16px,2.25vw,30px)/1.42 system-ui;text-align:center;letter-spacing:.06em}
+#baisha-adventure .lp-sub:empty{display:none}
+#baisha-adventure .post-video-controls progress{align-self:center;accent-color:#e7c171;width:clamp(50px,16vw,240px);height:10px}
+@media(max-width:740px){#baisha-adventure .letter-deck{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}#baisha-adventure .letter-deck button{font-size:16px;padding:4px}#baisha-adventure .post-video-controls button{font-size:15px;padding:4px 7px}}
+@media(max-width:458px){#baisha-adventure .letter-deck{grid-template-columns:repeat(2,minmax(0,1fr))}#baisha-adventure .post-video-controls progress{width:90%;order:-1}}
+
+#baisha-adventure .lp-board{position:relative}
+#baisha-adventure .lp-postman{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}

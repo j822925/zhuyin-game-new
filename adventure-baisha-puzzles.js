@@ -1,13 +1,13 @@
-// Ten independent, local interactions for the Moon Sand trial. No storage or network.
+// Illustrated steps for the Moon Sand trial. No storage or network.
 const BP_WIDTH = 900, BP_HEIGHT = 460;
 const bpLevels = [
   [['哪張明信片畫的是現在的橋？','找一找，可以讓兩輛車迎面通過的橋。'],'新橋可以讓兩輛車迎面通過！'],
   [['點點看，小苗冒出了幾片葉子？','找一找泥土上方的綠葉。'],['還有一片，在哪裡呢？','看看莖的另一邊。'],'兩片新葉！可以畫在回信裡了。'],
-  [['點一點小蟹夾住的繩頭。','看看小蟹的大鉗子。'],['把紅白浮球繫到繩頭上。','點一點紅色和白色相間的浮球。'],'船繩浮起來了，小船可以靠岸囉！'],
+  [['點一點小蟹夾住的繩頭。','看看小蟹的大鉗子。'],['把紅白浮球繫到繩頭上。','點一點紅色和白色相間的浮球。'],'找到了網繩！接下來，要幫漁人看清楚每一對浮球的船號。'],
   [['海上的巷子在哪裡？','點兩排礁石之間的深藍水路。'],['信封上畫的是哪扇門的記號？','找找門上掛著小帆船的那一家。'],'找到木匠阿公的家了！'],
-  [['紅旗被綁住了，點一點繩結。','順著紅旗找到打結的地方。'],'旗上的山彎彎的，像一張弓！'],
+  [['紅旗被綁住了，點一點繩結。','順著紅旗找到打結的地方。'],'旗上的海岸線彎彎的，像一張弓！'],
   [['找出白亮亮的珍珠。','找一顆又圓又白的小珠子。'],['點一下貝鈴，裝回珍珠。','找一找掛在繩子上的大貝殼。'],'貝鈴又響了，姊妹倆聽見了！'],
-  [['誰還沒發出聲音？','找一找閉著嘴巴，旁邊沒有聲波的女孩。'],'三位好朋友的聲音又聚在一起了！'],
+  null, // The friends now have an interactive seating puzzle in storyplay.
   [['哪朵浪花一動也不動？','看一會兒，找找旁邊沒有水滴的假浪花。'],['把藍旗插在老路的一端。','點一點岸上小路的起點或終點。'],['在老路另一端也插上藍旗。','找一找小路另一端的旗座。'],'老路兩頭的藍旗都升起來了！'],
   [['哪盞燈一直留在原地？','先看一看，再點立在岸上的金燈。'],'金色岸燈亮了，小星號回來了！'],
   [['哪條舊堤像箭，正對山的中央？','左邊的山是一張弓。找出對著弓心的直線。'],['霧散了，點貝鈴呼喚孩子們。','找一找有白色珍珠的貝鈴。'],['哪條岸上小路連著兩面藍旗？','沿著陸地找小屋和金燈，中途不能跨海。'],'找到回家的路了。阿橘，快去送信吧！']
@@ -221,32 +221,6 @@ function bpGarden(base,step){
  (step===1?bpCheck(508,344):'');
 }
 
-function bpGirl(x,i,quiet){
- const hair=bpPaint('hair'),face=i===1?'#f1bb91':'#ffd1a6',shirt=['teal','pink','gold'][i];
- const behind=i===0?bpCircle(-68,4,33,hair)+bpCircle(68,4,33,hair):i===1?bpRect(-72,-71,144,174,40,hair):bpCircle(25,-65,42,hair);
- const eye=x=>bpGroup(x,1,bpEllipse(0,0,9,13,'#332539')+bpCircle(-2,-4,3,bpCream));
- const hairTop=i===1?bpPath('M-68 -4C-94 -111 79 -117 68 8 Q39 -2 38 -37 L30 -25H-43 L-41 -38 Q-48 -17 -68 -4',hair):
- bpPath('M-66 10Q-87 -83 -8 -82Q71 -88 67 15Q46 -17 14 -50 Q-2 -17 -52 -20Z',hair);
- const sound=bpPath('M65 19 Q82 33 65 47 M80 8 Q109 30 80 58','none','#904d25',7);
- return bpGroup(x,238,behind+bpPath('M-84 117Q-83 46 0 52 Q83 46 84 117Z',bpPaint(shirt),'#814e40',3)+bpPath('M-36 57Q-20 111 0 75 Q20 111 36 57Z',bpCream)+
- bpCircle(-62,7,15,face)+bpCircle(62,7,15,face)+bpEllipse(0,-2,65,63,face)+hairTop+eye(-27)+eye(26)+
- bpEllipse(-42,21,13,7,'#ee8e7a')+bpEllipse(42,21,13,7,'#ee8e7a')+
- bpGroup(-47,-44,bpRepeat(5,j=>bpGroup(0,0,bpEllipse(0,-10,7,9,bpCream),'rotate('+(72*j)+')'))+bpCircle(0,0,7,bpPaint(shirt)))+
- (quiet?bpPath('M-12 33 Q0 40 12 33','none','#8f4444',5):
-   bpEllipse(0,32,13,15,'#853641')+bpEllipse(0,39,9,6,'#f48684')+sound+bpGroup(0,0,bpPath('M98 0Q131 30 98 67','none','#b6712d',5),'','shine')));
-}
-function bpPicture(base,step){
- const whale=bpPath('M-179 17C-167 -78 -22 -87 27 -37 Q97 32 121 -29 Q74 -61 114 -79L158 -43 199 -69 Q219 -29 156 -6 Q66 91 -92 70 Q-163 64 -179 17Z',bpPaint('blue'),'#183c61',5)+
- bpPath('M-167 31 Q-67 64 69 34Q-102 121 -167 31',bpCream)+
- bpPath('M-26 18Q47 -7 45 53 Q16 52 -26 18',bpPaint('teal'),'#1d6175',3)+
- (step?bpPath('M-126 -5 Q-117 7 -103 -6','none',bpInk,6):bpCircle(-115,-5,9,'#153b50')+bpCircle(-112,-8,3,'white'))+
- bpEllipse(-114,15,13,6,'#ed8d9f')+bpStar(-18,-31,15,bpCream);
- return base+bpRect(85,91,730,302,5,'#10253768')+bpRect(85,78,730,302,5,bpPaint('paper'),'#c59d67',4)+
- bpRect(105,100,690,255,1,'#efcc9b')+bpPath('M105 196 Q244 119 370 184T795 162 V355H105Z','#e4b77f')+
- bpPath('M105 245 Q321 272 795 224V355H105Z','#bf966a')+bpRepeat(3,i=>bpGirl(219+i*230,i,i===1&&!step))+
- bpRect(330,67,240,32,2,'#efb363cb')+bpGroup(450,58,whale,'scale(.64)','float')+
- (step?bpSpray(448,207):'');
-}
 function bpWaves(base,step,found){
  const road='M133 190Q288 73 461 158T771 173';
  const island=bpPath('M-10 210L46 113Q67 77 158 106Q321 12 516 78Q712 46 826 112L925 220Q873 244 747 247T410 213Q249 151 82 251Z',bpPaint('grass'),'#efe5b2',9)+
@@ -327,7 +301,6 @@ function bpChoices(n,step,found){
      [['land1','左邊的沙路',18,188,256,255,false],['water','中間的深藍港道',300,128,298,322,true],['land2','右邊的沙路',622,188,256,255,false]];
   case 5:return [['post','木頭旗杆',169,8,165,415,false],['knot','旗尾的繩結',430,88,229,179,true],['grass','吹彎的小草',555,303,321,152,false]];
   case 6:return [['bell','懸掛的貝鈴',294,31,312,218,step===1],['melon','瓜',93,251,216,189,false],['pearl','珍珠',337,251,218,187,step===0],['coin','金幣',580,250,205,190,false]];
-  case 7:return [['first','左邊正在唱歌的女孩',107,108,222,242,false],['silent','中間閉著嘴巴的女孩',337,108,222,242,true],['last','右邊正在唱歌的女孩',571,108,222,242,false]];
   case 8:return step?[['west','老路左端',25,38,197,216,!found.has('west')],['east','老路右端',679,33,210,215,!found.has('east')],['sea','海裡的暗礁',330,269,248,175,false]]:
     [['westWave','左邊有水滴的浪花',47,209,258,211,false],['fake','中間沒有水滴的浪花',329,209,244,211,true],['eastWave','右邊有水滴的浪花',598,209,256,211,false]];
   case 9:return [['fish1','左邊魚頭上的燈',37,85,254,308,false],['fixed','中間立在岸上的燈',332,1,236,310,true],['fish2','右邊魚頭上的燈',607,105,246,318,false]];
@@ -347,7 +320,6 @@ function bpScene(n,step,found){
   case 4:return bpChannel(bg,step);
   case 5:return bpFlagScene(bg,step);
   case 6:return bpGarden(bg,step);
-  case 7:return bpPicture(bg,step);
   case 8:return bpWaves(bg,step,found);
   case 9:return bpHarbour(bg,step);
   case 10:return bpFinal(bg,step);
@@ -366,8 +338,8 @@ function bpEdgeFlowers(n){
 function bpHits(choices){
  return choices.map(([id,title,x,y,w,h])=>'<g role="button" data-choice="'+id+'" class="target" tabindex="0" aria-label="'+title+'">'+bpRect(x,y,w,h,28,'transparent','none',1,'class="touch"')+'</g>').join('');
 }
-export function mountPuzzle(host,number,onWin){
- const n=Number(number),level=bpLevels[n-1];
+export function mountPuzzle(host,number,onWin,{start=0,until=null,success=null}={}){
+ const n=Number(number),level=until?[...bpLevels[n-1].slice(0,until),success]:bpLevels[n-1];
  if(!level||typeof onWin!=='function')throw new TypeError('需要有效的任務和完成動作');
  const wrap=document.createElement('div');
  wrap.className='baisha-puzzle';
@@ -380,7 +352,7 @@ export function mountPuzzle(host,number,onWin){
  const get=selector=>root.querySelector(selector);
  const title=get('.task'),art=get('.art'),dots=get('.steps'),note=get('.status'),footer=get('.footer'),listen=get('.listen');
  const found=new Set(),total=level.length-1;
- let step=0,miss=0,choices=[],closed=false,won=false,timer=null,voice=null;
+ let step=start,miss=0,choices=[],closed=false,won=false,timer=null,voice=null;
  const active=()=>!closed&&wrap.parentNode===host&&host.isConnected;
  function render(keyboard=false){
    choices=won?[]:bpChoices(n,step,found);
@@ -450,3 +422,5 @@ export function mountPuzzle(host,number,onWin){
    closed=true;window.clearTimeout(timer);silence();wrap.remove();
  };
 }
+
+export const paperArt={path:bpPath,rect:bpRect,circle:bpCircle,group:bpGroup,repeat:bpRepeat,defs:bpDefs,boat:bpBoat,base:bpSceneBase,bell:bpBell,lamp:bpLamp,star:bpStar,crab:bpCrab,flag:bpFlag,plant:bpPlant,pearl:bpPearl};

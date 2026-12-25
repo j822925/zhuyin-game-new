@@ -1,3 +1,5 @@
+import {forestMusic} from './adventure-music.js';
+import {playStory,storyTitles} from './adventure-baisha-cinema.js';
 import {speakDialogue,stopDialogueVoice,enableDialogueAudio} from './adventure-dialogue-voice.js';
 import {postScenes,postRoute} from './data/baisha-mail-story.js';
 import {lampBadge,glowEnemy} from './adventure-baisha-lamps.js';
@@ -5,7 +7,7 @@ export const asset='assets/baisha-post/';
 export function mountPostStyle(){
  if(document.getElementById('bs-post-style'))return;
  const link=document.createElement('link');link.id='bs-post-style';link.rel='stylesheet';
- link.href=new URL('./adventure-candidate-baisha-v1-mail.css?v=20261220-letters1',import.meta.url).href;
+ link.href=new URL('./adventure-candidate-baisha-v1-mail.css?v=20261225-letters2',import.meta.url).href;
  document.head.append(link);
  enableDialogueAudio();
 }
@@ -47,13 +49,21 @@ export function sceneCopy(host,lines,choices,{picture,enemy,badge,side,room=fals
  show();
 }
 export function filmTitle(index){
+ if(storyTitles[index])return storyTitles[index];
  if(index<4)return ['郵袋破了一個洞','女帝的晨星燈','霧裡的第二座橋','霧散，星翼女帝降臨'][index];
  if(index===31)return '寫給郵差的回信';
  const id=postRoute[Math.ceil(index/3)-1],s=postScenes[id];
  return s.place+' · '+['信送到了','借星燈','封印妖怪'][index%3];
 }
 export function playLetterFilm(host,index,complete){
+ const release=forestMusic.hold();
+ const finish=()=>{release();complete();};
+ const clip=showFilm(host,index,finish);
+ return {finish:clip.finish,dispose(){release();clip.dispose();}};
+}
+function showFilm(host,index,complete){
  const frame=el(host,'div','post-cinema');
+ if(![0,2,3].includes(index))return playStory(frame,index,complete,{el,action});
  const v=el(frame,'video');v.muted=true;v.defaultMuted=true;v.playsInline=true;
  v.setAttribute('playsinline','');v.setAttribute('aria-label',filmTitle(index));v.preload='none';
  const status=el(frame,'div','post-status','正在展開故事…');status.setAttribute('role','status');
@@ -76,7 +86,7 @@ export function playLetterFilm(host,index,complete){
  function begin(){
   if(!live)return;
   if(!v.hasAttribute('src')||v.error){
-    v.src=index===3?'assets/baisha-films/starwing-mobile.mp4':asset+'F'+String(index).padStart(2,'0')+'.mp4';
+    v.src=index===2?asset+'bridge-twins.mp4':index===3?'assets/baisha-films/starwing-mobile.mp4':asset+'F'+String(index).padStart(2,'0')+'.mp4';
   }
   message('');wait();
   v.play().catch(e=>{if(!live||e.name==='AbortError')return;

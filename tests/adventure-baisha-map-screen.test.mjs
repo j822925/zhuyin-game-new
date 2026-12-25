@@ -25,18 +25,25 @@ test('locked bridge, mouse/touch opening and actual full-bleed mission artwork s
   const [{createChapter},{freshState},{freshChapter},{mountBridgeEntry}]=await Promise.all([
    import('../adventure-chapter-ui.js'),import('../adventure-model.js'),import('../adventure-chapter-model.js'),import('../adventure-baisha-bridge-entry.js')]);
   const state=freshState();state.chapter=freshChapter();window.fixture={state,saves:0,hint:''};
+  const {freshMail,slotName}=await import('./adventure-baisha-mail-run.js');
+  window.ForestStudent={key:'offline-map-test'};
+  const mail={...freshMail(),phase:'clear',bridgeReady:true,met:['bud'],mail:{stage:'sent',letters:3,partner:false},quests:{bud:'active'}};
+  localStorage.setItem(slotName(ForestStudent.key),JSON.stringify({chapter:mail}));
   const ui=createChapter({state:()=>state,save(){fixture.saves++;return true;},stop(){},paintHero(){},toast:s=>fixture.hint=s,returnToBridge(){},available:()=>true});
   const scene={area:'island',width:innerWidth,height:innerHeight,camera:{scale:1},toScreen:()=>({x:600,y:180})};
   const gate=mountBridgeEntry(document.querySelector('main'),()=>scene,()=>!ui.busy,ui.enterBridge);gate.position();
  });
- const gate=page.getByRole('button',{name:'前往白沙'});await gate.click();
+ const gate=page.getByRole('button',{name:'前往月沙島'});await gate.click();
  assert.match(await page.evaluate(()=>fixture.hint),/十位守護者/);assert.equal(await page.evaluate(()=>fixture.saves),0);
- await page.evaluate(()=>Object.assign(fixture.state.chapter,{phase:'clear',stars:3,quests:{bud:'active'}}));
+ await page.evaluate(async()=>{
+  const {ZONES}=await import('./data/adventure-zones.js');
+  fixture.state.expedition.cards=Object.fromEntries(ZONES.map(z=>[z.id,{wins:1}]));
+ });
  await gate.tap();
  const map=page.locator('#baisha-adventure[open][data-page=map]');
  await map.getByRole('button',{name:'路口 ▾'}).click();
- await map.getByRole('button',{name:'路口：通梁榕根路'}).click();
- const canvas=map.locator('.bs-world>canvas'),foe=map.getByRole('button',{name:'纏根霧蛾'});
+ await map.getByRole('button',{name:'路口：榕芽小徑'}).click();
+ const canvas=map.locator('.bs-world>canvas'),foe=map.getByRole('button',{name:'藤蔓螳螂'});
  for(const [width,height] of [[1915,862],[768,1024],[1024,768]]){
   await page.setViewportSize({width,height});await page.waitForFunction(([w,h])=>{
    const c=document.querySelector('.bs-world>canvas');if(!c||c.width!==w||c.height!==h)return false;
@@ -44,7 +51,11 @@ test('locked bridge, mouse/touch opening and actual full-bleed mission artwork s
   },[width,height]);
   assert.deepEqual(await canvas.boundingBox(),{x:0,y:0,width,height});
  }
- await foe.tap();await page.locator('.chapter-conversation[open]').waitFor();
- assert.deepEqual(await canvas.boundingBox(),{x:0,y:0,width:1024,height:768});
- assert.deepEqual(await page.evaluate(()=>fixture.state.chapter.quests),{bud:'active'});
+ await foe.tap();await page.locator('#baisha-adventure[open] .post-talk').waitFor();
+ assert.deepEqual(await page.locator('#baisha-adventure').boundingBox(),{x:0,y:0,width:1024,height:768});
+ await page.getByRole('button',{name:'下一句 →'}).click();
+ await page.getByRole('button',{name:'翻好友卡'}).click();
+ assert.equal(await page.locator('.letter-deck .letter-lamp').count(),10);
+ assert.deepEqual(await page.evaluate(()=>fixture.state.chapter.quests),{});
+ assert.equal(await page.evaluate(()=>fixture.saves),0);
 });
