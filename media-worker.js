@@ -4,6 +4,53 @@ function cacheName(base){return 'zhuyin-public-media-'+encodeURIComponent(new UR
 function orderedCards(cards){const order=Array.from('ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦㄧㄨㄩ');return cards.filter(c=>order.includes(c.symbol)).slice().sort((a,b)=>order.indexOf(a.symbol)-order.indexOf(b.symbol));}
 
 const base=new URL('./',self.location.href),CACHE=cacheName(base),inflight=new Map();
+// Only use the mirror for known public files at the existing published game.
+// Each entry pins the exact bytes of one Git version. No user-supplied query,
+// headers, referrer, cookies, API requests or save data go to the mirror.
+const mirror='https://zhuyin-island-static.j822925.workers.dev/';
+let publishedAssets;
+if(base.href==='https://j822925.github.io/zhuyin-game-new/'){
+ try{
+  importScripts('./island-media-index.js');
+  publishedAssets=self.islandPublicMedia;
+ }catch{ /* A staged rollback or an old release can still use the original files. */ }
+}
+function signedFile(url){
+ if(!publishedAssets)return;
+ const u=new URL(url);
+ if(u.origin!==base.origin||!u.pathname.startsWith(base.pathname)||u.username||u.password)return;
+ if([...u.searchParams.keys()].some(k=>k!=='v'))return;
+ const path=u.pathname.slice(base.pathname.length);
+ if(!/^(?:audio|assets)\/(?!.*(?:%2f|%5c|%2e))[\w%.\/-]+\.(?:mp3|m4a|wav|ogg|webp|png|jpg|jpeg|svg|mp4)$/i.test(path))return;
+ const integrity=publishedAssets[path];
+ if(typeof integrity==='string'&&/^sha256-[A-Za-z0-9+/]{43}=$/.test(integrity))return {path,integrity};
+}
+async function publicResponse(url,headers,signal){
+ const file=signedFile(url);
+ if(file){
+  const controller=new AbortController(),stop=()=>controller.abort();
+  const timer=setTimeout(stop,Math.min(14000,/\.(?:mp4|m4a)$/i.test(file.path)?14000:5500));
+  signal.addEventListener('abort',stop,{once:true});
+  try{
+   const id=encodeURIComponent(file.integrity.slice(7,23));
+   const asset=await fetch(new Request(mirror+file.path+'?v='+id,{
+    credentials:'omit',referrerPolicy:'no-referrer',mode:'cors',redirect:'error',
+    signal:controller.signal,integrity:file.integrity
+   }));
+   if(asset.status===200&&asset.type!=='opaque'&&/^(?:image|audio|video)\//i.test(asset.headers.get('content-type')||'')){
+    // A fresh response retains same-origin canvas and range behavior.
+    const h=new Headers();
+    for(const k of ['content-type','cache-control','content-length','accept-ranges']){
+     const value=asset.headers.get(k);if(value)h.set(k,value);
+    }
+    if(asset.headers.has('content-encoding'))h.delete('content-length');
+    return new Response(asset.body,{status:200,headers:h});
+   }
+  }catch{ /* Network, CORS or integrity issue: use the current site's original asset. */ }
+  finally{clearTimeout(timer);signal.removeEventListener('abort',stop);}
+ }
+ return fetch(new Request(url,{headers,credentials:'omit',signal}));
+}
 let writes=Promise.resolve(),metadata;
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{const old=CACHE.slice(0,-2)+'v1';await caches.delete(old);await self.clients.claim();})()));
@@ -65,7 +112,7 @@ async function getMedia(request){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),request.headers.has('X-Zhuyin-Prepare')?45000:20000);
  try{
-  const response=await fetch(new Request(url,{headers,credentials:'omit',signal:controller.signal}));
+  const response=await publicResponse(url,headers,controller.signal);
   if(!response.ok&&cached)return {response:cached};
   if(!cache||!canStore(response))return {response};
   // Stream ordinary playback without waiting for storage. Preparation and
@@ -113,6 +160,7 @@ async function load(request,event){
 }
 self.addEventListener('fetch',event=>{
  const {request}=event;
- if(request.method!=='GET'||request.headers.has('Authorization')||!publicMedia(request.url,base))return;
+ if(request.method!=='GET'||request.headers.has('Authorization')||request.mode==='navigate')return;
+ if(!publicMedia(request.url,base)&&!signedFile(request.url))return;
  event.respondWith(load(request,event).catch(()=>new Response('Media unavailable',{status:503})));
 });

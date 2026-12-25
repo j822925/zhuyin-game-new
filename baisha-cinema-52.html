@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
+<script type="module" src="./asset-cache.js?v=20261225-media1"></script>
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0c2931">
 <title>阿橘與十盞星燈｜白沙線動畫試映室</title>
 <link rel="icon" href="assets/baisha-post/ajyu.jpg">
@@ -309,18 +311,31 @@ async function start(i){
  wait();
  try{
   if(clip.video){
+   const published=location.origin==='https://j822925.github.io'&&location.pathname==='/zhuyin-game-new/baisha-cinema-52.html';
+   function playFile(remote){
    const v=movieNode=make(frame,'video');
+   const current=()=>valid()&&movieNode===v;
+   const recover=()=>{
+    if(!current())return;
+    if(!remote){failed();return;}
+    movieNode=null;
+    v.onpause=v.onplaying=v.onerror=v.onwaiting=v.ontimeupdate=v.onended=null;
+    v.pause();v.removeAttribute('src');v.load();v.remove();wait();playFile(false);
+   };
    v.muted=true;v.defaultMuted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('aria-label',clip.name);
    v.onplaying=()=>{if(valid()){ready();state('playing');}};
    v.onpause=()=>{if(valid()&&!v.ended&&mode!=='end'){ready();state('paused');}};
-   v.onended=done;v.onerror=failed;v.onwaiting=wait;
+   v.onended=done;v.onerror=recover;v.onwaiting=wait;
    v.ontimeupdate=()=>{if(valid())progress(v.currentTime/v.duration);};
    const resume=()=>v.play().catch(err=>{
-    if(!valid()||err.name==='AbortError')return;
-    if(err.name==='NotAllowedError'){ready();state('paused');}else failed();
+    if(!current()||err.name==='AbortError')return;
+    if(err.name==='NotAllowedError'){ready();state('paused');}else recover();
    });
    step=()=>v.paused?resume():v.pause();
-   v.src=clip.video;resume();
+   v.src=remote?'https://zhuyin-island-static.j822925.workers.dev/'+clip.video:clip.video;
+   resume();
+   }
+   playFile(published);
    return;
   }
   if(!cinema)cinema=await import('./adventure-baisha-cinema.js?v=20261225-eb41ba27');
