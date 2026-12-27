@@ -8,7 +8,7 @@
 <script type="module" src="./asset-cache.js?v=20261225-media1"></script>
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0c2931">
-<title>阿橘與十盞星燈｜白沙線 52 段電影試映室</title>
+<title>阿橘與十盞星燈｜白沙線電影試映室</title>
 <link rel="icon" href="assets/baisha-post/ajyu.jpg">
 <style>
 *{box-sizing:border-box}
@@ -49,7 +49,6 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(329px,31%);gap:clam
 #track:has(#seek:enabled) #fill:after{content:"";display:block;float:right;width:11px;height:11px;background:var(--gold);border-radius:50%;transform:translate(45%,-3.5px)}
 #openFile{font-size:13px;color:var(--mint);padding:3px 4px;text-underline-offset:3px;white-space:nowrap}
 .wide #openFile{display:none}
-#info a{color:var(--mint)}
 @media(max-width:365px){#openFile{font-size:12px}#meta{font-size:12px;gap:4px}}
 #fill{height:100%;background:var(--gold);width:0}
 #details{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 4px;gap:9px}
@@ -156,7 +155,7 @@ select{font-size:15px;max-width:53%;border:1px solid #9fc9c244;border-radius:12p
 <header>
  <img class="seal" src="assets/baisha-post/ajyu.jpg" alt="">
  <div><p>白沙線　電影試映室</p><h1>阿橘與十盞星燈</h1></div>
- <span><b>52</b> 段　無配樂</span>
+ <span><b>4</b> 段　無配樂</span>
 </header>
 <main>
  <section id="deck" aria-label="動畫播放器">
@@ -185,11 +184,7 @@ select{font-size:15px;max-width:53%;border:1px solid #9fc9c244;border-radius:12p
  <section id="aside" aria-label="全部動畫">
   <div id="tools"><h2>選段</h2><select id="filter" aria-label="篩選動畫"></select><button id="locate">回到本段</button></div>
   <div id="list"></div>
-  <details id="info"><summary>怎麼看新片？</summary>
-   <p>選「新片 48 段」，就能從阿橘過橋開始看。也可以按章節選片，或點「單獨開啟」用手機的播放器看這一段。</p>
-   <p>全片約 15 分 8 秒。試映室每次只載入正在播放的影片，不必登入或答題。如果影片載入失敗，試映室會嘗試改播遊戲裡的即時動畫。</p>
-   <p><a id="compare" href="?mode=live">對照原版即時動畫</a></p>
-  </details>
+  <div id="info">目前開放序章到星翼女帝降臨，共 4 段。後續章節重新製作中。</div>
  </section>
 </main>
 <noscript>請用開啟 JavaScript 的 Safari 或 Chrome 播放。</noscript>
@@ -205,52 +200,24 @@ const icons={
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
 const pad=n=>String(n).padStart(2,'0');
 const make=(parent,tag,cls='',copy='')=>{const elem=document.createElement(tag);elem.className=cls;elem.textContent=copy;parent.append(elem);return elem;};
-const action=(parent,label,fn)=>{const b=make(parent,'button','',label);b.onclick=fn;b.tabIndex=-1;return b;};
-// Display numbers follow the story. Source IDs stay identical to the game.
 const cloud='https://zhuyin-island-static.j822925.workers.dev/';
 const mirror={0:'assets/baisha-post/F00.mp4',2:'assets/baisha-post/bridge-twins.mp4',3:'assets/baisha-films/starwing-mobile.mp4'};
-const seconds=[14,30,31,34.5,12,15,18,16,13,15,18,13,14,15,18,26,15,18,16,13,13,13,15,18,20,17,15,18,14,17,13,15,13,18,14,18,15,18,13,23,23,16,15,18,32,17,19,17,21,20,12,13];
-const original=new URLSearchParams(location.search).get('mode')==='live';
+const seconds=[14,30,31,34.5];
 const clock=sec=>Math.floor(sec/60)+':'+pad(Math.floor(sec%60));
 const groups=[
  ['序章','送信小屋','home',[[0,'郵袋破了一個洞']]],
- ['第一區','星鹿霧原','fog',[[1,'星翼女帝喚醒十張好友卡'],[2,'霧裡的第二座橋'],[3,'霧散，星翼女帝降臨'],[50,'阿橘跑過星門長橋']]],
- ['第二區','榕芽小徑','bud',[[4,'花冠之主的新芽燈'],[5,'封印藤蔓螳螂'],[6,'木花盆上的小帆船']]],
- ['第三區','小蟹灣','sand',[[32,'竹籃下的客人'],[7,'耀沙守衛的紅珠燈'],[8,'封印珊瑚海盜長'],[49,'沿著浮球收網'],[9,'比船還大的螃蟹']]],
- ['第四區','帆影瓦巷','stone',[[10,'石堡公爵的回音燈'],[11,'封印砂岩巨龜'],[12,'阿公，船畫對了嗎？']]],
- ['第五區','追風草坡','sail',[[13,'風帆騎士的順風燈'],[14,'封印暴風小獅鷲'],[15,'從高處看見一張弓']]],
- ['第六區','貝鈴亭','shell',[[33,'咾咕石牆邊的瓜田'],[34,'妹妹沒有拉繩子'],[35,'會移動的貝殼'],[16,'銀貝女王的貝鈴燈'],[17,'封印珍珠貝精'],[18,'妹妹，腳跟放下來！']]],
- ['第七區','月光鯨灣','whale',[[36,'長椅上的惡夢'],[19,'鯨冠法師的好夢燈'],[20,'封印夢魘獨角獸'],[47,'打開老照片'],[21,'永遠為妳留著的位子']]],
- ['第八區','雙旗海岸','watch',[[37,'照片裡消失的老路'],[22,'玄潮守護者的真潮燈'],[51,'鏡子裡的假浪'],[23,'封印冰鏡女爵'],[24,'兩村的藍旗']]],
- ['第九區','暖燈碼頭','port',[[38,'三次經過同一塊礁石'],[25,'提燈船長的暖港燈'],[26,'封印深海燈籠魚'],[48,'小星號靠岸'],[27,'泛黃的信封']]],
- ['第十區','星光海路','deep',[[39,'一道光和三道光'],[40,'星盤裂成三條路'],[28,'幻潮龍皇的歸途燈'],[29,'封印迷途霧蛟'],[41,'十盞星燈的光箭'],[42,'小小的飯碗'],[30,'金燈下的擁抱'],[43,'明天，換你當郵差了']]],
- ['終章','郵差阿橘先生，有你的信！','end',[[31,'椅子上多了一隻狐狸'],[44,'最甜的那一片'],[45,'快來，還少了你！'],[46,'沒有信的日子']]]
+ ['第一區','星鹿霧原','fog',[[1,'星翼女帝喚醒十張好友卡'],[2,'霧裡的第二座橋'],[3,'霧散，星翼女帝降臨']]]
 ];
-const pics={home:'assets/baisha-post/counterview.jpg',end:'assets/baisha-post/sunset.webp'};
-// The media keys use the screening order, not the event IDs in game saves.
-const films=groups.flatMap(([chapter,place,area,list],group)=>list.map(([id,name])=>({id,name,group,chapter,place,art:pics[area]||'assets/baisha-battles-v1/'+area+'.webp'})))
- .map((f,i)=>{
-  const file=mirror[f.id]||(f.id===1?'assets/baisha-films/ten-lanterns-20261225.mp4':'assets/baisha-films/moon-'+pad(i+1)+'-1227.mp4');
-  return {...f,file,video:!original||!!mirror[f.id],time:clock(Math.round(seconds[i]))};
- });
+const films=groups.flatMap(([chapter,place,area,list],group)=>list.map(([id,name])=>({id,name,group,chapter,place,art:area==='home'?'assets/baisha-post/counterview.jpg':'assets/baisha-battles-v1/'+area+'.webp',file:mirror[id]||'assets/baisha-films/ten-lanterns-20261225.mp4',time:clock(Math.round(seconds[id]))})));
 const all=films.map((_,i)=>i),frame=$('frame'),filter=$('filter'),list=$('list');
 let index=Number(location.hash.slice(1))-1;
 if(!all.includes(index))index=0;
-let queue=all,auto=true,seq=0,disposed=null,movieNode=null,raf=0,watchdog=0,step=null,mode='start',cinema,wide=false,restoreScroll=0;
+let queue=all,auto=true,seq=0,movieNode=null,watchdog=0,step=null,mode='start',wide=false,restoreScroll=0;
 const buttons=[];
 const option=(value,label)=>filter.add(new Option(label,value));
-option('all',original?'原版 52 段':'全部 52 段');
-if(!original)option('new','新片 48 段');
-else {
- $('compare').textContent='回電影試映室';
- document.querySelector('header p').textContent='白沙線　原版對照';
- document.querySelector('#info summary').textContent='回到電影版';
- const notes=document.querySelectorAll('#info p');
- notes[0].textContent='這裡保留了原本的 3 段影片和 49 段即時動畫。點「單獨開啟」即可看這一段的電影版。';
- notes[1].hidden=true;
-}
+option('all','全部 4 段');
 const heads=groups.map(([chapter,place],i)=>{
- option(String(i),i===11?'終章':chapter+'・'+place);
+ option(String(i),chapter+'・'+place);
  const heading=make(list,'h3','',chapter+'　'+place);
  for(const k of all.filter(j=>films[j].group===i)){
   const clip=films[k],b=make(list,'button');
@@ -258,7 +225,7 @@ const heads=groups.map(([chapter,place],i)=>{
   make(b,'em','',pad(k+1));
   const img=make(b,'img');img.alt='';img.loading='lazy';img.src=clip.art;
   make(b,'span','',clip.name);
-  make(b,'small',clip.video?'movie':'',clip.video?clip.time:'即時動畫');
+  make(b,'small','movie',clip.time);
   b.onclick=()=>start(k);
   buttons.push(b);
  }
@@ -278,13 +245,12 @@ function state(value){
 }
 function details(){
  const f=films[index],p=queue.indexOf(index);
- $('name').textContent=f.name;$('place').textContent=f.group===11?'終章':f.place;
- $('num').textContent=pad(index+1)+' / 52';
- $('type').textContent=f.video?'影片 '+f.time:'即時動畫';
+ $('name').textContent=f.name;$('place').textContent=f.place;
+ $('num').textContent=pad(index+1)+' / '+pad(films.length);
+ $('type').textContent='影片 '+f.time;
  $('openFile').href=cloud+f.file;
  $('openFile').setAttribute('aria-label','單獨開啟《'+f.name+'》MP4');
- $('compare').href=(original?'?edition=52':'?mode=live')+'#'+pad(index+1);
- $('type').classList.toggle('movie',!!f.video);
+ $('type').classList.add('movie');
  $('prev').disabled=p<=0;$('next').disabled=p<0||p>=queue.length-1;
  buttons.forEach((b,i)=>b.setAttribute('aria-current',String(i===index)));
  if(mode==='start')$('cover').src=f.art;
@@ -301,15 +267,15 @@ $('seek').oninput=()=>{
  if(mode==='end')state('paused');
 };
 function clean(){
- ++seq;clearTimeout(watchdog);cancelAnimationFrame(raf);
+ ++seq;clearTimeout(watchdog);
  $('seek').disabled=true;
- disposed?.();disposed=step=null;
+ step=null;
  if(movieNode){movieNode.pause();movieNode.removeAttribute('src');movieNode.load();movieNode=null;}
  frame.replaceChildren();message();progress(0);
 }
 function choose(){
  const v=filter.value;
- queue=all.filter(i=>v==='all'||(v==='new'?i>=4:films[i].group===Number(v)));
+ queue=all.filter(i=>v==='all'||films[i].group===Number(v));
  buttons.forEach((b,i)=>b.hidden=!queue.includes(i));
  heads.forEach((h,k)=>h.hidden=!queue.some(i=>films[i].group===k));
  list.scrollTop=0;
@@ -327,11 +293,10 @@ function locate(){
   window.scrollBy(0,b.getBoundingClientRect().top-above);
  }
 }
-async function start(i,backup=false){
+function start(i){
  if(!all.includes(i))return;
  clean();const turn=seq,clip=films[i];
  index=i;state('loading');details();hash();$('cover').hidden=true;
- if(backup){$('type').textContent='即時動畫備援';$('type').classList.remove('movie');}
  const valid=()=>turn===seq;
  const failed=()=>{
   if(!valid())return;
@@ -339,7 +304,7 @@ async function start(i,backup=false){
  };
  function done(){
   if(!valid())return;
-  clearTimeout(watchdog);cancelAnimationFrame(raf);progress(1);
+  clearTimeout(watchdog);progress(1);
   const next=queue[queue.indexOf(i)+1];
   if(auto&&next!==undefined){start(next);return;}
   state('end');message();
@@ -347,19 +312,17 @@ async function start(i,backup=false){
  function wait(){
   if(!valid())return;
   message('正在載入…');clearTimeout(watchdog);
-  watchdog=setTimeout(()=>{if(valid()&&clip.video&&!backup&&!mirror[clip.id])start(i,true);else failed();},35000);
+  watchdog=setTimeout(failed,35000);
  }
  function ready(){clearTimeout(watchdog);message();}
  wait();
  try{
-  if(clip.video&&!backup){
    function playFile(remote){
    const v=movieNode=make(frame,'video');
    const current=()=>valid()&&movieNode===v;
    const recover=()=>{
     if(!current())return;
-    if(!mirror[clip.id]){start(i,true);return;}
-    if(!remote){failed();return;}
+    if(!remote||!mirror[clip.id]){failed();return;}
     movieNode=null;
     v.onpause=v.onplaying=v.onerror=v.onwaiting=v.ontimeupdate=v.onended=null;
     v.pause();v.removeAttribute('src');v.load();v.remove();wait();playFile(false);
@@ -380,22 +343,6 @@ async function start(i,backup=false){
    resume();
    }
    playFile(true);
-   return;
-  }
-  if(!cinema)cinema=await import('./adventure-baisha-cinema.js?v=20261225-eb41ba27');
-  if(!valid())return;
-  const reel=cinema.playStory(frame,clip.id,done,{el:make,action});
-  disposed=()=>reel.dispose();
-  const tap=frame.querySelector('.post-video-controls button'),meter=frame.querySelector('progress'),sub=frame.querySelector('.lp-sub');
-  step=()=>{tap.click();state(mode==='playing'?'paused':'playing');};
-  function read(){
-   if(!valid()||mode==='end')return;
-   if(mode==='loading'&&(meter.value>0||sub.textContent!=='正在準備故事…')){
-    ready();state('playing');
-   }
-   progress(meter.value/meter.max);raf=requestAnimationFrame(read);
-  }
-  read();
  }catch{failed();}
 }
 function toggle(){
@@ -437,6 +384,10 @@ window.addEventListener('hashchange',()=>{
 });
 expand(false);details();state('start');
 if(location.hash&&index>0)start(index);
+else if(location.hash&&Number(location.hash.slice(1))>films.length){
+ $('info').textContent='原連結的影片已下架。現在可以從第一段開始看，或選擇上方的影片。';
+ hash();
+}
 </script>
 </body>
 </html>

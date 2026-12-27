@@ -74,7 +74,7 @@ for(const [p,rec] of meta){
 // Cloudflare-only films must survive the next static deployment. Pin each path,
 // byte length and SHA-256 to the reviewed movie. Git stores this list, not the MP4.
 const films=JSON.parse(git('show',version+':tools/baisha-film-lock.json'));
-assert(Array.isArray(films)&&films.length>=49);
+assert(Array.isArray(films)&&films.some(f=>f.p==='assets/baisha-films/ten-lanterns-20261225.mp4'));
 assert.equal(new Set(films.map(f=>f.p)).size,films.length);
 const mediaHost='https://zhuyin-island-static.j822925.workers.dev/';
 const getPublic=async p=>{
