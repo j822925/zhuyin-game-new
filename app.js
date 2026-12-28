@@ -10,39 +10,68 @@ import {classStorageKey,classUrl,currentClass} from './class-context.js?v=202610
 import {audioSource} from './audio-source.js?v=20261212-retakes1';
 import {createLittleTeacher} from './little-teacher.js?v=20261220-health1';
 import {setVerticalSymbols,showSpellingTone} from './spelling-layout.js?v=20260928-all1';
-import {BASE,COMPOUNDS,normalizeConfig,createCatalog,optionsFor,shuffle,questionDeck,Round,spellingParts} from './core.js?v=20261009-accounts1';
+import {BASE,COMPOUNDS,poolFor as fullPool,normalizeConfig,createCatalog,optionsFor,shuffle,questionDeck,Round,spellingParts} from './core.js?v=20261009-accounts1';
 import {practicePools,tileChoices} from './practice-pools.js?v=20261220-health1';
 const poolFor=practicePools();
 import {createMultiplayer} from './multiplayer.js?v=20261220-health1';
-import {createRewards} from './rewards.js?v=20261220-health1';
+import {createRewards} from './rewards.js?v=20261225-all1';
 import {dailyAwardMessage,practiceStars} from './learning-rewards.js?v=20261007-ipad1-glow1';
 import {createStudentProfile} from './student-profile.js?v=20261127-defeat1';
-import {portrait} from './characters.js?v=20261123-starenvoys1';
-import {createQuestionReport} from './question-report.js?v=20261011-reports1';
+import {createPad,wordResult} from './zhuyin-all.js?v=words2';
+import {CHARACTERS,portrait} from './characters.js?v=20261123-starenvoys1';
+import {createQuestionReport} from './question-report.js?v=words2';
 import {setupChildUI} from './child-ui.js?v=20261201-fragments1';
 import {setupCozyUI} from './cozy-ui.js?v=20261123-starenvoys1';
 import {createStudentAuth} from './student-auth.js?v=20261220-health1';
 import {setupStudentLoginGate} from './student-login-gate.js?v=20260928-all1';
 import {createApiClient} from './api-client.js?v=20261220-health1';
-import {setupExamEntry} from './exam-entry.js?v=20261125-guided';
+import {setupExamEntry} from './exam-entry.js?v=lesson1';
 import {mountCharacter,reactCharacter,clearCharacters,prepareCharacters,awardCharacter,celebrateCharacter,motionPortrait} from './character-motion.js?v=20261127-defeat1';
 import {MONSTERS} from './data/monsters.js?v=20261004-villains1';
 import {setupMonsterCollection,startDemoMonster,creditDemoMonster,showMonsterReward} from './monster-cards-ui.js?v=20261123-starenvoys1';
 import {createOpponent,createBattle,updateOpponent} from './character-battle.js?v=20261127-defeat1';
 const API='https://zhuyin-api.j822925.workers.dev/api';
 const demo=new URLSearchParams(location.search).get('demo')==='1'&&(location.hostname!=='j822925.github.io'||window.schoolTeacherPreview===true);
-const names={single:'聲音森林',spelling:'拼音工坊'};
+const names={single:'聲音森林',spelling:'拼音工坊',zhuyin:'注音大挑戰'};
 const $=id=>document.getElementById(id);
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let wordPool;
+const wordHints=new WeakMap();
+async function loadWords(){
+ if(wordPool)return wordPool;
+ const res=await fetch(new URL('./data/zhuyin-words.json?v=words2',import.meta.url));
+ if(!res.ok)throw Error('word_bank');
+ const bySound=new Map(fullPool('spelling',{symbols:BASE,compounds:COMPOUNDS},catalog)
+  .map(spellingParts).map(q=>[q.displayLabel,q]));
+ const pool=(await res.json()).map(([id,text,label,audio])=>({
+  id,text,label,audio,displayLabel:text+' '+label,parts:label.split(' ').map(k=>bySound.get(k))
+ })).filter(q=>q.text.length===q.parts.length&&q.parts.every(Boolean));
+ if(pool.length<5)throw Error('word_bank');
+ wordPool=pool;return pool;
+}
+function canShowTutor(r){
+ if(mode!=='zhuyin')return !!r?.canUseTutor;
+ return !!r?.current&&!r.locked&&!wordHints.get(r.current)?.has(pad.index);
+}
 const reviewAudio=new Audio();let practiceController=null;
 function stopPracticeReview(){practiceController?.abort();practiceController=null;reviewAudio.pause();}
-async function replayWrongSpelling(){
+function reviewSpellingAnswer(){
+ return replayWrongSpelling(mode==='zhuyin'?pad.retry:clearWrongSpelling);
+}
+async function replayWrongSpelling(clearMistakes=clearWrongSpelling){
  stopPracticeReview();promptPlayer.stop();voiceHelp.stop();audioReady=false;setAnswerEnabled(false);tutorButton.disabled=true;
  const controller=new AbortController(),question=rounds[active].current,currentSession=session;practiceController=controller;
  $('audio-status').textContent='🔊 一起聽';
- try{await playTutorOnce(reviewAudio,question,{signal:controller.signal});
+ try{
+  let review=question;
+  if(mode==='zhuyin'){
+   const result=wordResult(question,selected.answer);
+   const i=result?.details.findIndex(d=>!d.ok)??-1;
+   if(i>=0){review=question.parts[i];$('audio-status').textContent='聽聽「'+question.text[i]+'」'}
+  }
+  await playTutorOnce(reviewAudio,review,{signal:controller.signal});
   if(controller.signal.aborted||session!==currentSession||rounds[active]?.current!==question)return;
-  clearWrongSpelling(question);
+  clearMistakes(question);
   audioReady=true;setAnswerEnabled(!rounds[active].locked);$('audio-status').textContent='再拼一次';
  }catch{if(!controller.signal.aborted){audioReady=false;setAnswerEnabled(false);$('audio-status').textContent='聲音暫時沒有播完，請按喇叭再聽一次。';}}
  finally{if(practiceController===controller)practiceController=null;}
@@ -97,9 +126,25 @@ function renderIdentity(){if(guide&&!auth.currentSeat())clearGuide();teamUI.refr
 rewards=createRewards({demo,getConfig:()=>config,getSeat:()=>auth.verified($('seat').value)?$('seat').value:'',getSeats:()=>[$('seat').value,$('partner').value].filter(s=>auth.verified(s)),jsonGet,post:payload=>auth.request(payload),onChange:renderIdentity});
 const voiceHelp=setupChildUI({demo,onPreviewBonus:()=>rewards.previewBonus(),onBeforeVoice:()=>{stopPracticeReview();promptPlayer.stop();}});
 const tutorButton=document.createElement('button');tutorButton.id='little-teacher';tutorButton.hidden=true;tutorButton.setAttribute('aria-label','小老師：看答案，聽拼音示範');tutorButton.innerHTML='<img src="assets/performance-v1/c04e012d62f20dfd.webp" alt=""><span aria-hidden="true">🎓</span>';$('audio-status').after(tutorButton);
-const tutor=createLittleTeacher({onReturn:()=>{clearSpelling();audio.src=audioSource(rounds[active].current.audio);play();}});
-tutorButton.onclick=()=>{stopPracticeReview();const r=rounds[active];if(mode!=='spelling'||!r?.canUseTutor||tutor.open)return;const result=r.useTutor(currentPool);if(result.ignored)return;voiceHelp.stop();promptPlayer.stop();audioReady=false;clearSpelling();setAnswerEnabled(false);$('question-number').textContent=`${r.index+1} / ${r.deck.length}`;$('progress-fill').style.width=`${r.index/r.deck.length*100}%`;tutor.show(r.current);};
-function clearSpelling(){selected={};for(const b of document.querySelectorAll('.slot')){b.textContent='';b.classList.remove('filled','blank-choice');b.setAttribute('aria-label',b.dataset.slot==='initial'?'聲符位置':'韻符或結合韻位置');}showSpellingTone(document.querySelector('#spelling .slots'),rounds[active].current);$('check-spelling').disabled=true;}
+const pad=createPad($('spelling'),value=>{
+ selected.answer=value;submitAll.disabled=!value||!audioReady||rounds[active]?.locked;
+ if(mode==='zhuyin')tutorButton.disabled=!canShowTutor(rounds[active])||!!practiceController||tutor.open;
+});
+const submitAll=document.createElement('button');
+submitAll.type='button';submitAll.className='primary za-submit';submitAll.textContent='✓ 拼好了';
+submitAll.disabled=submitAll.hidden=true;
+pad.root.after(submitAll);
+submitAll.onclick=()=>{
+  if(submitAll.disabled||!selected.answer)return;
+  const q=rounds[active].current,check=wordResult(q,selected.answer);
+  if(check)answer(check.correct?q.label:selected.answer);
+ };
+const tutor=createLittleTeacher({onReturn:()=>{clearSpelling();if(mode==='zhuyin')pad.refresh();audio.src=audioSource(rounds[active].current.audio);play();}});
+tutorButton.onclick=()=>{stopPracticeReview();const r=rounds[active];if(!['spelling','zhuyin'].includes(mode)||!canShowTutor(r)||tutor.open)return;if(mode==='zhuyin'){
+ const used=wordHints.get(r.current)||new Set();used.add(pad.index);
+ wordHints.set(r.current,used);r.taught.add(r.current);
+ }else if(r.useTutor(currentPool).ignored)return;voiceHelp.stop();promptPlayer.stop();audioReady=false;clearSpelling();setAnswerEnabled(false);$('question-number').textContent=`${r.index+1} / ${r.deck.length}`;$('progress-fill').style.width=`${r.index/r.deck.length*100}%`;tutor.show(mode==='zhuyin'?r.current.parts[pad.index]:r.current);};
+function clearSpelling(){if(mode==='zhuyin')return;selected={};for(const b of document.querySelectorAll('.slot')){b.textContent='';b.classList.remove('filled','blank-choice');b.setAttribute('aria-label',b.dataset.slot==='initial'?'聲符位置':'韻符或結合韻位置');}showSpellingTone(document.querySelector('#spelling .slots'),rounds[active].current);$('check-spelling').disabled=true;}
 function clearWrongSpelling(question){
  const correct=spellingParts(question);
  for(const kind of ['initial','final']){
@@ -112,6 +157,11 @@ function clearWrongSpelling(question){
  $('check-spelling').disabled=selected.initial===undefined||selected.final===undefined;
 }
 setupCozyUI();
+const allEntry=document.createElement('button');
+allEntry.id='zhuyin-all-entry';allEntry.type='button';allEntry.className='world workshop';
+allEntry.innerHTML='<h3 class="home-level-title">注音大挑戰</h3><span class="world-art" aria-hidden="true">'+portrait(CHARACTERS.find(c=>c.id==='rainbow'))+'<i>ㄅ ＋ ㄠ ＋ ˇ</i></span><span class="world-status">每回合 5 題</span>';
+allEntry.onclick=()=>start('zhuyin');
+document.querySelector('#home .worlds').append(allEntry);
 addPreparationButton(()=>{
  if(!config)return null;
  const paths=poolFor('single',config,catalog).map(q=>audioSource(q.audio));
@@ -121,7 +171,7 @@ addPreparationButton(()=>{
 profiles=createStudentProfile({demo,auth,getSeat:()=>$('seat').value,getSeats:()=>[$('seat').value,$('partner').value],getOwned:seat=>rewards.owned(seat),getAvatar:seat=>rewards.avatar(seat),onChange:renderIdentity,isHome:()=>!$('home').hidden});
 const monsterCollection=setupMonsterCollection({parent:document.querySelector('.home-foot'),getSeat:()=>auth.verified($('seat').value)?$('seat').value:'',request:payload=>auth.request(payload),demo});
 setupExamEntry({endpoint:API,home:$('home'),demo,monsterCollection});
-function screen(id){for(const name of ['home','game','result'])$(name).hidden=name!==id;profiles?.renderHeader();window.scrollTo(0,0);}
+function screen(id){if(id!=='game'&&mode==='zhuyin')pad.reset(false);for(const name of ['home','game','result'])$(name).hidden=name!==id;profiles?.renderHeader();window.scrollTo(0,0);}
 function refreshHome(){
  const previous=$('seat').value,partner=$('partner').value;
  for(const id of ['seat','partner'])$(id).innerHTML='<option value="">選擇座號</option>'+config.seats.map(x=>`<option value="${safe(x)}">${safe(x)} 號</option>`).join('');
@@ -169,7 +219,7 @@ async function load(){
   await Promise.all([rewards.refresh(),profiles.refresh()]);
   if(version!==loadVersion)return;refreshHome();resumeFarmLesson(auth);farmProgress.restore();
   if(!demo&&!auth.currentSeat()&&new URLSearchParams(location.search).get('startGuide')==='1')loginGate?.open();
-  const dailyMode=new URLSearchParams(location.search).get('dailyMode');if(['single','spelling'].includes(dailyMode)&&auth.currentSeat()){history.replaceState(null,'',classUrl('./?from=daily'));await start(dailyMode);}
+  const dailyMode=new URLSearchParams(location.search).get('dailyMode');if(['single','spelling','zhuyin'].includes(dailyMode)&&auth.currentSeat()){history.replaceState(null,'',classUrl('./?from=daily'));await start(dailyMode);}
   // Resume only records whose seat is authenticated; other students still require their PIN.
   if(!demo&&auth.currentSeat())flushPending();
  }catch{if(version!==loadVersion)return;$('connection').textContent='尚未連線';$('home-message').textContent='還沒讀到老師的任務，請確認網路後再試一次。';document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=auth.verified($('seat').value));}
@@ -178,6 +228,7 @@ async function load(){
 function demoConfig(expanded){config=normalizeConfig({version:2,symbols:expanded?BASE:['ㄅ','ㄆ','ㄇ','ㄉ','ㄧ','ㄠ'],compounds:expanded?COMPOUNDS:[],seats:Array.from({length:15},(_,i)=>String(i+1)),questions:10,spellingApproved:true});refreshHome();}
 async function start(id){
  if(!config||pendingStart||!$('game').hidden)return;
+ if(id==='zhuyin'&&duo)selectStyle('solo');
  const ticket={seat:$('seat').value,partner:$('partner').value,style:playStyle,config};
  const current=()=>pendingStart===ticket&&ticket.config===config&&ticket.seat===$('seat').value&&
   ticket.style===playStyle&&(!duo||ticket.partner===$('partner').value);
@@ -185,10 +236,10 @@ async function start(id){
  try{
   voiceHelp.stop();
   $('home-message').textContent='';
-  if(id==='spelling'&&!catalog.length){
+  if(['spelling','zhuyin'].includes(id)&&!catalog.length){
    $('home-message').textContent='正在讀取拼音題目…';
    const ready=await ensureCatalog();if(!current())return;
-   $('home-message').textContent=ready?'':'拼音題目還沒下載好，請再點一次拼音工坊。';
+   $('home-message').textContent=ready?'':'拼音題目還沒下載好，請再點一次關卡。';
    if(!ready)return;
   }
   await startRound(id,current);
@@ -220,21 +271,28 @@ async function startRound(id,current){
  for(const seat of seats)if(!await auth.ensure(seat)||!current())return;
  if(demo)await profiles.refresh();
  if(!current())return;
- mode=id;currentPool=poolFor(mode,config,catalog);if(!currentPool.length||(mode==='spelling'&&!config.spellingApproved))return;
+ mode=id;
+ currentPool=mode==='zhuyin'
+  ?await loadWords()
+  :poolFor(mode,config,catalog);if(!current()||!currentPool.length||(mode==='spelling'&&!config.spellingApproved))return;
  if(playStyle==='race'){
   if(currentPool.length<2){$('home-message').textContent='搶答至少需要兩種已教聲音。請先用單人或輪流練習。';return;}
   if(!demo&&!config.raceWrites){$('home-message').textContent='老師提醒：搶答紀錄需要新版後台，目前可先在老師試玩體驗。';return;}
   promptPlayer.stop();session++;latestIds=[];teamUI.start({seats,mode,questionPool:currentPool,questions:config.questions,choices});return;
  }
- const startSession=++session,newRounds=seats.map(()=>Object.assign(new Round(questionDeck(currentPool,config.questions)),{encounterId:crypto.randomUUID()}));
+ const startSession=++session,newRounds=seats.map(()=>Object.assign(new Round(questionDeck(currentPool,mode==='zhuyin'?5:config.questions)),{encounterId:crypto.randomUUID()}));
+ if(demo&&mode==='zhuyin'&&location.hostname==='127.0.0.1'&&new URLSearchParams(location.search).get('sample')==='1'){
+  const samples=['抵抗','第一個'].map(text=>currentPool.find(q=>q.text===text)).filter(Boolean);
+  newRounds[0].deck=[...samples.map(q=>({...q})),...newRounds[0].deck.filter(q=>!samples.some(sample=>sample.id===q.id))].slice(0,5);
+ }
  try{for(const [i,r] of newRounds.entries()){const encounter=demo?startDemoMonster(seats[i],r.encounterId,mode):await auth.request({kind:'monster-start',monsterCatalog:'20261004-villains1',mode,seat:seats[i],encounter:r.encounterId});if(!current()||session!==startSession)return;if(encounter.error||!MONSTERS.some(c=>c.id===encounter.monsterId))throw Error('encounter');Object.assign(r,encounter);}if(session!==startSession)return;rounds=newRounds;active=0;latestIds=[];}catch{if(current())$('home-message').textContent='怪物挑戰尚未連線，請按關卡再試一次。';return;}
  for(const [i,r] of rounds.entries())beginIslandFarmRound({roundId:r.encounterId,mode,seat:seats[i]},{demo,verified:auth.verified(seats[i])});
  screen('game');renderQuestion();
 }
-function setAnswerEnabled(enabled){enabled=enabled&&!tutor.open;document.querySelectorAll('.option,.tile,.slot').forEach(b=>b.disabled=!enabled);$('check-spelling').disabled=!enabled||selected.initial===undefined||selected.final===undefined;tutorButton.disabled=!rounds[active]?.canUseTutor||tutor.open;}
+function setAnswerEnabled(enabled){enabled=enabled&&!tutor.open;document.querySelectorAll('.option,.tile,.slot').forEach(b=>b.disabled=!enabled);$('check-spelling').disabled=!enabled||selected.initial===undefined||selected.final===undefined;pad.lock(enabled&&mode==='zhuyin');submitAll.disabled=!enabled||!selected.answer;tutorButton.disabled=!canShowTutor(rounds[active])||tutor.open;}
 async function play(){
  if(tutor.open)return;
- if(practiceController){stopPracticeReview();void replayWrongSpelling();return;}
+ if(practiceController){stopPracticeReview();void reviewSpellingAnswer();return;}
  voiceHelp.stop();
  const currentSession=session,question=rounds[active]?.current;
  if(!question)return;
@@ -249,20 +307,24 @@ function renderQuestion(){
  stopPracticeReview();
  questionReport.refresh();$('game').classList.toggle('np-practice',!!rounds[active]?.coach);$('game').classList.remove('answered');
  practiceBattle.reset();clearCharacters($('player-turn'));
- tutor.close();tutorButton.hidden=mode!=='spelling'||(!demo&&!config.tutorWrites);
+ tutor.close();tutorButton.hidden=!['spelling','zhuyin'].includes(mode)||(!demo&&!config.tutorWrites);
  const r=rounds[active];updateOpponent(opponent,MONSTERS.find(c=>c.id===r.monsterId),r.deck.length,r.index,{wins:r.monsterWins,levels:r.monsterLevels,requiredLevels:r.monsterRequiredLevels,collected:r.monsterCollected,perfect:r.mistakes===0});r.deck[r.index]=spellingParts(r.current);const q=r.current;document.getElementById('game').classList.toggle('spelling-active',mode==='spelling');r.questionStarted=Date.now();selected={};promptPlayer.stop();audio.src=audioSource(q.audio);audioReady=false;
  $('world-title').textContent=names[mode];$('question-number').textContent=`${r.index+1} / ${r.deck.length}`;
  $('progress-fill').style.width=`${r.index/r.deck.length*100}%`;$('player-turn').classList.toggle('profile-playing',!duo);if(duo)$('player-turn').replaceChildren();else profiles.renderPlayer($('player-turn'),seats[active]);
  $('instruction').textContent=mode==='spelling'?'拼出聲音':'選出注音';$('feedback').textContent='';$('next').hidden=true;$('options').replaceChildren();$('spelling').hidden=mode!=='spelling';
- if(mode!=='spelling'){for(const option of optionsFor(q,currentPool,choices)){const b=document.createElement('button');b.className='option';b.textContent=option.label;b.onclick=()=>answer(option.label,b);$('options').append(b);}}
+ const allSounds=mode==='zhuyin';
+ $('game').classList.toggle('za-game',allSounds);
+ pad.reset(allSounds,q.text);submitAll.hidden=!allSounds;
+ if(allSounds){$('instruction').textContent='點國字，打注音，選聲調'}
+ else if(mode!=='spelling'){for(const option of optionsFor(q,currentPool,choices)){const b=document.createElement('button');b.className='option';b.textContent=option.label;b.onclick=()=>answer(option.label,b);$('options').append(b);}}
  else{showSpellingTone(document.querySelector('#spelling .slots'),q);document.querySelectorAll('.slot').forEach(b=>{b.hidden=false;b.textContent=b.dataset.slot==='initial'?'聲符':'韻符';b.classList.remove('filled','blank-choice');b.setAttribute('aria-label',b.dataset.slot==='initial'?'聲符位置':'韻符或結合韻位置');});$('tiles').replaceChildren();const questionTiles=tileChoices(q,currentPool);for(const kind of ['initial','final']){const row=document.createElement('div');row.className='tile-row';const tiles=questionTiles;for(const value of tiles[kind]){const b=document.createElement('button');b.className='tile';setVerticalSymbols(b,value);b.setAttribute('aria-label',value||'空白：這一格不需要注音');b.dataset.kind=kind;b.dataset.value=value;b.draggable=true;b.onclick=()=>place(kind,value);b.ondragstart=e=>e.dataTransfer.setData('text/plain',JSON.stringify({kind,value}));b.onpointerup=e=>{if(e.pointerType==='mouse')return;const slot=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-slot]');if(slot?.dataset.slot===kind)place(kind,value);};row.append(b);}$('tiles').append(row);}}
  setAnswerEnabled(false);if(duo)teamUI.turnPrompt(active,seats,()=>{r.questionStarted=Date.now();play();});else play();
 }
 function place(kind,value){if(!audioReady||rounds[active].locked)return;if(!['initial','final'].includes(kind)||![...document.querySelectorAll('.tile')].some(b=>b.dataset.kind===kind&&b.dataset.value===value))return;selected[kind]=value;if(kind==='final')document.querySelector('#spelling .slots').dataset.finalLength=String(Math.max(value.length,rounds[active].current.final.length));const b=document.querySelector(`[data-slot="${kind}"]`);setVerticalSymbols(b,value);b.setAttribute('aria-label',(kind==='initial'?'聲符：':'韻符：')+(value||'空白'));b.classList.add('filled');$('check-spelling').disabled=selected.initial===undefined||selected.final===undefined;}
 function answer(value,button){
  if(!audioReady)return;const r=rounds[active],outcome=r.answer(value);if(outcome.ignored)return;practiceBattle.answer(outcome.correct);updateOpponent(opponent,MONSTERS.find(c=>c.id===r.monsterId),r.deck.length,r.index+(outcome.correct?1:0),{wins:r.monsterWins,levels:r.monsterLevels,requiredLevels:r.monsterRequiredLevels,collected:r.monsterCollected,perfect:r.mistakes===0});
- if(!outcome.correct){if(button){button.classList.add('wrong');button.disabled=true;} $('feedback').textContent='🔁 👂';if(mode==='spelling')void replayWrongSpelling();else play();return;}
- if(button)button.classList.add('correct');setAnswerEnabled(false);$('game').classList.add('answered');
+ if(!outcome.correct){if(button){button.classList.add('wrong');button.disabled=true;} $('feedback').textContent='🔁 👂';if(mode==='spelling'||mode==='zhuyin')void reviewSpellingAnswer();else play();return;}
+ if(mode==='zhuyin'){submitAll.hidden=true;pad.reveal(r.current)}if(button)button.classList.add('correct');setAnswerEnabled(false);$('game').classList.add('answered');
  $('feedback').textContent=outcome.firstCorrect?'⭐ ✨':'✅ ⭐';
  $('next').textContent=outcome.finished&&active===rounds.length-1?'🎉 →':duo?`${teamUI.character((active+1)%2)} 下一題 ▶`:'下一題 ▶';$('next').hidden=false;$('next').focus();
 }

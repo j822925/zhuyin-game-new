@@ -1,3 +1,5 @@
+import {createWordPad} from './zhuyin-word-pad.js?v=lesson1';
+import {showClock} from './time-question.js?v=lesson1';
 import {classroomRequest,createPromptPlayer} from './game-requests.js?v=20261220-health1';
 import {currentClass,classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
 import {createStudentSession} from './student-session.js?v=20261009-accounts1';
@@ -6,7 +8,7 @@ import {writingPrompt,readingPrompt,syllable,phoneticFeedback} from './guided-pr
 import {recordingKey,questionReading,targetOf} from './pronunciation-context.js?v=20261217-polyphone2';
 import {showRewardPictures,rewardLabel} from './guided-reward-view.js?v=20261212-islandhome1';
 import {HANZI_AUDIO} from './data/hanzi-teacher-audio.js?v=20261115-hanzi2';
-const $=id=>document.getElementById(id), labels={copy:'照著範例寫',write:'看注音寫國字',read:'看國字寫注音',listen:'聽國字拼注音',math:'算算看'};
+const $=id=>document.getElementById(id), labels={zhuyin:'注音大挑戰','time-master':'時間達人',copy:'照著範例寫',write:'看注音寫國字',read:'看國字寫注音',listen:'聽國字拼注音',math:'算算看'};
 const endpoint=['localhost','127.0.0.1'].includes(location.hostname)?location.origin:'https://zhuyin-api.j822925.workers.dev';
 let tab;try{tab=sessionStorage;}catch{}
 const sessions=createStudentSession({storage:tab,key:classStorageKey('zhuyin.student-session.v1:'+new URL('.',location.href).pathname+':live')});
@@ -20,17 +22,22 @@ async function api(op,data={}){
  if(preview){const {trial}=await import('./guided-trial.js?v=20261220-health1');return trial(op,data);}
  const session=sessions.read();
  if(!owner||session?.seat!==owner.seat||session?.token!==owner.token||session.expires<=Date.now())throw Error('請回學習廣場登入，再進入課堂練習。');
- const v=await classroomRequest(new URL('/hanzi/guided-'+op,endpoint),{method:'POST',cache:'no-store',keepalive:op==='activity',headers:{Authorization:'Bearer '+session.token,'Content-Type':'application/json'},body:JSON.stringify({...data,classId:currentClass})});
+ const v=await classroomRequest(new URL('/hanzi/guided-'+op,endpoint),{method:'POST',cache:'no-store',keepalive:op==='activity',headers:{Authorization:'Bearer '+session.token,'Content-Type':'application/json'},body:JSON.stringify({...data,lessonVersion:1,classId:currentClass})});
  if(sessions.read()?.token!==session.token)throw Error('請回學習廣場重新登入。');return v;
 }
 function element(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
 function screen(id){for(const n of ['plans','exercise','result'])$(n).hidden=n!==id;$('list').hidden=id!=='exercise';}
 const player=createPromptPlayer(audio);
+const wordPad=createWordPad($('other'),value=>{input=value});
 function stopSound(){soundId++;audio.onerror=null;player.stop();window.speechSynthesis?.cancel();}
 function stopReplay(){replayId++;cancelAnimationFrame(frame);$('replay').setAttribute('hidden','');$('ink').hidden=false;}
-function clean(){generation++;stopSound();stopReplay();board?.destroy();board=null;lastInk=null;pending=null;waiting=false;}
+function clean(){wordPad.reset('');generation++;stopSound();stopReplay();board?.destroy();board=null;lastInk=null;pending=null;waiting=false;}
 function say(q){
  stopSound();const key=soundId;
+ if(q.mode==='zhuyin'){
+  const fail=()=>{if(key===soundId)$('notice').textContent='點喇叭再聽一次。'};
+  audio.onerror=fail;audio.src=new URL(q.audio,import.meta.url);player.play().catch(fail);return;
+ }
  function voice(){if(key!==soundId)return;if(!window.speechSynthesis){$('notice').textContent='無法播放，請檢查聲音後再點聽一遍。';return;}
  const target=targetOf(q);
  if(target && target.word!==q.character){$('notice').textContent='聽第 '+(target.index+1)+' 個字。';}
@@ -80,6 +87,8 @@ function traceFeedback({correct}){
 }
 function locked(){return busy||waiting||!!pending;}
 function controls(){
+ wordPad.lock(!locked());
+ for(const b of $('other').querySelectorAll('button[data-value]'))b.disabled=locked();
  const trace=board?.isTracePractice()===true,showing=!$('replay').hasAttribute('hidden');
  $('submit').hidden=trace||waiting||showing;$('submit').disabled=busy;$('submit').textContent=pending?'重新送出':'送出答案';
  $('next').hidden=!waiting;$('next').textContent=state?.completed?'看成績':'下一題 →';
@@ -101,11 +110,20 @@ async function render(){
  $('exercise').dataset.mode=q.mode;
  $('context').textContent='';$('prompt').replaceChildren();
  const phrases=q.source==='personal-name'?['寫自己的姓名','第 '+(q.nameIndex+1)+' 個字']:{write:['看注音','寫國字'],read:['看國字','寫注音'],listen:['聽國字','拼注音'],copy:['看範例','寫一寫']}[q.mode];
- if(phrases){for(const phrase of phrases)$('prompt').append(element('span',phrase));}else $('prompt').textContent=labels[q.mode];$('sound').hidden=q.mode!=='listen';$('sound').onclick=()=>say(q);
+ if(phrases){for(const phrase of phrases)$('prompt').append(element('span',phrase));}else $('prompt').textContent=labels[q.mode];$('sound').hidden=!['listen','zhuyin'].includes(q.mode);$('sound').onclick=()=>say(q);
  if(q.mode==='write'||q.mode==='copy'){
   if(q.mode==='copy')$('model').append(example(q));else $('context').append(writingPrompt(q));
   inkBusy=inkInterrupted=inkComplex=false;
   board=createHandwriting($('ink'),{loadReference:async()=>q.reference,traceFeedbackElement:$('notice'),onTraceFeedback:traceFeedback,onChange:i=>{inkBusy=i.isDrawing;inkInterrupted=i.inputInterrupted;inkComplex=i.inputTooComplex;}});await board.load(q.character);
+ }else if(q.mode==='zhuyin'){
+  wordPad.reset(q.text);say(q);
+ }else if(q.mode==='time-master'){
+  for(const value of q.choices){
+   const b=element('button',value);b.type='button';b.dataset.value=value;b.setAttribute('aria-pressed','false');
+   b.onclick=()=>{if(locked())return;input=value;for(const el of $('other').children)el.setAttribute('aria-pressed',String(el===b));};
+   $('other').append(b);
+  }
+  showClock($('model'),q,$('other'));
  }else if(q.mode==='math'){
   $('context').textContent=q.a+(q.op==='add'?' ＋ ':' － ')+q.b+' ＝ ?';
   const field=element('input','');field.type='text';field.inputMode='numeric';field.maxLength=5;field.setAttribute('aria-label','我的答案');field.oninput=()=>input=field.value.trim();$('other').append(field);
@@ -117,6 +135,7 @@ async function send(){
  if(!pending){const q=state.question;let answer=input;
  if(board){if(inkBusy||inkInterrupted||inkComplex){$('notice').textContent='這一筆還沒寫完整，請重寫。這次不扣分。';return;}answer=board.getStrokes();if(!answer.length){$('notice').textContent='請先自己寫一次。';return;}}
  if(['read','listen'].includes(q.mode)){if(!input||!tone){$('notice').textContent='請選注音和聲調，一聲也要點。';return;}answer=tone==='˙'?'˙'+input:input+tone;}
+ if(!answer&&['zhuyin','time-master'].includes(q.mode)){$('notice').textContent=q.mode==='zhuyin'?'每個字都要輸入並選聲調。':'請先選時間。';return;}
  if(q.mode==='math'&&!/^\d{1,5}$/.test(answer)){$('notice').textContent='請先填入數字。';return;}
  pending={id:plan,requestId:crypto.randomUUID(),revision:state.revision,position:state.position,answer};}
  const sent=pending,q=state.question;busy=true;board?.setDisabled(true);controls();
@@ -128,7 +147,9 @@ async function send(){
  else{
   const left=Math.max(0,4-state.mistakes[sent.position].count);
   $('notice').className='';$('notice').replaceChildren(phoneticFeedback('再試一次。'+g.tip+(left?' 這題還能拿原來的'+['','四分之一','一半','四分之三'][left]+'分數。':' 這題已扣到零分，自己答對就能繼續。')));
-  if(board){lastInk={ink:sent.answer,feedback:g,ref:q.reference};board.clear();}else{input='';tone='';$('other').querySelector('input')&&($('other').querySelector('input').value='');const o=$('other').querySelector('output');if(o)o.textContent='再選一次';}
+  if(q.mode==='zhuyin'){if(g.details)wordPad.retry(q,g);}
+  else if(q.mode==='time-master'){input='';for(const b of $('other').children)b.setAttribute('aria-pressed','false');}
+  else if(board){lastInk={ink:sent.answer,feedback:g,ref:q.reference};board.clear();}else{input='';tone='';$('other').querySelector('input')&&($('other').querySelector('input').value='');const o=$('other').querySelector('output');if(o)o.textContent='再選一次';}
  }
  }catch(e){retry(e,send);}finally{busy=false;board?.setDisabled(waiting||!!pending);controls();}
  if(lastInk&&!waiting&&!pending)replay();

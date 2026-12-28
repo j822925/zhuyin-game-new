@@ -3,7 +3,7 @@ import {createStudentSession} from './student-session.js?v=20261009-accounts1';
 const demo=new URLSearchParams(location.search).get('demo')==='1';
 let storage;try{storage=sessionStorage;}catch{}
 const sessions=createStudentSession({storage,key:classStorageKey('zhuyin.student-session.v1:'+new URL('.',location.href).pathname+':live')});
-const url=classUrl('time-master.html?v=20261223-time2'+(demo?'&demo=1':''));
+const url=classUrl('time-master.html?v=lesson1'+(demo?'&demo=1':''));
 function attach(){
  const worlds=document.querySelector('#home .worlds');
  if(!worlds)return;

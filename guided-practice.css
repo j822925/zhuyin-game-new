@@ -52,3 +52,16 @@
 .read-word mark{display:inline-block;color:#93291d;background:#fff0cf;box-shadow:inset 0 -.08em #b04229;padding:0 .08em;border-radius:.14em;font-size:1.12em}
 .syllable:not(.vertical-symbols) .tone{position:static;transform:none}
 .reward-picture{width:min(42vw,45vh,355px);height:min(42vw,45vh,355px);display:flex;flex-direction:column;align-items:center;justify-content:center}
+
+#exercise[data-mode="time-master"] #work{grid-template-columns:1fr 1.4fr .8fr;align-items:center}
+#exercise[data-mode="time-master"] #other{display:grid;gap:10px;grid-template-columns:repeat(2,1fr)}
+#exercise[data-mode="time-master"] #other button{font-size:clamp(18px,2.3vw,28px);min-height:72px;padding:8px}
+#exercise[data-mode="time-master"] #other button[aria-pressed=true]{background:#23604e;color:white}
+#exercise.za-word-mode #input{align-self:center}
+#exercise.za-word-mode #work{grid-template-columns:minmax(104px,.46fr) minmax(0,2fr) minmax(150px,.6fr);align-items:center}
+#exercise.za-typing{--wh:var(--word-height);position:fixed;top:var(--word-y);left:0;right:0;background:#faf8eb;height:var(--wh);overflow:auto;padding:6px;z-index:20}
+#exercise.za-typing :is(.top,#prompt){display:none}
+#exercise.za-typing #work{height:100%;gap:8px;grid-template-columns:110px minmax(0,1fr) 142px;padding:0}
+#exercise.za-typing #notice{font-size:16px;max-height:80px;overflow:auto}
+#exercise.za-typing :is(#sound,#submit,#next){font-size:18px;padding:7px;min-height:44px}
+@media(max-width:670px){#exercise.za-typing #work{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto}#exercise.za-typing #input{grid-column:1/3;grid-row:1}}

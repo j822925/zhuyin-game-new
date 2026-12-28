@@ -11,3 +11,11 @@
 .slots output[data-blank="true"]{writing-mode:horizontal-tb;letter-spacing:0;font-size:22px;display:flex;align-items:center;justify-content:center}
 /* Same answer box for a vowel, compound final, or explicit blank. */
 #final-slot{box-sizing:border-box;width:94px;min-width:94px;height:130px;min-height:130px;max-height:130px}
+
+body.time-exam #choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}body.time-exam #choices button{font-size:clamp(17px,2.4vw,27px);min-height:49px;padding:9px 3px;line-height:1.25;white-space:normal;height:auto;min-width:0} body.time-exam #question-controls{gap:6px}
+
+body.time-exam #question-area #submit{display:block;margin:8px auto 0;min-width:180px;min-height:46px;padding:6px}
+body.time-exam #question-area .exam-layout{gap:8px}
+body.time-exam #question-area #audio-status[hidden]{display:none!important}
+body.time-exam #question-area #choices{margin:5px 0}
+@media(orientation:landscape) and (max-height:620px){body.time-exam #time-prompt canvas{max-height:25vh;width:auto!important}}

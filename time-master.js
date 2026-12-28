@@ -7,7 +7,8 @@ let storage;try{storage=sessionStorage;}catch{}
 const session=createStudentSession({storage,key:classStorageKey('zhuyin.student-session.v1:'+new URL('.',location.href).pathname+':live')});
 const original=session.read();
 const allowed=()=>demo||!!original&&session.read()?.token===original.token;
-const home=classUrl((currentClass==='grade2'?'grade2':'index')+'.html'+(demo?'?demo=1':''));
+const task=new URL(location.href).searchParams;
+const home=task.get('from')==='daily'&&!demo?classUrl('daily.html'):classUrl((currentClass==='grade2'?'grade2':'index')+'.html'+(demo?'?demo=1':''));
 $('home').href=$('return').href=home;
 let level=0,questions=[],results=[],answered=false,reviewing=false;
 // Send once after the last answer, even if the child goes straight home.
@@ -17,7 +18,7 @@ async function collect(item){
  if(!item||item.busy||item.done||demo||!allowed())return;
  item.busy=true;
  $('claim').hidden=true;
- $('award').hidden=false;$('award').textContent='正在領星…';
+ $('award').hidden=false;$('award').textContent='正在記錄…';
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
  try{
   const r=await fetch('https://zhuyin-api.j822925.workers.dev/time-master/claim?class='+encodeURIComponent(currentClass),{
@@ -32,10 +33,10 @@ async function collect(item){
   if(claim!==item||!allowed())return;
   if(![0,1].includes(d.stars)||!Number.isInteger(d.earned))throw Error('retry');
   item.done=true;
-  $('award').textContent=d.stars?'⭐ +1　今天已領 '+d.earned+' / 30 顆星':'今天已領滿 30 顆星，明天再來！';
+  $('award').textContent=d.mistakes?'已完成一回合，全對可得一星。':d.stars?'⭐ +1　今天已領 '+d.earned+' / 30 顆星':'今天已領滿 30 顆星，明天再來！';
  }catch{
   if(item===claim&&allowed()){
-   $('award').textContent='尚未確認領星，請再試一次。';$('claim').hidden=false;
+   $('award').textContent='尚未確認紀錄，請再試一次。';$('claim').hidden=false;
   }
  }finally{clearTimeout(timer);item.busy=false;}
 }
@@ -88,8 +89,8 @@ function answer(value){
  answered=true;
  const n=results.length,q=questions[n],ok=value===q.answer;
  results.push({q,value,ok});
- if(!demo&&!reviewing&&runId&&results.length===10&&results.every(r=>r.ok)){
-  claim={payload:{id:runId,level,answers:results.map(r=>r.value)}};
+ if(!demo&&!reviewing&&runId&&results.length===10){
+  claim={payload:{id:runId,level,record:true,answers:results.map(r=>r.value)}};
   void collect(claim);
  }
  $('progress').children[n].className=ok?'right':'wrong';
@@ -126,4 +127,5 @@ $('retry').onclick=()=>start(true);
 $('pick').onclick=()=>show('entry');
 addEventListener('pageshow',()=>{if(!allowed())show('login');});
 if(demo)$('entry').querySelector('p').textContent='試玩每回合 10 題，不發星星。';
-choose(0);show('entry');
+const pickLevel=Number(task.get('timeLevel'));choose(Number.isInteger(pickLevel)&&levels[pickLevel]?pickLevel:0);show('entry');
+if(task.get('from')==='daily'&&!demo)$('home').textContent=$('return').textContent='↩ 每日任務';
