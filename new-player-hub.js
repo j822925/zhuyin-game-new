@@ -53,7 +53,7 @@ async function launch(){
   const {guideBattleReader}=await import('./new-player-battle.js?v=20261219-guidebattle1');
   trial.readBattle=guideBattleReader({current:trial.current,session:sessions.read,endpoint});
  }
- const {openLesson}=await import('./new-player-stage.js?v=20261221-entry1');
+ const {openLesson}=await import('./new-player-stage.js?v=20261229-stride3');
  if(active())await openLesson(selected,trial);
 }
 launch().catch(()=>message('新手教學還沒載入完成，請再試一次。',true));

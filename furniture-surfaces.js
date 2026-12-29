@@ -1,3 +1,4 @@
+import {projectedDeck} from './home-turn-profile.js';
 import {albumShape,collectibleCell} from './home-staging.js';
 import {effectiveTurn} from './home-spatial-model.js';
 import {lookupFurniture} from './furniture-instance.js';
@@ -43,10 +44,10 @@ const counterLip={
 // Measured centre lines on the clear tabletop and shelf cells. Widths stay
 // in furniture units. The projection changes only how the row appears on screen.
 function openSurfaces(f,host){
- const shape=albumShape(f),turn=effectiveTurn(host||{}),sign=turn===7?-1:1;
+ const shape=albumShape(f),turn=effectiveTurn(host||{});
  const plane=(name,dy,width,x=1,y=0,dx=0)=>({name,dy,width,kind:'table',dx,deck:{x,y}});
  const cell=collectibleCell(f.id);
- if(!turn&&cell>=4){
+ if(cell>=4&&(!turn||Number.isInteger(host?.turn))){
    const depth=[.87,.86,.70,.75,.92,.59,.89,.756,.565,.72,.544][cell];
    const width=f.surfaceWidth??Math.max(40,f.fw*.72);
    const levels=({4:[depth,.55,.33],5:[depth,.38,.18],6:[depth,.55,.15],7:[depth,.29],8:[depth,.39,.21],10:[depth,.34]})[cell]||[depth];
@@ -66,16 +67,20 @@ function openSurfaces(f,host){
    if(['left','right'].includes(host?.mount))return null;
    return [plane('上層',wide?-96:-72,wide?165:128),plane('下層',wide?-33:-24,wide?165:128)];
   }
-  case 'desk':if([1,7].includes(turn))return [plane('書桌',-145,108,1,-sign*.2)];break;
-  case 'nightstand':if(!turn)return [plane('櫃頂',-81,f.surfaceWidth||69)];break;
+  case 'desk':return [plane('書桌',-101,108)];
+  case 'nightstand':if(!turn||Number.isInteger(host?.turn))return [plane('櫃頂',-81,f.surfaceWidth||69)];break;
   case 'dining-table':return [plane('餐桌',-140,150)];
-  case 'wash':if([1,7].includes(turn))return [plane('洗手台左邊',-139,50,.6,-sign*.41,-57*sign),plane('洗手台右邊',-186,50,.6,-sign*.41,50*sign)];break;
-  case 'tub':if(!turn)return [plane('浴缸邊',-146,58,1,0,116)];break;
-  case 'toilet':if(!turn)return [plane('水箱頂',-148,56)];break;
+  case 'wash':if(host?.mount&&!Number.isInteger(host.turn))return null;return [plane('洗手台左邊',-135,50,.6,0,-70),plane('洗手台右邊',-135,50,.6,0,70)];
+  case 'tub':return [plane('浴缸邊',-142,58,1,0,89)];
+  case 'toilet':return [plane('水箱頂',-148,56)];
  }
  return null;
 }
 export function furnitureSurfaces(f,host){
+ const shelves=physicalSurfaces(f,host);
+ return host&&shelves.length?shelves.map((s,i)=>projectedDeck(f,host,s,i)):shelves;
+}
+function physicalSurfaces(f,host){
  if(!f||f.small||f.flat||f.cooking)return [];
  if(f.displayModel)return DISPLAY_TYPES[f.displayModel].levels.map((level,index)=>({
    name:['櫃頂','中層','下層'][index],kind:f.surfaceKind,width:f.surfaceWidth,
@@ -102,14 +107,7 @@ export function furnitureSurfaces(f,host){
  });
 }
 export function surfaceForHost(host,surface){
- const shelfInfo=surface.nativeShelf;
- if(shelfInfo?.f.role==='bookcase'&&[1,7].includes(host?.turn)){
-  const i=shelfInfo.index,study=host.area==='bedroom',sign=host.turn===1?1:-1;
-  return {...surface,dy:(study?[-170,-117,-64]:[-126,-79,-36])[i],
-    name:study?['上層','中層','下層'][i]:['櫃頂','上層','下層'][i],
-    dx:study?0:13*sign,deck:study?{x:1,y:0}:{x:1.2,y:-.224*sign}};
- }
- if(shelfInfo?.f.role==='display-cabinet'&&effectiveTurn(host||{})===0)return {...surface,deck:{x:1.56,y:0}};
+ if(surface.deck)return surface;
  if(Number.isInteger(host?.turn))return surface;
  const shelf=surface?.nativeShelf&&nativeBookcaseGeometry(surface.nativeShelf.f,host)?.shelves[surface.nativeShelf.index];
  if(shelf)return {...surface,dx:shelf.x-host.x,dy:shelf.y-host.y,width:shelf.physicalWidth,physicalWidth:shelf.physicalWidth,projectedSpan:shelf.projectedSpan,axis:shelf.axis,nativeCabinetProjection:true,nativeSideSurface:true,depth:0};
@@ -230,6 +228,12 @@ export function planSurfacePlacement(id,host,index,layout,catalog,preferredPoint
  const fallback=positionAt(Math.max(-Math.max(0,(surface.width-itemWidth)/2),Math.min(Math.max(0,(surface.width-itemWidth)/2),target)));
  if(!capacity.fits||peers.some(p=>!Number.isFinite(p.offsetX)))return {ok:false,reason:capacity.reason||'invalid-surface',capacity,position:fallback,changes:[]};
  const pointed=Number.isFinite(options.offsetX)||!!preferredPoint,pointedSlot=peers.filter(p=>p.offsetX<target).length;
+ // With a saved physical offset, avoid a screen projection and a second
+ // inverse projection on every rotation. Keep valid offsets bit-for-bit.
+ if(Number.isFinite(options.offsetX)&&rowFits([...peers.slice(0,pointedSlot),{width:itemWidth,offsetX:target},...peers.slice(pointedSlot)],surface.width)){
+  const position=positionAt(target);
+  return {ok:true,capacity,position,changes:[{id,...position}],moved:0};
+ }
  const point={x:a.x+axis.x*target,y:a.y+axis.y*target},direct=freeSurfacePosition(id,host,index,layout,catalog,point,{facing});
  if(direct&&rowFits(peers,surface.width)&&(!pointed||peers.filter(p=>p.offsetX<direct.offsetX).length===pointedSlot))return {ok:true,capacity,position:direct,changes:[{id,...direct}],moved:0};
  let best=null;

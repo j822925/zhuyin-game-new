@@ -49,7 +49,11 @@ test('Side-facing counters spread items over the painted top; TV diagonals and c
     const item=at(host,offset);
     if(turn===2||turn===6)assert(item.y>host.y-f.height,id+' '+turn+' stays below the upper edge');
     close(surfaceOffsetAt(host,s,item),offset);
-    if(turn===1||turn===7)close(item.y,host.y+s.dy-.34*offset*Math.sin(turn*Math.PI/4));
+    if(turn===1||turn===7){
+     const rise=role==='tv-stand'?.095:.096;
+     close(item.y,host.y+s.dy+offset*rise*(turn===1?-1:1));
+     assert(item.y>host.y-f.height&&item.y<host.y-f.height*.71,'base rests on the shallow painted top');
+    }
    }
    if(turn===2||turn===6){
     const near=at(host,-limit),far=at(host,limit);
@@ -89,7 +93,9 @@ test('Repainted empty cabinets use their exposed ledge and retain the existing r
   const y=surfaceAnchor(host,s).y-host.y+f.height;
   assert(y>=min&&y<=max,id+' prop sits on the painted ledge');
   close(at(host,0).y,at({...host,turn:0},0).y);
-  const expected=Math.round(f.height*(f.surfaceLevels?.[0]??.82));
+  // Reverse paintings have distinct upper lips. A fixed .82 ratio drops the
+  // tall cabinet's props onto its vertical back panel.
+  const expected=f.height-(id==='honey-pantry'?20:f.role==='bath-cabinet'?14:22);
   close(at({...host,turn:4},0).y,host.y-expected);
  }
 });

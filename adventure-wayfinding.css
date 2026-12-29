@@ -38,7 +38,7 @@ body.island-wayfinding :is(#map-stage,#expedition,#island-shop,#island-visits,.g
 }
 body.island-wayfinding :is(#map-stage,#expedition,#island-shop,#island-visits,.gallery-floor) button:is([data-waypoint],.exp-return)::after {
   content:''!important;display:block!important;position:absolute!important;left:50%!important;top:50%!important;bottom:auto!important;right:auto!important;
-  width:16px!important;height:15px!important;transform:translate(-50%,-50%) rotate(var(--way-rotation))!important;
+  z-index:1!important;width:16px!important;height:15px!important;transform:translate(-50%,-50%) rotate(var(--way-rotation))!important;
   background:linear-gradient(135deg,#fffde6 25%,#ffde9a 94%)!important;border:0!important;border-radius:0!important;box-shadow:none!important;
   clip-path:polygon(50% 0,99% 49%,89% 62%,62% 43%,62% 100%,38% 100%,38% 43%,11% 62%,1% 49%);pointer-events:none!important;
 }

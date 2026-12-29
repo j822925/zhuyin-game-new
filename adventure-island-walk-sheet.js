@@ -80,7 +80,11 @@ export function sheetColumn(walking,phase) {
 }
 export function drawIslandSheet(ctx,image,pose) {
   const {x,y,height=116,direction=0,walking=false,phase=0,shadow=true,frame}=pose;
-  const col=frame??sheetColumn(walking,phase),sw=image.naturalWidth/8,sh=image.naturalHeight/4;
+  // Each character has its own supported stance. A browser may render the
+  // first idle frame before the actor has taken a step, so bind the sheet now.
+  if(!walking&&frame==null&&walkPose(image)===undefined)strideScale(image,direction,1);
+  const idle=!walking?walkPose(image)?.data.rest?.[direction]:undefined;
+  const col=frame??idle??sheetColumn(walking,phase),sw=image.naturalWidth/8,sh=image.naturalHeight/4;
   const base=height/.91,k=strideScale(image,direction,col);
   const art=walkPose(image),offset=art?.data.offset?.[direction]?.[col];
   const h=base*k,w=h*sw/sh;
@@ -97,6 +101,7 @@ export function drawIslandSheet(ctx,image,pose) {
   return col;
 }
 export function paintResidentCell(node,row,col) {
+  col??=walkPose(node)?.data.rest?.[row]??1;
   const k=strideScale(node,row,col);
   if(k!==1||node.style.scale){
     node.style.transformOrigin='50% 94.5%';

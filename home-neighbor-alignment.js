@@ -24,8 +24,10 @@ export function alignNeighbor(id,pos,layout,area){
      const x=p.x+sign*u.x*span,y=p.y+sign*u.y*span+u.foot-v.foot;
      const distance=Math.hypot(pos.x-x,pos.y-y);
      if(distance>=best)continue;
-     best=distance;const target={...pos,x:Math.round(x/5)*5,y:Math.round(y/5)*5};
-     result={...target,...canonicalMountedPosition(target,f,area)};
+     const target={...pos,x:Math.round(x/5)*5,y:Math.round(y/5)*5};
+     const aligned=canonicalMountedPosition(target,f,area);
+     if(target.mount&&!aligned)continue;
+     best=distance;result={...target,...aligned};
    }
  }
  return result;

@@ -21,6 +21,22 @@ function fogLayer(w,h,visibility){
  ctx.putImageData(im,0,0);return sheet;
 }
 
+// Turn only toward actual travel. A diagonal request may slide along just
+// one wall, or be stopped completely by two blocked edges.
+export function travelFacing(before,after,facing){
+ const dx=after[0]-before[0],dy=after[1]-before[1];
+ if(Math.hypot(dx,dy)<.0001)return facing;
+ return Math.abs(dx)>Math.abs(dy)?dx>0?1:3:dy>0?0:2;
+}
+export function slideFoot(foot,dx,dy,distance,allowed){
+ const mag=Math.hypot(dx,dy);if(!mag||distance<=0)return false;
+ const x=foot[0]+dx/mag*distance,y=foot[1]+dy/mag*distance;
+ if(allowed(x,y)){foot[0]=x;foot[1]=y;}
+ else if(dx&&allowed(x,foot[1]))foot[0]=x;
+ else if(dy&&allowed(foot[0],y))foot[1]=y;
+ else return false;
+ return true;
+}
 export function mountWalk(host,scene,api){
  const world=document.createElement('div');world.className='bs-world bs-walk';world.tabIndex=0;world.setAttribute('aria-label',scene.name+'，點地或用方向鍵走動');
  const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');
@@ -113,27 +129,27 @@ export function mountWalk(host,scene,api){
   path=route;target=pin||null;
  }
  function finish(){if(target){const current=target;clear();api.onArrive(current.id);}}
- function move(dx,dy,distance){
-  const mag=Math.hypot(dx,dy);if(!mag)return;
-  const x=foot[0]+dx/mag*distance,y=foot[1]+dy/mag*distance;
-  if(scene.ok(x,y)){foot[0]=x;foot[1]=y;}
-  else if(scene.ok(x,foot[1]))foot[0]=x;
-  else if(scene.ok(foot[0],y))foot[1]=y;
-  facing=Math.abs(dx)>Math.abs(dy)?dx>0?1:3:dy>0?0:2;
- }
+ const allowed=(x,y)=>scene.ok(x,y);
+ function blocked(){clear();say(scene.blockedHint||'前面有東西，點旁邊的空地試試。');}
  function tick(t){
   if(dead)return;
   const dt=Math.min(.06,(t-(last||t))/1000);last=t;
   const kx=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft')),ky=Number(held.has('ArrowDown'))-Number(held.has('ArrowUp'));
   const before=foot.slice();
   let distance=dt*scene.speed;
-  if(kx||ky)move(kx,ky,distance);
+  if(kx||ky)slideFoot(foot,kx,ky,distance,allowed);
   else while(distance>0&&path.length){
    const [x,y]=path[0],dx=x-foot[0],dy=y-foot[1],len=Math.hypot(dx,dy);
-   if(len<=distance){foot[0]=x;foot[1]=y;distance-=len;path.shift();if(!path.length)finish();}
-   else{move(dx,dy,distance);distance=0;}
+   if(len<=distance){
+    if(!allowed(x,y)){blocked();break;}
+    foot[0]=x;foot[1]=y;distance-=len;path.shift();if(!path.length)finish();
+   }else{
+    if(!slideFoot(foot,dx,dy,distance,allowed))blocked();
+    distance=0;
+   }
   }
   if(dead)return;
+  facing=travelFacing(before,foot,facing);
   const walked=xyDistance(before,foot),moving=walked>.0001&&!reduced;
   phase=moving?advanceWalkPhase(phase,walked,stride):0;
   boxW=world.clientWidth||1;boxH=world.clientHeight||1;const dpi=Math.min(2,devicePixelRatio||1);
@@ -217,7 +233,7 @@ export function mountWalk(host,scene,api){
  for(const key of ['pointerup','pointercancel'])world.addEventListener(key,e=>{if(contact.size>1||contact.get(e.pointerId)?.blocked)suppressUntil=performance.now()+420;contact.delete(e.pointerId);},true);
  world.addEventListener('click',e=>{if(e.detail&&performance.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
  canvas.onpointerdown=e=>{e.preventDefault();world.focus({preventScroll:true});touches.set(e.pointerId,pointer(e));canvas.setPointerCapture(e.pointerId);
-  if(touches.size===1)tap=pointer(e);else if(touches.size===2){pinch={base:Math.max(1,spread()),zoom};tap=null;clear();}
+  if(touches.size===1)tap=pointer(e);else if(touches.size===2){pinch={base:Math.max(1,spread()),zoom};tap=null;}
  };
  canvas.onpointermove=e=>{if(!touches.has(e.pointerId))return;touches.set(e.pointerId,pointer(e));if(pinch&&touches.size===2)setZoom(pinch.zoom*spread()/pinch.base);};
  canvas.onpointerup=e=>{if(!touches.has(e.pointerId))return;const end=pointer(e);touches.delete(e.pointerId);
@@ -239,9 +255,16 @@ export function mountWalk(host,scene,api){
   }
   if(touches.size<2)pinch=null;tap=null;
  };
- canvas.onpointercancel=e=>{touches.delete(e.pointerId);pinch=null;tap=null;};
+ const interrupt=e=>{
+  if(!touches.delete(e.pointerId)&&!contact.has(e.pointerId))return;
+  contact.delete(e.pointerId);pinch=null;tap=null;
+ };
+ canvas.onpointercancel=interrupt;
+ world.addEventListener('lostpointercapture',interrupt,true);
+ const resetInput=()=>{held.clear();touches.clear();contact.clear();pinch=null;tap=null;suppressUntil=0;last=0;};
+ window.addEventListener('blur',resetInput);
  world.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-clamp(e.deltaY,-100,100)*.0025));},{passive:false});
  world.addEventListener('keydown',key);world.addEventListener('keyup',e=>held.delete(e.key));
  world.addEventListener('focusout',()=>held.clear());world.focus({preventScroll:true});frame=requestAnimationFrame(tick);
- return ()=>{dead=true;api.memory[scene.id]={foot:foot.slice(),zoom};cancelAnimationFrame(frame);world.remove();};
+ return ()=>{dead=true;window.removeEventListener('blur',resetInput);api.memory[scene.id]={foot:foot.slice(),zoom};cancelAnimationFrame(frame);world.remove();};
 }

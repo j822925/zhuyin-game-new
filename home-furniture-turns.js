@@ -2,22 +2,36 @@ import {decodeSceneImage} from './adventure-image.js';
 import {furnitureFor} from './data/home-furniture.js';
 import { turnPaintings } from './data/home-turn-art.js';
 import { adventureMediaUrl } from './adventure-media.js';
+import {turnProfile,profileSize,sideMounted,followsWall} from './home-turn-profile.js';
 import {displayBounds} from './home-display-art.js';
 
 const images = new Map();
 const flatViews = new WeakMap();
+const lastSeen = new WeakMap();
+// Bound decoded assets left behind while browsing many rooms. Only prune
+// when a new atlas arrives, never evict a screenful that's still being drawn.
+function trimImages(now){
+  if(images.size<32)return;
+  for(const [id,img] of images){
+    if(images.size<24)break;
+    if(img.complete&&now-(lastSeen.get(img)||0)>15000)images.delete(id);
+  }
+}
 
 function paintedView(furniture, turn) {
   const painting = turnPaintings[furniture.id];
   if (!painting) return null;
   const key = painting.asset || furniture.id;
+  const now=Date.now();
   let image = images.get(key);
   if (!image) {
+    trimImages(now);
     image = new Image();
     image.src = adventureMediaUrl('assets/home-turns/' + key + '.webp');
     images.set(key, image);
     image.onerror = () => setTimeout(() => {if(images.get(key)===image)images.delete(key);}, 30000);
   }
+  lastSeen.set(image,now);
   if (!image.complete || !image.naturalWidth) return null;
   const side = turn === 2 || turn === 6;
   const rear = turn === 3 || turn === 5;
@@ -30,7 +44,7 @@ function paintedView(furniture, turn) {
 
 export function prepareTurns(items){
   return Promise.all(items.filter(p=>p.turn).map(p=>{
-    const f=furnitureFor(p.id),meta=turnPaintings[f?.id];if(!meta||f.flat||f.corner)return;
+    const f=furnitureFor(p.id),meta=turnPaintings[f?.id];if(!meta||f.flat||f.corner||followsWall(f))return;
     paintedView(f,p.turn);
     const key=meta.asset||f.id, image=images.get(key);
     if(image)return decodeSceneImage(image).catch(()=>{if(images.get(key)===image)images.delete(key);});
@@ -59,17 +73,24 @@ function flatView(atlas, cell, turn) {
 
 export function turnedBounds(art, f, item) {
   if(f.displayModel)return displayBounds(art,f,item);
-  const turn = item.turn;
-  if (turn===0 || f.corner || !Number.isInteger(turn) || turn < 0 || turn > 7) return null;
+  if(f.corner||followsWall(f))return null;
+  const useSet=turnPaintings[f.id]&&!sideMounted(item)&&turnProfile(f);
+  const turn=useSet&&item.turn==null?0:item.turn;
+  if (!Number.isInteger(turn)||turn<0||turn>7||turn===0&&!useSet) return null;
   const atlas = art[f.atlas || 'furniture'];
   const cell = atlas?.cells[f.index];
   if (!cell) return null;
-  const sprite = f.flat || f.ceiling ? flatView(atlas, cell, turn) : paintedView(f, turn);
+  const front=()=>({image:atlas.image,...cell,mirror:false,ratio:1});
+  const sprite=turn===0?front():f.flat?flatView(atlas,cell,turn):paintedView(f,turn)||(useSet?front():null);
   if (!sprite) return null;
+  if(useSet){
+    const {w,h}=profileSize(f,turn,sprite);
+    return {x:item.x-w/2,y:item.y-h,w,h,sprite};
+  }
   const bed = f.id==='bed'||f.id.endsWith('-bed');
   const h = Math.min(f.height / sprite.ratio, bed ? 360*sprite.h/sprite.w : Infinity);
   const w = h * sprite.w / sprite.h;
-  const top = f.flat || f.ceiling ? item.y - (f.height + h) / 2 : item.y - h;
+  const top = f.flat ? item.y - (f.height + h) / 2 : item.y - h;
   return { x: item.x - w / 2, y: top, w, h, sprite };
 }
 

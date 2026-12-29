@@ -1,3 +1,5 @@
+import {turnProfile,sideMounted} from './home-turn-profile.js';
+import {turnPaintings} from './data/home-turn-art.js';
 import {decodeSceneImage} from './adventure-image.js';
 import {classPrize,displayCase,displayWidth} from './class-prize-display.js';
 import {furnitureFor} from './data/home-furniture.js';
@@ -35,6 +37,12 @@ export function furnitureAtScale(f,item){
 }
 // Use the original prize illustration for a miniature. Full-size furniture
 // art (e.g. the boat bookcase) would otherwise cover other shelves.
+function stagedPiece(art,f,item){
+ // A themed nightstand, bookcase, etc. must not become a generic display
+ // sample at just one angle. Calibrated side walls have their own landmarks.
+ if(turnPaintings[f.id]&&turnProfile(f)&&!sideMounted(item)&&art[f.atlas||'furniture']?.cells?.[f.index])return null;
+ return pieceBounds(art,f,item);
+}
 function prizeBox(art,f,item){
  if(!item.on||!classPrize(f)||!displayCase(furnitureFor(item.on)))return null;
  const sprite=turnedBounds(art,f,item)?.sprite;
@@ -46,14 +54,14 @@ function prizeBox(art,f,item){
 }
 export function furnitureVisualBounds(art,f,item){
  const prize=prizeBox(art,f,item);if(prize)return prize;
- const piece=pieceBounds(art,f,item);if(piece)return piece;
+ const piece=stagedPiece(art,f,item);if(piece)return piece;
  f=furnitureAtScale(f,item);
  const rotated=turnedBounds(art,f,item);if(rotated)return rotated;
  const painted=paintedFurnitureBounds(art,f,item);if(painted)return painted;
  const sprite=spatialSprite(art,f,item),cell=sprite?.cell||art[f.atlas||'furniture']?.cells[f.index];if(!cell)return {x:item.x-f.fw/2,y:item.y-f.height,w:f.fw,h:f.height};
  const height=item.mount==='back'&&['stove','sink'].includes(fixtureRole(f))?145:f.height;
  let w=f.corner?f.fw:height*cell.w/cell.h,h=height;
- if(f.wall&&['left','right'].includes(item.mount)){h+=w;w*=.42;}
+ if(f.wall&&!sprite&&['left','right'].includes(item.mount)){h+=w;w*=.42;}
  return {x:item.x-w/2,y:item.y-h+(h-height)/2,w,h};
 }
 export function drawSpatialFurniture(c,art,f,item){
@@ -68,7 +76,7 @@ export function drawSpatialFurniture(c,art,f,item){
   c.restore();
   return true;
  }
- const piece=pieceBounds(art,f,item);if(piece){paintPiece(c,piece);return true;}
+ const piece=stagedPiece(art,f,item);if(piece){paintPiece(c,piece);return true;}
  f=furnitureAtScale(f,item);
  if(drawTurned(c,art,f,item))return true;
  if(drawPaintedFurniture(c,art,f,item))return true;

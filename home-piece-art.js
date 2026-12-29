@@ -140,16 +140,18 @@ export function pieceBounds(art,f,p){
  if(shape==='glass-door')box.glass=true;
  if(shape==='display-cabinet'){box.glazing=true;}
  if(f.ceiling){box.h=128;box.y=Math.max(0,p.y-95);}
- const paired=p.on&&/tv-stand/.test(p.on);
+ const paired=p.mediaDeck;
  if(paired&&(mode==='pair'||f.id==='collection-port-1')){
-   const offset=p.offsetX||0,sign=t===1?-1:1;
-   const midX=p.x-offset*Math.SQRT1_2,base=p.y-offset*sign*.24+4;
+   const offset=p.offsetX||0,{x:midX,y:base,tilt:sign}=paired;
    if(mode==='pair'){
-     const cx=midX+(offset-58)*.33;
-     const speakers=[-1,1].map(side=>({x:cx+side*111-20,y:base+side*sign*21-height,w:width,h:height,sprite:{image,x,y,w,h,mirror:t===1}}));
-     return {x:cx-131,y:base-height-21,w:262,h:height+42,parts:speakers};
+     const cx=midX+Math.max(-5,Math.min(5,(offset-58)*.12));
+     const scale=.84,sw=width*scale,sh=height*scale,spread=94,rise=10;
+     const speakers=[-1,1].map(side=>({x:cx+side*spread-sw/2,y:base+side*sign*rise-sh,w:sw,h:sh,sprite:{image,x,y,w,h,mirror:t===1}}));
+     return {x:cx-spread-sw/2,y:base-sh-rise,w:2*spread+sw,h:sh+2*rise,parts:speakers};
    }
-   box.x=midX-width/2+(offset+52)*.33;box.y=base-height;
+   const dx=Math.max(-8,Math.min(8,(offset+52)*.18));
+   box.w=width*.82;box.h=height*.82;
+   box.x=midX-box.w/2+dx;box.y=base-box.h+2;
  }else if(mode==='pair')return {x:p.x-46,y:p.y-height,w:92,h:height,parts:[-1,1].map(side=>({x:p.x+side*25-width/2,y:p.y-height,w:width,h:height,sprite:{image,x,y,w,h,mirror:t===1}}))};
  if(shape==='kitchen-wall'){box.x=Math.max(92,box.x-36);box.y=Math.max(58,box.y);}
  if(f.id==='collection-bud-8'&&!p.on){box.w=116;box.h=108;box.x=p.x-58;box.y=p.y-108;}

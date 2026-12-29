@@ -30,8 +30,13 @@ export const HOME_SIDE_DOORS={room:['left','right'],bedroom:['left','right'],kit
 export function floorWallX(y){return Math.max(HOME_FLOOR.leftFront,HOME_FLOOR.left-(y-HOME_FLOOR.back)*HOME_FLOOR.sideSlope);}
 export function floorWallRightX(y){return Math.min(HOME_FLOOR.rightFront,HOME_FLOOR.right+(y-HOME_FLOOR.back)*HOME_FLOOR.sideSlope);}
 export function sideHasDoor(area,side){return (HOME_SIDE_DOORS[area]||[]).includes(side);}
+// TV cabinets have a horizontal top even beside a wall. Use the projected
+// depth along that wall, not the entire length of the TV stand.
+function sideSpan(f){
+ return f.role==='tv-stand'?Math.ceil(f.fh+f.fw*.4):(f.surfaceWidth||f.fw);
+}
 export function sideFurnitureRange(f,side,area='room',hangHeight=0){
- const half=(f.surfaceWidth||f.fw)/2,farEnd=sideHasDoor(area,side)?HOME_DOOR_SPACE.start-HOME_DOOR_SPACE.margin-(hangHeight?HOME_DOOR_SPACE.wallMargin:0):HOME_FLOOR.front-5;
+ const half=sideSpan(f)/2,farEnd=sideHasDoor(area,side)?HOME_DOOR_SPACE.start-HOME_DOOR_SPACE.margin-(hangHeight?HOME_DOOR_SPACE.wallMargin:0):HOME_FLOOR.front-5;
  return {min:Math.ceil((HOME_FLOOR.back+half+5-hangHeight)/5)*5,max:Math.floor((farEnd-half-hangHeight)/5)*5};
 }
 export function furnitureWallDepth(f){
@@ -63,7 +68,9 @@ export function canonicalMountedPosition(p,f,area='room'){
   }
  }
  if(p.mount==='back')return {x:Math.max(Math.ceil((HOME_FLOOR.left+f.fw/2)/5)*5,Math.min(Math.floor((HOME_FLOOR.right-f.fw/2)/5)*5,Math.round(p.x/5)*5)),y:HOME_FLOOR.back+depth,facing:'front',mount:'back'};
- if(p.mount==='left'||p.mount==='right'){const range=sideFurnitureRange(f,p.mount,area),y=Math.max(range.min,Math.min(range.max,Math.round(p.y/5)*5)),x=p.mount==='left'?floorWallX(y)+depth:floorWallRightX(y)-depth;return {x:Math.round(x/5)*5,y,facing:p.mount,mount:p.mount};}
+ if(p.mount==='left'||p.mount==='right'){const range=sideFurnitureRange(f,p.mount,area);
+  if(range.min>range.max)return null;
+  const y=Math.max(range.min,Math.min(range.max,Math.round(p.y/5)*5)),x=p.mount==='left'?floorWallX(y)+depth:floorWallRightX(y)-depth;return {x:Math.round(x/5)*5,y,facing:p.mount,mount:p.mount};}
  return null;
 }
 export function spatialFootprint(f,p){
@@ -81,8 +88,20 @@ function floorAnchor(at,f,{auto=true,area='room'}={}){
  if(!auto||f.flat||f.small)return p;
  // The child's pointer chooses a wall; rotation can also be chosen explicitly.
  const wallSuitable=f.displayModel||f.cooking||f.areas?.includes('kitchen')||/cabinet|bookcase|shelf|fridge|sink|pantry|stand|desk|vanity|glass-door|bed|sofa|tub|toilet/.test(f.id);
- if(wallSuitable&&at.x<300){p.mount='left';Object.assign(p,canonicalMountedPosition(p,f,area));}
- else if(wallSuitable&&at.x>980){p.mount='right';Object.assign(p,canonicalMountedPosition(p,f,area));}
+ if(wallSuitable&&(at.x<300||at.x>980)){
+   const left=at.x<300;p.mount=left?'left':'right';
+   const snapped=canonicalMountedPosition(p,f,area);
+   if(snapped)Object.assign(p,snapped);
+   else {
+     // An oversize sectional cannot fit on the short wall between two doors.
+     // Retain its direction and offer a reachable floor position just inside.
+     delete p.mount;
+     p.y=Math.max(HOME_FLOOR.back+f.fh,Math.min(HOME_FLOOR.front-5,p.y));
+     const edge=p.y>HOME_DOOR_SPACE.start?HOME_DOOR_SPACE.innerLeft:HOME_FLOOR.left;
+     const x=Math.ceil((edge+f.fw/2+6)/5)*5;
+     p.x=left?x:1280-x;
+   }
+ }
  else if(wallSuitable&&at.y<HOME_FLOOR.back+90){p.mount='back';Object.assign(p,canonicalMountedPosition(p,f,area));}
  else delete p.mount;
  return p;
@@ -91,7 +110,7 @@ export function placementBlocksDoor(f,p,area='room'){
  if(!f||!p||f.small||f.flat||f.ceiling||p.on)return false;
  const sides=HOME_SIDE_DOORS[area]||[];
  if(f.wall){const side=p.mount==='left'||p.mount==='right'?p.mount:null;if(!sides.includes(side))return false;const half=(f.surfaceWidth||f.fw)/2,near=p.y+180+half;return near>HOME_DOOR_SPACE.start-HOME_DOOR_SPACE.margin-HOME_DOOR_SPACE.wallMargin;}
- if(sides.includes(p.mount)&&!f.displayModel){const near=p.y+(f.surfaceWidth||f.fw)/2;return near>HOME_DOOR_SPACE.start-HOME_DOOR_SPACE.margin;}
+ if(sides.includes(p.mount)&&!f.displayModel){const near=p.y+sideSpan(f)/2;return near>HOME_DOOR_SPACE.start-HOME_DOOR_SPACE.margin;}
  const r=spatialFootprint(f,p);
  if(r.y+r.h<=HOME_DOOR_SPACE.start||r.y>=HOME_DOOR_SPACE.end)return false;
  return sides.some(side=>side==='left'?r.x<HOME_DOOR_SPACE.innerLeft&&r.x+r.w>HOME_FLOOR.leftFront:r.x+r.w>HOME_DOOR_SPACE.innerRight&&r.x<HOME_FLOOR.rightFront);

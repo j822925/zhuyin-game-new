@@ -3,6 +3,7 @@ import {mergeGalleryStyles} from './data/gallery-styles.js';
 import {blockedByFurniture} from './home-floor-space.js';
 import {nextFurnitureId} from './furniture-instance.js';
 import {freshRest,sanitizeRest} from './adventure-rest-model.js';
+import {coveredShelf} from './home-turn-profile.js';
 import {attachedPosition,freeSurfacePosition,surfaceAnchor,furnitureSurfaces,surfaceItemWidth,planSurfacePlacement} from './furniture-surfaces.js';
 import {decodeHomeSurfaceState} from './home-surface-storage.js';
 import {turnFields,spatialFields,spatialFootprint,spatialFloorValid,floorPosition,canonicalMountedPosition,placementBlocksDoor,sideHasDoor,HOME_FLOOR,HOME_DOOR_SPACE} from './home-spatial-model.js';
@@ -349,7 +350,21 @@ export function visibleHomeGroups(state,placement,area){
   const pos=attachedPosition(item,visible,FURNITURE);
   if(pos)Object.assign(item,pos);
  }
- return homeGroups(visible,furnitureFor);
+ // A single visibility list for drawing, hit testing and visiting. Selected
+ // children remain visible for the editor, even behind a solid cabinet.
+ const groups=homeGroups(visible,furnitureFor);
+ for(const g of groups)if(g.items.length>1){
+   const host=g.items[0],base=furnitureFor(host.id);
+   g.items=g.items.filter(child=>child===host||child.id===placement?.id||!coveredShelf(base,host,child));
+   // The TV and its two matching speakers use the host's actual centre,
+   // even if the child chose a different direction for the screen.
+   if(base?.role==='tv-stand'&&[1,7].includes(host.turn)&&g.items.length>2){
+    const tv=g.items.find(o=>furnitureFor(o.id)?.id==='collection-port-1');
+    const sound=g.items.find(o=>furnitureFor(o.id)?.id==='collection-port-5');
+    if(tv&&sound)tv.mediaDeck=sound.mediaDeck={x:host.x,y:host.y-108,tilt:host.turn===1?-1:1};
+   }
+ }
+ return groups;
 }
 export function canReachInterior(state,player,area='room'){
  const checker=(x,y)=>roomWalkable(x,y,state,area);

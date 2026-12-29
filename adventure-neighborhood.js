@@ -114,7 +114,7 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
   actor.style.height=ground.height*144/138+'%';
   if(col)col=walkFrame(true,ground.posePhase??(ground.stride===undefined?phase:ground.stride*Math.PI),costume?8:4);
   if(ground.onLadder){row=2;mirror=false;}
-  if(costume){paintResidentCell(figure,mirror?3:row,col?col-1:1);return;}
+  if(costume){paintResidentCell(figure,mirror?3:row,col?col-1:undefined);return;}
   figure.style.backgroundPosition=(col*25)+'% '+(row*50)+'%';
   figure.style.transform=mirror?'scaleX(-1)':'none';
  }

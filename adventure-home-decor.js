@@ -19,7 +19,8 @@ import {drawFurnitureThumb} from './adventure-room.js';
 import {WALLPAPERS,ensureWallpaperThumbs,applyWallpaper} from './adventure-wallpaper.js';
 import {preparePieces} from './home-piece-art.js';
 import {turnPaintings} from './data/home-turn-art.js';
-const previewTurns=typeof __HOME_TURN_PREVIEW__==='undefined'||__HOME_TURN_PREVIEW__;
+import {prepareTurns} from './home-furniture-turns.js';
+import {turnControl,coveredShelf} from './home-turn-profile.js';
 export function createHomeDecor(api){
  const $=id=>document.getElementById(id);let version=0,wallpaperChoice=0,loading=false,category='furniture',wallpaper=null,autoOrient=true,autoSurfaceFacing=true,placementSnapshot=null;
  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href=new URL('./home-spatial.css?v=20261215-layers',import.meta.url).href;document.head.append(stylesheet);
@@ -112,6 +113,7 @@ export function createHomeDecor(api){
  function select(id){
   if(exhibits().has(id)){api.toast(exhibitNotice);return;}
   if(loading||category!=='furniture')return;if(!hasEnergy(state())){if(!api.needFood?.())api.toast('🥄 先吃點東西，再布置');return;}const f=furnitureFor(id);if(!f||!state().furnitureOwned.includes(id)||!api.art()[f.atlas||'furniture'])return;autoOrient=true;
+  if(typeof Image!=='undefined'&&turnControl(f,!!turnPaintings[f.id])==='angles')void prepareTurns([{id,turn:1}]).catch(()=>{});
   let pos=layoutFor(state(),area()).find(p=>p.id===id);
   // A saved direction is the child's choice. Only a new item follows its host
   // automatically; attaching it must never overwrite an explicit rotation.
@@ -124,13 +126,16 @@ export function createHomeDecor(api){
   $('furniture-palette').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.furniture===id)));
  }
  function move(at){const p=scene().placement;if(!p)return;const f=furnitureFor(p.id),layout=surfaceLayoutFor(state(),area());let snapped=null,best=Infinity,canSnap=false;
-  if(f.small||classPrize(f))for(const host of layout.filter(x=>x.id!==p.id&&canRestOn(f,furnitureFor(x.id))))for(const [i,s]of furnitureSurfaces(furnitureFor(host.id),host).entries()){const distance=surfaceDistance(host,s,at),facing=surfacePlacement(p,{on:host.id,surface:i},host).facing,plan=planSurfacePlacement(p.id,host,i,layout,FURNITURE,at,{facing});if(plan.position&&distance<45&&((plan.ok&&!canSnap)||(plan.ok===canSnap&&distance<best))){best=distance;canSnap=plan.ok;snapped=plan.position;}}
+  if(f.small||classPrize(f))for(const host of layout.filter(x=>x.id!==p.id&&canRestOn(f,furnitureFor(x.id))))for(const [i,s]of furnitureSurfaces(furnitureFor(host.id),host).entries()){if(coveredShelf(furnitureFor(host.id),host,{surface:i}))continue;
+    const distance=surfaceDistance(host,s,at),facing=surfacePlacement(p,{on:host.id,surface:i},host).facing,plan=planSurfacePlacement(p.id,host,i,layout,FURNITURE,at,{facing});if(plan.position&&distance<45&&((plan.ok&&!canSnap)||(plan.ok===canSnap&&distance<best))){best=distance;canSnap=plan.ok;snapped=plan.position;}}
   delete p.on;delete p.surface;delete p.offsetX;
   // Dragging chooses a new physical spot. Return to natural occlusion there.
   delete p.layer;delete p.layerMove;
   let next=snapped?surfacePlacement(p,snapped):(f.wall?wallPosition({...at,turn:p.turn},f,area()):floorPosition({...p,...at},f,{auto:autoOrient,area:area()}));
   if(!snapped){const aligned=alignNeighbor(p.id,next,layout,area());if(aligned&&canPlaceFurniture(state(),p.id,aligned,area()))next=aligned;}
-  delete p.mount;Object.assign(p,next);update();}
+  delete p.mount;
+  if(!Number.isInteger(next.turn))delete p.turn;
+  Object.assign(p,next);update();}
  function surfacePlacement(p,spot,knownHost){
   if(!autoSurfaceFacing)return {...spot,facing:p.facing||'front',...(Number.isInteger(p.turn)?{turn:p.turn}:{})};
   const host=knownHost||surfaceLayoutFor(state(),area()).find(item=>item.id===spot.on),surface=furnitureSurfaces(furnitureFor(host?.id),host)[spot.surface];
@@ -157,13 +162,16 @@ export function createHomeDecor(api){
     const facing=surfacePlacement(p,{on:host.id,surface:i},host).facing;
     const plan=planSurfacePlacement(p.id,host,i,layout,FURNITURE,undefined,{facing});
     const b=document.createElement('button');b.type='button';
-    b.textContent=name+'・'+surface.name+'・'+(plan.ok?(plan.moved?'整理後可放':'可放'):plan.reason==='item-too-wide'?'物品太寬':'空間不足');
-    b.title=surfaceCapacityText(plan);b.disabled=!plan.ok;
+    const behind=coveredShelf(base,host,{surface:i});
+    b.textContent=name+'・'+surface.name+'・'+(behind?'請先轉向正面':plan.ok?(plan.moved?'整理後可放':'可放'):plan.reason==='item-too-wide'?'物品太寬':'空間不足');
+    b.title=behind?'請把家具轉向正面':surfaceCapacityText(plan);b.disabled=behind||!plan.ok;
     b.setAttribute('aria-pressed',String(p.on===host.id&&p.surface===i));
     b.onclick=()=>{
      if(!plan.ok)return;
      delete p.mount;delete p.layer;delete p.layerMove;
-     Object.assign(p,surfacePlacement(p,plan.position));update();
+     const spot=surfacePlacement(p,plan.position);
+     if(!Number.isInteger(spot.turn))delete p.turn;
+     Object.assign(p,spot);update();
     };
     box.append(b);
    });
@@ -195,9 +203,9 @@ export function createHomeDecor(api){
  }
  function update(){
   const placing=!!scene()?.placement&&category==='furniture';document.body.classList.toggle('decor-placing',placing);choose.hidden=!placing;controls.hidden=!placing;rooms.hidden=placing;rooms.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.room===area())));controls.replaceChildren();
-  if(placing){const p=scene().placement,f=furnitureFor(p.id),diagonalTurns=previewTurns||!!f.displayModel||!!turnPaintings[f.id]||!!f.flat;const label=document.createElement('strong');label.textContent=f.name+(p.id===f.id?'':'・第'+p.id.slice(p.id.lastIndexOf('__')+2)+'件');controls.append(label);
+  if(placing){const p=scene().placement,f=furnitureFor(p.id),rotation=turnControl(f,!!turnPaintings[f.id]),diagonalTurns=rotation==='angles';const label=document.createElement('strong');label.textContent=f.name+(p.id===f.id?'':'・第'+p.id.slice(p.id.lastIndexOf('__')+2)+'件');controls.append(label);
    layerChoices(p);
-   if(!f.wall&&!f.corner&&(f.small||!diagonalTurns))for(const direction of facingOptions(f)){
+   if(f.small&&diagonalTurns)for(const direction of facingOptions(f)){
     const button=document.createElement('button');button.type='button';
     button.textContent=({front:'↓ 正面',left:'← 向左',right:'→ 向右',back:'↑ 背面'})[direction];
     button.setAttribute('aria-pressed',String(effectiveTurn(p)===({front:0,right:2,back:4,left:6})[direction]));
@@ -209,13 +217,22 @@ export function createHomeDecor(api){
     button.setAttribute('aria-pressed',String(p.facing===direction));
     button.onclick=()=>{Object.assign(p,floorPosition({...p,x:direction==='left'?360:920},f));update();};controls.append(button);
    }
-   if(!f.corner&&diagonalTurns&&!(f.wall&&f.displayModel)){
+   function setTurn(value){
+    p.turn=value;delete p.mount;delete p.facing;
+    autoSurfaceFacing=false;autoOrient=false;update();
+   }
+   if(rotation==='coffee'||rotation==='armchair'){
+    const coffee=rotation==='coffee',turn=effectiveTurn(p),a=coffee?[1,2,5,6].includes(turn):turn===1;
+    const swap=document.createElement('button');swap.type='button';swap.textContent='↔ 左右翻面';
+    swap.onclick=()=>setTurn(a?(coffee?0:7):1);controls.append(swap);
+   }
+   if(diagonalTurns){
    const turns=document.createElement('div');turns.className='decor-turns';
    const dir=document.createElement('strong');dir.textContent=TURN_NAMES[effectiveTurn(p)];dir.ariaLive='polite';
-   function rotate(step){const b=document.createElement('button');b.type='button';b.textContent=step<0?'↶ 左轉 45°':'右轉 45° ↷';b.onclick=()=>{p.turn=(effectiveTurn(p)+step+8)%8;if(!f.wall)delete p.mount;autoSurfaceFacing=false;autoOrient=false;update();};return b;}
+   function rotate(step){const b=document.createElement('button');b.type='button';b.textContent=step<0?'↶ 左轉 45°':'右轉 45° ↷';b.onclick=()=>setTurn((effectiveTurn(p)+step+8)%8);return b;}
    turns.append(rotate(-1),dir,rotate(1));controls.append(turns);
    }
-   if(!f.wall&&!f.corner){const b=document.createElement('button');b.type='button';b.textContent=f.small?(autoSurfaceFacing?'🧲 跟隨檯面':'🧭 自選方向'):autoOrient?'🧲 自動靠牆':'🧲 自由放置';b.setAttribute('aria-pressed',String(f.small?autoSurfaceFacing:autoOrient));b.onclick=()=>{delete p.mount;if(f.small){autoSurfaceFacing=!autoSurfaceFacing;if(autoSurfaceFacing)delete p.turn;if(autoSurfaceFacing&&p.on)Object.assign(p,surfacePlacement(p,p));}else{autoOrient=!autoOrient;if(autoOrient)delete p.turn;if(autoOrient)Object.assign(p,floorPosition(p,f,{auto:true,area:area()}));}update();};controls.append(b);}
+   if(!f.wall&&!f.corner&&!f.ceiling&&rotation!=='fixed'){const b=document.createElement('button');b.type='button';b.textContent=f.small?(autoSurfaceFacing?'🧲 跟隨檯面':'🧭 自選方向'):autoOrient?'🧲 自動靠牆':'🧲 自由放置';b.setAttribute('aria-pressed',String(f.small?autoSurfaceFacing:autoOrient));b.onclick=()=>{delete p.mount;if(f.small){autoSurfaceFacing=!autoSurfaceFacing;if(autoSurfaceFacing)delete p.turn;if(autoSurfaceFacing&&p.on)Object.assign(p,surfacePlacement(p,p));}else{autoOrient=!autoOrient;if(autoOrient)delete p.turn;if(autoOrient)Object.assign(p,floorPosition(p,f,{auto:true,area:area()}));}update();};controls.append(b);}
   }requestAnimationFrame(resize);
   if(!['furniture','wallpaper'].includes(category)){$('decor-hint').textContent='';$('decor-supports')?.replaceChildren();return;}
   if(category==='wallpaper'){
@@ -240,6 +257,8 @@ export function createHomeDecor(api){
    $('decor-hint').textContent=layoutFor(state(),area()).some(item=>item.on===p.id)?'先收起架上的東西，再放進展示櫃。':p.on?(valid?'已縮小展示，按 ✓ 擺好。':surfaceCapacityText(surfacePlan)):'選展示櫃的一層，就能縮小展示。';
   }
   else if(p&&layoutFor(state(),area()).some(item=>item.on===p.id)&&!valid)$('decor-hint').textContent='這個方向放不下檯面上的物品，請先移走一件，原本的擺設會保留。';
+  if(valid&&p&&!p.on&&layoutFor(state(),area()).some(item=>item.on===p.id&&coveredShelf(f,p,item)))
+   $('decor-hint').textContent='小物還在喔！轉回正面就看得見。';
   if(valid&&p?.layerMove&&!p.on){
    const name=furnitureFor(p.layerMove.id)?.name;
    $('decor-hint').textContent='已移到'+name+(p.layerMove.after?'前面':'後面')+'。按「放好了」保存。';

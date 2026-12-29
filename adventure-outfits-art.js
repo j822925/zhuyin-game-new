@@ -107,6 +107,16 @@ export function drawOutfit(c,art,{x,y,height=116,direction=0,phase=0,walking=tru
   const index=pose?Math.floor(pose.slot/2):frame===undefined?(walking?walkFrame(true,phase,4)-1:1):Math.max(0,Math.min(3,Math.trunc(frame)));
   const cell=row.cells[index],scale=height/row.height;
   c.save();if(shadow){c.fillStyle='#3b4c2e36';c.beginPath();c.ellipse(x,y+1,height*.19,height*.04,0,0,Math.PI*2);c.fill();}
+  // The intermediate bear drawings drift at the shoulder. Keep the profile,
+  // torso and accessories together and leave the ground shadow in place.
+  if(pose&&pose.slot%2===0){
+    const id=art.item.id;
+    if(d===2&&(id==='bear-baker'||id==='bear-orchard')){
+      x+=[-6,5,8,-4][pose.slot/2]*height/400;
+    }else if(d===3&&id==='bear-gentleman'){
+      x+=[-2,3,-3,4][pose.slot/2]*height/400;
+    }
+  }
   if(pose&&pose.slot%2===0){
     drawHalfStep(c,pose,x,y,height);c.restore();return walking?index:-1;
   }

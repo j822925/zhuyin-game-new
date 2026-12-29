@@ -101,7 +101,9 @@ function trialSource(f, src, rev=oldWalk[f] || stride[f]){
       // Reuse only the optional resident action. Older trial sheets stay on their own renderer.
       const before=earlier.get(f),anchor="  if(canInvite)actions.push(talkButton('🤝 邀請同行'";
       const action=src.match(/^  const harbor=globalThis\.IslandHarbor;\n  if\(!home&&harbor\?\.canVisit.+\n/m)?.[0];
-      assert(action&&exact(src,action,'')===before,'Review trial resident edits');
+      const publicPaint="if(costume){paintResidentCell(figure,mirror?3:row,col?col-1:undefined);return;}";
+      const stripped=src.includes(publicPaint)?exact(src,publicPaint,publicPaint.replace(':undefined',':1')):src;
+      assert(action&&exact(stripped,action,'')===before,'Review trial resident edits');
       return exact(textAt(rev,f),anchor,action+anchor);
     }
     if(f==='adventure-expedition-ui.js'&&src!==earlier.get(f)){
@@ -115,6 +117,15 @@ function trialSource(f, src, rev=oldWalk[f] || stride[f]){
       return exact(shared,oldPose,newPose);
     }
     if(['adventure-island-walk-sheet.js','adventure-outfits-art.js'].includes(f)&&src.includes('decodeSceneImage(')){
+      // Older sheets have a different number of cells. Keep the new rest-pose
+      // selection on the current renderer and require an exact reviewed diff.
+      if(f==='adventure-island-walk-sheet.js'&&src.includes('const idle=!walking?walkPose(')){
+        src=exact(src,"  // Each character has its own supported stance. A browser may render the\n  // first idle frame before the actor has taken a step, so bind the sheet now.\n  if(!walking&&frame==null&&walkPose(image)===undefined)strideScale(image,direction,1);\n  const idle=!walking?walkPose(image)?.data.rest?.[direction]:undefined;\n  const col=frame??idle??sheetColumn(walking,phase),sw=image.naturalWidth/8,sh=image.naturalHeight/4;","  const col=frame??sheetColumn(walking,phase),sw=image.naturalWidth/8,sh=image.naturalHeight/4;");
+        src=exact(src,"export function paintResidentCell(node,row,col) {\n  col??=walkPose(node)?.data.rest?.[row]??1;\n  const k=strideScale(node,row,col);","export function paintResidentCell(node,row,col) {\n  const k=strideScale(node,row,col);");
+      }
+      if(f==='adventure-outfits-art.js'&&src.includes('The intermediate bear drawings')){
+        src=exact(src,"  // The intermediate bear drawings drift at the shoulder. Keep the profile,\n  // torso and accessories together and leave the ground shadow in place.\n  if(pose&&pose.slot%2===0){\n    const id=art.item.id;\n    if(d===2&&(id==='bear-baker'||id==='bear-orchard')){\n      x+=[-6,5,8,-4][pose.slot/2]*height/400;\n    }else if(d===3&&id==='bear-gentleman'){\n      x+=[-2,3,-3,4][pose.slot/2]*height/400;\n    }\n  }\n",'');
+      }
       // Apply the same bounded decoder to each version's own art and movement.
       const adapt=source=>{
         const include="import {decodeSceneImage} from './adventure-image.js';\n";

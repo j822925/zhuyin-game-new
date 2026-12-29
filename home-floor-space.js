@@ -7,12 +7,8 @@ import {furnitureFor} from './data/home-furniture.js';
 export const homeHeight=y=>Math.round(166+Math.max(0,Math.min(1,(y-385)/340))*40);
 export const isSeat=f=>!!f&&(!f.wall&&!f.flat&&/沙發|椅|凳/.test(f.name));
 export const isSectional=f=>!!f&&albumShape(f)==='lounge';
-export const loungeWidths=[450,414,251,414,450,414,251,414];
-export function loungeBox(p){
- const t=effectiveTurn(p),w=loungeWidths[t],h=[200,292,203,276,164,276,203,292][t];
- const x=Math.max(85,Math.min(1195-w,p.x-w/2)),bottom=Math.max(456,p.y);
- return {x,y:bottom-h,w,h};
-}
+import {loungeBox} from './home-turn-profile.js';
+export {loungeBox,loungeWidths} from './home-turn-profile.js';
 export function counterBox(p){
  const right=p.mount==='corner-right'||p.facing==='right';
  return {x:right?720:100,y:222,w:460,h:344};

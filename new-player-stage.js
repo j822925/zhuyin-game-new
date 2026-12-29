@@ -87,7 +87,7 @@ export async function openLesson(lesson,trial){
   await import('./adventure-boot.js?v=20261013-entry2');
   await import('./adventure-gallery-door.js?v=20261220-health1');
   bindExit(id);
-  await import('./adventure-guide.bundle.js?v=20261220-health1');
+  await import('./adventure-guide.bundle.js?v=20261229-stride3');
   narrateIsland(trial);
   if(trial.claimed().length===6)trial.disk.setItem('islandIntro','yes');
   return;
