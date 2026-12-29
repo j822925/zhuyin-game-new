@@ -4,6 +4,18 @@ import {createApiClient} from './api-client.js';
 import {freshState} from './adventure-model.js';
 import {keepPendingLocally} from './home-conflict-recovery.js';
 import {openForestSync,forestSaveKey} from './adventure-sync.js';
+// WebKit may cancel an ordinary fetch as soon as pagehide fires. Keep the
+// existing idempotent save and local recovery journal. Large bodies still use
+// the ordinary request, leaving headroom for any other in-flight keepalive.
+export function createForestSaveClient(endpoint,leaving,fetchImpl=globalThis.fetch){
+ return createApiClient(endpoint,{timeoutMs:15000,fetchImpl(url,init){
+  const body=init?.body;
+  if(leaving()&&typeof body==='string'&&body.length<=49152&&new TextEncoder().encode(body).byteLength<=49152){
+   return fetchImpl(url,{...init,keepalive:true});
+  }
+  return fetchImpl(url,init);
+ }});
+}
 export async function connectForestStudent({classId='main',blocked}={}){
  const suffix=classId==='main'?'':':class:'+classId,key='zhuyin.student-session.v1:'+new URL('.',location.href).pathname+':live'+suffix;
  const auth=createStudentSession({storage:sessionStorage,key}),session=auth.read();if(!session){blocked('login');return null;}
@@ -12,6 +24,8 @@ export async function connectForestStudent({classId='main',blocked}={}){
  // A stalled iPad POST is safe to retry with the same durable operation id.
  // Allow reads their normal deadline. A stuck write must not lock the arena for 45s.
  const writes=createApiClient(endpoint,{timeoutMs:15000});
+ let leavingPage=false;
+ const saveClient=createForestSaveClient(endpoint,()=>leavingPage||document.hidden);
  let dialog=null,store,statusTimer,leavingAfterError=false;
  function leaveForHome(){
   // Preserve the exact local journal for the next authenticated visit.
@@ -116,7 +130,7 @@ export async function connectForestStudent({classId='main',blocked}={}){
  }
  try{store=await openForestSync({key:saveKey,storage:localStorage,fresh:freshState,onStatus:status,onRebased:()=>location.reload(),onBalance:stars=>window.dispatchEvent(new CustomEvent('forest-wallet',{detail:{stars}})),send:async data=>{
   const current=auth.read();if(current?.seat!==session.seat)throw Error('authentication_required');
-  const result=await (data.kind==='forest-save'?writes:api).post({...data,seat:session.seat,token:current.token});
+  const result=await (data.kind==='forest-save'?saveClient:api).post({...data,seat:session.seat,token:current.token});
   if(auth.read()?.seat!==session.seat)throw Error('authentication_required');
   if(store&&data.kind==='forest-save'&&(result.saved===true||result.duplicate===true))celebrateReward('coin',data.delta,data.operationId);
   return result;
@@ -151,10 +165,13 @@ export async function connectForestStudent({classId='main',blocked}={}){
  const home=document.getElementById('forest-home');if(home)home.href=new URL('index.html?class='+classId,location.href).href;
  const note=document.querySelector('.trail-footnote');if(note)note.textContent='星星與星幣共用；買過的入口只付一次。';
  const mission=document.querySelector('#mission-battle span');if(mission)mission.textContent='練習注音，獲得經驗與星星';
- window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+ window.addEventListener('pageshow',e=>{leavingPage=false;if(e.persisted)location.reload();});
  // iPad may suspend a background page. Try to flush now; the local journal remains
  // the recovery source if the operating system stops the request before its reply.
- const flushOnHide=()=>{if(!leavingAfterError&&!dialog?.open)void store.flush();};
+ const flushOnHide=e=>{
+  if(e?.type==='pagehide')leavingPage=true;
+  if(!leavingAfterError&&!dialog?.open)void store.flush();
+ };
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushOnHide();});
  window.addEventListener('pagehide',flushOnHide);
  // Explicit exits wait for the same durable operation; no sendBeacon with credentials.

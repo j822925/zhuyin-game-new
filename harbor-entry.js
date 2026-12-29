@@ -1,5 +1,5 @@
 // No local query, wallet or save field can opt a student into the pilot.
-const version='20261229-dock2';
+const version='20261229-dock3';
 let boot;
 function loadStyle(){
  const link=document.createElement('link');

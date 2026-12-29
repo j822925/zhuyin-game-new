@@ -198,7 +198,10 @@ export function createScene(canvas,callback,initial={}){
   if(!rect.width||!rect.height)return;
   const was=fit;cw=Math.round(rect.width);ch=Math.round(rect.height);
   dpr=Math.min(2,window.devicePixelRatio||1,Math.sqrt(2050000/(cw*ch)));
-  fit=Math.min(cw/(31*X),ch/(34*Y));
+  // Reserve space for the two compact tool rows on short screens. Keep the
+  // full canvas for gestures and preserve one continuous ocean behind them.
+  const rail=Number(getComputedStyle(canvas).getPropertyValue('--hb-map-tools'))||0;
+  fit=Math.min(cw/(31*X),Math.max(80,ch-rail)/(34*Y));
   if(was){panX*=fit/was;panY*=fit/was;}
   clampPan();
   const width=Math.round(cw*dpr),height=Math.round(ch*dpr);
