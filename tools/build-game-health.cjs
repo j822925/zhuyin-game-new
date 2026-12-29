@@ -97,6 +97,13 @@ function mergeVariant(f,original,common,edited){
 }
 function trialSource(f, src, rev=oldWalk[f] || stride[f]){
   if (rev) {
+    if(f==='adventure-neighborhood.js'&&src!==earlier.get(f)){
+      // Reuse only the optional resident action. Older trial sheets stay on their own renderer.
+      const before=earlier.get(f),anchor="  if(canInvite)actions.push(talkButton('🤝 邀請同行'";
+      const action=src.match(/^  const harbor=globalThis\.IslandHarbor;\n  if\(!home&&harbor\?\.canVisit.+\n/m)?.[0];
+      assert(action&&exact(src,action,'')===before,'Review trial resident edits');
+      return exact(textAt(rev,f),anchor,action+anchor);
+    }
     if(f==='adventure-expedition-ui.js'&&src!==earlier.get(f)){
       // The attribute update is adjacent to a different stair pose in the
       // trial. Copy only that single line, retaining each release's pose.

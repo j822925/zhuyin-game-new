@@ -41,7 +41,7 @@ export async function openForestSync({send,storage,key,fresh,onStatus=()=>{},onB
   journal=null;writeRecord(null);
   // A replay receipt may contain only the saved state, without the account's
   // current trial grant. Ask the authenticated load endpoint, never the journal.
-  if(chapterSave&&remote.enabled&&!remote.state?.chapterAccess)remote=null;
+  if(remote.enabled&&(!Object.prototype.hasOwnProperty.call(remote,"harbor")||chapterSave&&!remote.state?.chapterAccess))remote=null;
  }
  remote??=await send({kind:'forest-load'});if(remote?.error)throw Error(remote.error);
  if(!remote.enabled)throw Error('forest_closed');
@@ -88,7 +88,7 @@ export async function openForestSync({send,storage,key,fresh,onStatus=()=>{},onB
   return running;
  }
  if(journal?.dirty)schedule();
- return {trialGrant,heroCombatHD:remote.heroCombatHD===true,state:copy(current),cards:remote.cards||['rabbit'],key,flush,
+ return {trialGrant,harborAccess:remote.harbor||null,heroCombatHD:remote.heroCombatHD===true,state:copy(current),cards:remote.cards||['rabbit'],key,flush,
   get revision(){return revision;},
   publish(){if(revision===0&&!journal&&!pending)journal=true;return flush();},
   adopt(result){if(pending||running||journal)throw Error('pending_save');requireReceipt(result);

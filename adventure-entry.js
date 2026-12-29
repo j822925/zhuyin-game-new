@@ -20,12 +20,25 @@ if(await gate.check()){
  try{
   const student=await connectForestStudent({classId,blocked});
   globalThis.ForestStudent=student;
+  // Optional island workshop ships separately. A bad network must not strand the village.
+  if(student?.harbor){
+   const harborEntry=new URL('./harbor-entry.js?v=20261229-port1',location.href);
+   import(harborEntry.href).then(m=>m.installHarbor(student.harbor)).catch(()=>{
+    const retry=document.createElement('button');
+    retry.textContent='⛵ 重試';retry.type='button';retry.className='hud-button';
+    retry.onclick=async()=>{retry.disabled=true;
+     try{harborEntry.searchParams.set('retry',Date.now());(await import(harborEntry.href)).installHarbor(student.harbor);retry.remove();}
+     catch{retry.disabled=false;}
+    };
+    document.querySelector('.world-top')?.append(retry);
+   });
+  }
   if(globalThis.ForestStudent)await startAdventureRelease({
    student,policy:ADVENTURE_RELEASE_POLICY,
    loadCandidate:url=>student.trialGrant==='baisha-v1:journey'
-    ?import('./adventure-candidate-baisha-journey.bundle.js?v=20261229-flow1')
-    :import(url+'?v=20261229-flow1'),
-   loadStable:()=>import('./adventure-play.bundle.js?v=20261222-farmread1')
+    ?import('./adventure-candidate-baisha-journey.bundle.js?v=20261229-port1')
+    :import(url+'?v=20261229-port1'),
+   loadStable:()=>import('./adventure-play.bundle.js?v=20261229-port1')
   });
  }catch(e){blocked(e.message==='forest_closed'?'closed':e.message==='authentication_required'?'login':'offline');}
 }

@@ -112,5 +112,28 @@ export async function connectForestStudent({classId='main',blocked}={}){
  window.addEventListener('pagehide',flushOnHide);
  // Explicit exits wait for the same durable operation; no sendBeacon with credentials.
  document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(!a||a.target==='_blank'||a.dataset.forestLeaving||a.getAttribute('href').startsWith('#'))return;const url=new URL(a.href);if(url.origin!==location.origin)return;e.preventDefault();void store.flush().then(ok=>{if(ok)location.assign(url.href);});},true);
+ if(store.harborAccess?.studio===true||store.harborAccess?.play===true){
+  const base='https://zhuyin-api.j822925.workers.dev/harbor/';
+  const suffix='?class='+encodeURIComponent(classId);
+  store.harbor=Object.freeze({
+   access:Object.freeze({studio:store.harborAccess.studio===true,play:store.harborAccess.play===true}),
+   key:saveKey+':port-v1',
+   socket:()=>new WebSocket(base.replace('https:','wss:')+'socket'+suffix),
+   async post(action,data={},leaving=false){
+    if(!['check','join','load','save'].includes(action))throw Error('invalid_action');
+    const current=auth.read();
+    if(current?.seat!==session.seat)throw Error('login_required');
+    const control=new AbortController(),timer=setTimeout(()=>control.abort(),14500);
+    try{
+     const response=await fetch(base+action+suffix,{method:'POST',cache:'no-store',redirect:'error',
+      signal:control.signal,keepalive:leaving,credentials:'omit',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+current.token},body:JSON.stringify(data)});
+     const body=await response.json();
+     if(!response.ok)throw Object.assign(Error(body.error||'unavailable'),{data:body});
+     return body;
+    }finally{clearTimeout(timer);}
+   }
+  });
+ }
  return store;
 }

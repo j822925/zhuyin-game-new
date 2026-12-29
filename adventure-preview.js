@@ -336,7 +336,7 @@ function positionHotspots(){
 }
 function tick(now){
   requestAnimationFrame(tick);
-  if(!scene||document.hidden||activeGallery?.open)return;
+  if(!scene||document.hidden||activeGallery?.open||globalThis.IslandHarbor?.active)return;
   if(wardrobe.open&&previewReady&&now-lastDoll>65&&
      (previewWalking&&!scene.reduced.matches||settlePreviewUntil)){
     renderDoll(now);
@@ -411,7 +411,9 @@ canvas.addEventListener('pointerdown',e=>{
 });
 canvas.addEventListener('pointermove',e=>{if(decorPointer===e.pointerId&&scene?.editing)moveFurniture(scene.toWorld(e.clientX,e.clientY));});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>decorPointer=null);
+document.addEventListener('harbor-open',()=>stopMoving());
 document.addEventListener('keydown',e=>{
+ if(globalThis.IslandHarbor?.active)return;
   if(playerProfile.open||chapter?.busy||studyBattle.busy||mapZoom.active)return;
   if(wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||(life.busy||(kitchen.busy||rest?.busy))||!scene)return;
   if(e.key==='Escape'&&scene.editing){closeDecor();return;}

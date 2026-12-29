@@ -145,6 +145,8 @@ export function showNeighborhood({id,world,panel,header,nav,layout,home,enter,le
  function tell(index){
   stop();paused=true;paint(row,0,mirror);
   const final=index===lines.length-1,actions=[];
+  const harbor=globalThis.IslandHarbor;
+  if(!home&&harbor?.canVisit(id))actions.push(talkButton('📜 居民委託',()=>harbor.open('quest',id)));
   if(canInvite)actions.push(talkButton('🤝 邀請同行',()=>invitation()));
   actions.push(talkButton(final?'繼續逛逛':'再聊一句',()=>final?goOn():tell(index+1)));
   renderDialogue(panel,{name:resident+(home?'':' · '+area.work),text:lines[index],actions,speakerName:resident});
