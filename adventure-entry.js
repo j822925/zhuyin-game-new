@@ -22,7 +22,7 @@ if(await gate.check()){
   globalThis.ForestStudent=student;
   // Optional island workshop ships separately. A bad network must not strand the village.
   if(student?.harbor){
-   const harborEntry=new URL('./harbor-entry.js?v=20261229-port1',location.href);
+   const harborEntry=new URL('./harbor-entry.js?v=20261229-dock2',location.href);
    import(harborEntry.href).then(m=>m.installHarbor(student.harbor)).catch(()=>{
     const retry=document.createElement('button');
     retry.textContent='⛵ 重試';retry.type='button';retry.className='hud-button';

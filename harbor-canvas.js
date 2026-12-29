@@ -1,3 +1,6 @@
+import {sharedOffset} from './harbor-landing.js';
+import {walkCharacter} from './data/walk-catalog.js?v=panda-hold-v49';
+import {createWalkSheetCache} from './adventure-island-walk-sheet.js';
 import {EDGE,SPAWN,point,xy,land,buildable,walkPath,isDecoration} from './harbor-model.js';
 import {X,Y,Z,noise,gradient,diamond,oval,poly,paintBlock} from './harbor-tiles.js';
 import {sea,star,boat} from './harbor-art.js';
@@ -5,6 +8,9 @@ import {loadWalker,drawWalker} from './adventure-characters.js';
 const SIDE=EDGE-1,C=SIDE/2;
 const reduced=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+// Width and height of the visible ornament above the column. Keep picking
+// and occlusion on the same silhouette so a tree cannot hide a beacon.
+const propBounds={h:[34,85],c:[23,31],l:[16,69],k:[15,55]};
 const here=v=>v?.length-(isDecoration(v?.at(-1))?1:0)||0;
 const rotate=([x,y],n)=>[[x,y],[SIDE-y,x],[SIDE-x,SIDE-y],[y,SIDE-x]][n];
 const project=([x,y])=>[(x-y)*X,(x+y-SIDE)*Y];
@@ -21,11 +27,38 @@ export function pick(order,cells,x,y,topView=false){
   const edge=Y*(1-dx/X),dz=topView?0:here(row)*Z;
   if(y>=v-edge-dz-.18&&y<=v+edge+.18)return i;
   if(!topView&&isDecoration(row.at(-1))){
-   const k=row.at(-1),w=k==='h'?31:k==='c'?22:14,h=k==='h'?83:k==='c'?25:57;
+   const k=row.at(-1),[w,h]=propBounds[k];
    if(dx<=w&&y>v-dz-h&&y<v-dz)return i;
+   if(k==='k'&&x-u>0&&x-u<33&&y>v-dz-49&&y<v-dz-22)return i;
   }
  }
  return -1;
+}
+// The two front neighbours hide every lower face below their shorter wall.
+// Keep the top tile itself because it can have a different material or a prop.
+export function visibleStacks(order,cells,turn){
+ const stacks=[];
+ for(const [i,x,y] of order){
+  const col=cells[i];if(!col)continue;
+  const [u,v]=rotate(xy(i),turn);
+  const height=(p,q)=>here(cells[point(...rotate([p,q],(4-turn)%4))]);
+  const first=Math.max(0,Math.min(here(col)-1,height(u+1,v),height(u,v+1)));
+  stacks.push({i,x,y,col,first});
+ }
+ return stacks;
+}
+// Highest edge between the camera and a foot point. Only guidance markers
+// can float above a roof. Feet, shadows and posts are drawn at their own depth.
+export function foregroundTop(stacks,x,y,z=y){
+ let edge=z;
+ for(const b of stacks){
+  if(b.y<=y||Math.abs(x-b.x)>=X)continue;
+  const prop=propBounds[b.col.at(-1)],dx=Math.abs(x-b.x);
+  const marker=prop&&dx<=prop[0]?prop[1]:0;
+  const top=b.y-here(b.col)*Z-Math.max(marker,Y*(1-dx/X));
+  if(top<edge)edge=top;
+ }
+ return edge;
 }
 const canvasOf=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
 function blockIcons(){
@@ -42,27 +75,70 @@ function blockIcons(){
   dispose(){for(const im of images.values())im.width=im.height=1;images.clear();}
  };
 }
-// Keep small animation strips for this room, not decoded full player atlases per peer.
+// Each room retains reduced strips only for the people currently there. The
+// independent decoder keeps at most its most recent source sheet during a visit.
 function cast(refresh){
- const sprites=new Map(),loading=new Set();
- let ended=false,queue=Promise.resolve();
- function get(id){
-  if(sprites.has(id)||loading.has(id)||ended)return sprites.get(id);
-  loading.add(id);
-  queue=queue.then(async()=>{
-   if(ended)return;
-   let art;
-   try{art=await loadWalker(id);}catch{return;}
-   if(ended)return;
-   const atlas=canvasOf(8*114,4*116),c=atlas.getContext('2d');c.imageSmoothingQuality='high';
-   for(let row=0;row<4;row++)for(let col=0;col<8;col++){
-    const x=col*114,y=row*116;c.save();c.beginPath();c.rect(x,y,114,116);c.clip();
-    drawWalker(c,null,art,{x:x+57,y:y+107,height:92,direction:row,walking:col!==0,phase:(col-.75)*Math.PI*2/7,shadow:false});c.restore();
-   }
-   sprites.set(id,atlas);refresh();
-  }).catch(()=>{});
+ const sprites=new Map(),loading=new Set(),backoff=new Map();
+ const sheets=createWalkSheetCache(undefined,1);
+ let ended=false,pending=Promise.resolve(),present=new Set();
+ function retire(id){
+  const img=sprites.get(id);
+  if(img)img.width=img.height=1;
+  sprites.delete(id);clearTimeout(backoff.get(id));backoff.delete(id);
  }
- return {get,dispose(){ended=true;for(const img of sprites.values())img.width=img.height=1;sprites.clear();}};
+ function keep(group){
+  const ids=new Set(group.map(a=>a.avatar));
+  for(const id of present)if(!ids.has(id))retire(id);
+  present=ids;
+ }
+ async function prepare(id){
+  if(ended||!present.has(id))return;
+  const role=walkCharacter(id);
+  if(!role?.walk)return;
+  const art=role.walk.kind==='island-sheet'
+   ?{role,sheet:await sheets.load(role.walk.image)}
+   :await loadWalker(id);
+  if(ended||!present.has(id))return;
+  const atlas=canvasOf(8*114,4*116),c=atlas.getContext('2d');c.imageSmoothingQuality='high';
+  for(let row=0;row<4;row++)for(let col=0;col<8;col++){
+   const x=col*114,y=row*116;c.save();c.beginPath();c.rect(x,y,114,116);c.clip();
+   drawWalker(c,null,art,{x:x+57,y:y+107,height:92,direction:row,walking:col!==0,phase:(col-.75)*Math.PI*2/7,shadow:false});c.restore();
+  }
+  sprites.set(id,atlas);refresh();
+ }
+ function get(id,priority=false){
+  if(sprites.has(id)||loading.has(id)||backoff.has(id)||ended)return sprites.get(id);
+  loading.add(id);
+  const work=async()=>{
+   try{await prepare(id);}catch{}finally{
+    loading.delete(id);
+    if(!ended&&present.has(id)&&!sprites.has(id)){
+     const retry=()=>{
+      if(ended||!present.has(id))return;
+      backoff.set(id,null);
+      // One retry, using the same decoding lanes. Staying offline must not
+      // cause continuous requests or decode an entire class in parallel.
+      if(priority)void prepare(id).catch(()=>{});
+      else pending=pending.then(()=>prepare(id)).catch(()=>{});
+     };
+     backoff.set(id,setTimeout(retry,1800));
+    }
+   }
+  };
+  // Draw yourself immediately. A slow classmate asset cannot delay your walker.
+  if(priority)void work();
+  else pending=pending.then(work);
+ }
+ function reconnect(){
+  for(const [id,timer] of backoff)if(!sprites.has(id)){clearTimeout(timer);backoff.delete(id);}
+  refresh();
+ }
+ globalThis.addEventListener('online',reconnect);
+ return {get,keep,dispose(){
+  ended=true;globalThis.removeEventListener('online',reconnect);
+  for(const id of present)retire(id);
+  present.clear();
+ }};
 }
 function shore(c,x,y){
  c.save();c.translate(x,y);
@@ -106,6 +182,7 @@ function fireworks(c,elapsed,x,y,scale){
 }
 export function createScene(canvas,callback,initial={}){
  const ctx=canvas.getContext('2d',{alpha:false}),background=canvasOf(1,1),icons=blockIcons();
+ let buildings=[],lampHits=[],terrainKey='',topBars=[];
  let state=initial,turn=0,zoom=1,order=cellOrder(0),selected=-1,topView=false,panX=0,panY=0,fit=1;
  let cw=0,ch=0,dpr=1,rebuild=true,disposed=false,raf=0,last=0,celebration=-9999,spark=-9999,effect=null;
  const actors=new Map(),contacts=new Map(),sprites=cast(()=>render());
@@ -124,7 +201,13 @@ export function createScene(canvas,callback,initial={}){
   fit=Math.min(cw/(31*X),ch/(34*Y));
   if(was){panX*=fit/was;panY*=fit/was;}
   clampPan();
-  background.width=canvas.width=Math.round(cw*dpr);background.height=canvas.height=Math.round(ch*dpr);
+  const width=Math.round(cw*dpr),height=Math.round(ch*dpr);
+  if(canvas.width!==width||canvas.height!==height){
+   background.width=canvas.width=width;background.height=canvas.height=height;terrainKey='';
+  }
+  // Record the actual controls, including enlarged touch targets, only at
+  // resize. A beacon behind a tall roof still needs a reachable button.
+  topBars=bars.map(el=>{const r=el.getBoundingClientRect();return [r.left-rect.left-24,r.right-rect.left+24,r.bottom-rect.top+27];});
   render(true);
  }
  function transform(c){
@@ -134,14 +217,22 @@ export function createScene(canvas,callback,initial={}){
   const [u,v]=origin();return [(x-u)/baseScale(),(y-v)/baseScale()];
  }
  function drawGround(){
+  const {cells={},beacons=[]}=state;
+  buildings=visibleStacks(order,cells,turn);
+  // Edits and peer arrivals change columns, not the coastline. Coalesce drag
+  // events per frame and skip off-screen terrain when the view is magnified.
+  const key=[cw,ch,dpr,zoom,turn,panX,panY,state.tool==='walk',...beacons].join('/');
+  if(terrainKey===key)return;
+  terrainKey=key;
   const c=background.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
   sea(c,cw,ch,true);transform(c);c.lineJoin=c.lineCap='round';
-  const {cells={},beacons=[]}=state,paths=new Set(beacons);
-  for(const [,x,y] of order){
+  const paths=new Set(beacons),[left,top]=local(0,0),[right,bottom]=local(cw,ch);
+  const area=order.filter(([,x,y])=>x>left-100&&x<right+100&&y>top-75&&y<bottom+75);
+  for(const [,x,y] of area){
    c.save();c.translate(x,y+22);diamond(c,1.88,'#b4f5db55');diamond(c,1.43,'#e4fff099');c.restore();
   }
-  for(const [,x,y] of order)shore(c,x,y);
-  for(const [i,x,y] of order)grass(c,i,x,y,paths,state.tool!=='walk');
+  for(const [,x,y] of area)shore(c,x,y);
+  for(const [i,x,y] of area)grass(c,i,x,y,paths,state.tool!=='walk');
   const [pierX,pierY]=place(point(8,17),turn);
   const [u,v]=rotate([8,18.5],turn);
   const [sx,sy]=project([u,v]);
@@ -150,54 +241,52 @@ export function createScene(canvas,callback,initial={}){
    marker(c,tx,ty,'#db9e58','#a8703d',.84);marker(c,tx,ty-3,'#f0ba70','#ffdf89',.8);
   }
   boat(c,sx+(turn===0||turn===1?-62:62),sy+25,.77);
-  const view=topView;
-  c.imageSmoothingQuality='high';
-  for(const [i,x,y] of order){
-   const col=cells[i]||'';if(!col)continue;
-   oval(c,x+6,y+4,44,19,'#46642438');
-   if(view){
-    c.save();c.translate(x,y);c.scale(.95,.37);
-    const item=col.at(-1);icons.draw(c,item,0,isDecoration(item)?30:-19);c.restore();
-    oval(c,x,y,13,13,'#213f51d5');c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';c.font='bold 19px sans-serif';c.fillText(col.length,x,y);continue;
-   }
-   for(let j=0;j<col.length;j++)icons.draw(c,col[j],x,y-Z*(j+(isDecoration(col[j])?0:1)));
+ }
+ function column(c,{x,y,col,first}){
+  if(topView){
+   c.save();c.translate(x,y);c.scale(.95,.37);
+   const item=col.at(-1);icons.draw(c,item,0,isDecoration(item)?30:-19);c.restore();
+   oval(c,x,y,13,13,'#213f51d5');c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';c.font='bold 19px sans-serif';c.fillText(col.length,x,y);return;
   }
+  for(let j=first;j<col.length;j++)icons.draw(c,col[j],x,y-Z*(j+(isDecoration(col[j])?0:1)));
+ }
+ function beacon(x,y,on,k){
+  oval(ctx,x,y,33,16,on?'#fcab29':'#177d8c');
+  oval(ctx,x,y-4,31,15,on?'#fdda56':'#2ba7b4');
+  ctx.save();ctx.translate(x,y-4);ctx.scale(k,k);
+  if(on){
+   const glow=ctx.createRadialGradient(0,-44,4,0,-44,48);glow.addColorStop(0,'#fff78acb');glow.addColorStop(1,'#fff78a00');
+   oval(ctx,0,-44,48,48,glow);
+  }
+  ctx.globalAlpha=on?1:.82;
+  icons.draw(ctx,'l',0,0);ctx.globalAlpha=1;
+  if(!on){oval(ctx,0,-44,13,13,'#297584');star(ctx,0,-44,9,'#edfffc',4);}
+  else star(ctx,0,-42,12,'#fffbe7',4);
+  ctx.restore();
+ }
+ function hiddenLamp(x,y,k,on){
+  ctx.save();ctx.translate(x,y);ctx.scale(k,k);
+  const edge=on?'#df8119':'#1d626e';
+  poly(ctx,[-11,11,0,30,11,11],'#fffdf0',edge,2);
+  oval(ctx,0,0,20,20,edge);oval(ctx,0,0,17,17,'#fffdf0');
+  ctx.scale(.45,.45);icons.draw(ctx,'l',0,31);
+  if(on)star(ctx,24,-24,18,'#ffac13',4);
+  ctx.restore();
  }
  function frame(now){
   raf=0;if(disposed||!cw||document.hidden)return;
-  if(now-last<26&&!rebuild){render();return;}
+  if(now-last<26){render();return;}
   last=now;
   if(rebuild){drawGround();rebuild=false;}
   ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(background,0,0);transform(ctx);
   const s=baseScale(),small=reduced();
-  const {cells={},beacons=[],lit=[],me,peers=[],tool,material}=state;
+  const {cells={},beacons=[],lit=[],me,peers=[],tool}=state;
   let again=false;
-  if(selected>=0&&land(selected)){
-   const [x,y]=place(selected,turn),floor=topView?0:here(cells[selected])*Z;
-   marker(ctx,x,y-floor,tool==='erase'?'#ff726957':'#fff7ae75',tool==='erase'?'#c83542':'#ffe057',1.04);
-   marker(ctx,x,y-floor,'transparent','#fffef1',.88);
-   if(spark+470>now&&!small&&tool!=='walk'){
-    const t=(now-spark)/470;ctx.globalAlpha=1-t;
-    for(let n=0;n<4;n++)star(ctx,x-24+n*17,y-floor-25-t*49+noise(n)*17,7,'#fffbea',4);
-    ctx.globalAlpha=1;again=true;
-   }
-  }
-  for(const i of beacons){
-   const [x,y]=place(i,turn),on=lit.includes(i);
-   oval(ctx,x,y,33,16,on?'#fcab29':'#177d8c');
-   oval(ctx,x,y-4,31,15,on?'#fdda56':'#2ba7b4');
-   const k=clamp(.58/s,.7,1.4);ctx.save();ctx.translate(x,y-4);ctx.scale(k,k);
-   if(on){
-    const glow=ctx.createRadialGradient(0,-44,4,0,-44,48);glow.addColorStop(0,'#fff78acb');glow.addColorStop(1,'#fff78a00');
-    oval(ctx,0,-44,48,48,glow);
-   }else ctx.filter='none';
-   ctx.globalAlpha=on?1:.82;
-   icons.draw(ctx,'l',0,0);ctx.globalAlpha=1;
-   if(!on){oval(ctx,0,-44,13,13,'#297584');star(ctx,0,-44,9,'#edfffc',4);}
-   else star(ctx,0,-42,12,'#fffbe7',4);
-   ctx.restore();
-  }
-  const ppl=me?[...peers,me]:peers;
+  const labels=[];lampHits=[];
+  for(const b of buildings)oval(ctx,b.x+6,b.y+4,44,19,"#46642438");
+  const ppl=me?[me,...peers]:peers;
+  sprites.keep(ppl);
+  if(me)sprites.get(me.avatar,true);
   const alive=new Set(ppl.map(a=>a.id));
   for(const id of actors.keys())if(!alive.has(id))actors.delete(id);
   const ordered=[],stacks=new Map();
@@ -235,14 +324,55 @@ export function createScene(canvas,callback,initial={}){
     if(a===me)callback.arrive?.(a.cell);
    }
    const count=stacks.get(cell)||0;stacks.set(cell,count+1);
-   const crowd=(count%2?-1:1)*Math.ceil(count/2);
-   const shift=count?(crowd*30):0;
-   const px=u+(x-u)*t+shift,py=v+(y-v)*t+Math.min(count,4)*6;
+   const [dx,dy]=sharedOffset(count,moving);
+   const px=u+(x-u)*t+dx,py=v+(y-v)*t+dy;
    const step=z+(zz-z)*(t*t*(3-2*t)),lift=moving?Math.sin(t*Math.PI)*Math.min(36,Math.abs(zz-z)*.36):0;
    ordered.push({a,pose,px,py,depth:py,z:py-step,lift,moving,phase:qi*3.2});
   }
-  ordered.sort((a,b)=>a.depth-b.depth);
-  for(const {a,pose,px,py,z,lift,moving,phase} of ordered){
+  for(const i of beacons){
+   const [x,y]=place(i,turn);
+   ordered.push({beacon:i,px:x,py:y,depth:y-.1});
+  }
+  if(selected>=0&&land(selected))ordered.push({marker:true,depth:place(selected,turn)[1]-.05});
+  ordered.sort((a,b)=>a.depth-b.depth||Number(a.a===me)-Number(b.a===me));
+  let bi=0;
+  const paintUntil=y=>{while(bi<buildings.length&&buildings[bi].y<=y)column(ctx,buildings[bi++]);};
+  const [cx,cy]=origin();
+  function pinTop(x){
+   let min=25;
+   const u=cx+x*s;
+   for(const [l,r,b] of topBars)if(u>=l&&u<=r)min=Math.max(min,b);
+   return (min-cy)/s;
+  }
+  for(const item of ordered){
+   const {a,pose,px,py,z,lift,moving,phase}=item;
+   paintUntil(item.depth);
+   if(item.marker){
+    paintUntil(item.depth+.1);
+     const [x,y]=place(selected,turn),floor=topView?0:here(cells[selected])*Z;
+     marker(ctx,x,y-floor,tool==='erase'?'#ff726957':'#fff7ae75',tool==='erase'?'#c83542':'#ffe057',1.04);
+     marker(ctx,x,y-floor,'transparent','#fffef1',.88);
+     if(spark+470>now&&!small&&tool!=='walk'){
+      const t=(now-spark)/470;ctx.globalAlpha=1-t;
+      for(let n=0;n<4;n++)star(ctx,x-24+n*17,y-floor-25-t*49+noise(n)*17,7,'#fffbea',4);
+      ctx.globalAlpha=1;again=true;
+     }
+    continue;
+   }
+   if(item.beacon!==undefined){
+    const i=item.beacon,on=lit.includes(i),k=clamp(.58/s,.7,1.4);
+    const high=topView?py:foregroundTop(buildings,px,py);
+    beacon(px,py,on,k);
+    if(high<py-12){
+     if(tool==='walk'){
+      const size=clamp(.83/s,.68,2.3);
+      const yy=Math.max(pinTop(px),Math.min(py-51*k,high-34*size));
+      lampHits.push({i,x:px,y:yy,rx:Math.max(22*size,22/s),ry:Math.max(22*size,22/s)});
+      labels.push(()=>hiddenLamp(px,yy,size,on));
+     }
+    }else lampHits.push({i,x:px,y:py-31*k,rx:Math.max(20*k,19/s),ry:Math.max(36*k+4,22/s)});
+    continue;
+   }
    const mine=a.id===me?.id,scale=clamp(.78/s,.78,1.4),h=(mine?95:82)*scale;
    const img=sprites.get(a.avatar);
    oval(ctx,px,z,25*scale,10*scale,'#2745436a');
@@ -254,12 +384,15 @@ export function createScene(canvas,callback,initial={}){
     oval(ctx,px,z-28*scale,22*scale,27*scale,mine?'#ffed83':'#e4f8ff');
     star(ctx,px,z-30*scale,16*scale,'#e59e3e');
    }
-   if(a.waveUntil>now){cheer(ctx,px,z-h-32*scale,a.sign,1.3*scale);again=true;}
-   else if(mine){
-    const dy=z-h-lift-16*scale;
-    poly(ctx,[px-10*scale,dy,px+10*scale,dy,px,dy+12*scale],'#ffbf37','#fffce3',3);
+   if(mine||a.waveUntil>now){
+    const top=topView?z:foregroundTop(buildings,px,py,z);
+    const dy=Math.max(pinTop(px),Math.min(z-h-lift-16*scale,top-16*scale));
+    if(a.waveUntil>now){labels.push(()=>cheer(ctx,px,Math.max(pinTop(px),dy-17*scale),a.sign,1.3*scale));again=true;}
+    else labels.push(()=>poly(ctx,[px-10*scale,dy,px+10*scale,dy,px,dy+12*scale],'#ffbf37','#fffce3',3));
    }
   }
+  paintUntil(Infinity);
+  for(const draw of labels)draw();
   if(now-celebration<1600&&!small){fireworks(ctx,now-celebration,0,-70,1.65);again=true;}
   if(again)render();
  }
@@ -299,7 +432,8 @@ export function createScene(canvas,callback,initial={}){
  let originTouch,drag,pair;
  canvas.onpointerdown=e=>{
   if(e.button>0||contacts.size>=2||e.pointerType==='touch'&&(e.width>55||e.height>55))return;
-  e.preventDefault();canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);
+  e.preventDefault();canvas.focus({preventScroll:true});
+  try{canvas.setPointerCapture(e.pointerId);}catch{return;}
   const p=input(e);contacts.set(e.pointerId,p);
   if(contacts.size===1){originTouch=p;drag=false;}
   else{pair=pinch();drag=true;}
@@ -322,13 +456,14 @@ export function createScene(canvas,callback,initial={}){
  }
  canvas.onpointerup=e=>{
   if(!contacts.delete(e.pointerId))return;
-  if(!drag&&!contacts.size){
+  if(!drag&&!contacts.size&&Math.hypot(...input(e).map((x,i)=>x-originTouch[i]))<=(e.pointerType==='touch'?14:6)){
    const xy=local(...input(e));
-   const lamp=(state.beacons||[]).find(i=>{
-    const [u,v]=place(i,turn);
-    return Math.abs(u-xy[0])<=Math.max(22,15/baseScale())&&xy[1]<=v+9&&xy[1]>=v-68*clamp(.58/baseScale(),.7,1.4);
-   });
-   tap(lamp??pick(order,state.cells,...xy,topView));
+   const target=pick(order,state.cells,...xy,topView);
+   const lamp=lampHits.filter(({x,y,rx,ry})=>Math.abs(x-xy[0])<=rx&&Math.abs(y-xy[1])<=ry)
+    .sort((a,b)=>Math.hypot(a.x-xy[0],a.y-xy[1])-Math.hypot(b.x-xy[0],b.y-xy[1]))[0];
+   // A foreground roof wins in build mode. In walk mode a visible pin
+   // stands for a lamp behind the wall and never edits the wall.
+   tap(lamp&&(state.tool==='walk'||!buildable(target))?lamp.i:target);
   }
   if(contacts.size<2)pair=null;
  };
@@ -343,7 +478,10 @@ export function createScene(canvas,callback,initial={}){
   if(a<0||a>=EDGE||b<0||b>=EDGE)return;
   const i=point(...rotate([a,b],(4-turn)%4));if(land(i))focus(i);
  };
+ const bars=canvas.parentElement?.classList.contains('hb-drawing')?
+  [...canvas.parentElement.querySelectorAll('.hb-ground-tools,.hb-lights')]:[];
  const observer=new ResizeObserver(size);observer.observe(canvas);
+ for(const el of bars)observer.observe(el);
  function wake(){if(document.hidden){cancelAnimationFrame(raf);raf=0;contacts.clear();}else size();}
  document.addEventListener('visibilitychange',wake);size();
  return {resetCrew(id){if(id)actors.delete(id);else actors.clear();render();},update(next,ground=true){state=next;render(ground);},zoom:zoomAt,home,turn:turnRight,

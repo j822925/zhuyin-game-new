@@ -3,6 +3,7 @@ import {workshop,enterCrew} from './harbor-client.js';
 import {MATERIAL,MATERIALS,SPAWN,walkPath,applyEdit,checkEdit,starter,buildable,isDecoration,LEVELS} from './harbor-model.js';
 import {storyArt,sky,boat,islet} from './harbor-art.js';
 import {materialIcon} from './harbor-tiles.js';
+import {landingFor} from './harbor-landing.js';
 import {createScene} from './harbor-canvas.js';
 import {missionBook,visit} from './harbor-quests.js';
 const msg={
@@ -263,17 +264,35 @@ export function createPort(bridge,afterClose){
    wait.set(op,{i,ack,timeout});historyState();
   }
   function light(i){
-   if(shared&&live&&state.beacons.includes(i)&&!state.lit.includes(i))broadcast({kind:'light',round:state.round,cell:i});
+   if(shared&&live&&!awaitingShore&&state.me.cell===i&&state.beacons.includes(i)&&!state.lit.includes(i))broadcast({kind:'light',round:state.round,cell:i});
   }
-  let lastMove=0,moveTimer,waveTimer;
+  let lastMove=-Infinity,moveTimer,waveTimer,awaitingShore=0,nextReturn=0;
+  function clearTrip(){
+   clearTimeout(moveTimer);clearTimeout(awaitingShore);awaitingShore=0;
+  }
+  function backToShore(){
+   if(shared){
+    if(awaitingShore||performance.now()<nextReturn)return;
+    if(!broadcast({kind:'return'}))return;
+    clearTimeout(moveTimer);
+    // Acknowledged by our own 'return' packet. A double tap must never put
+    // this device on a tile different from the one seen by other builders.
+    awaitingShore=setTimeout(()=>{if(key===seq&&live)crew.restart();},6000);
+   }else{
+    state.me.cell=SPAWN;scene.resetCrew(state.me.id);scene.home();scene.update(state,false);
+    toast('回到岸邊了。',1100);
+   }
+  }
   function tap(i){
    if(!live){toast('等大家到齊再開始。');return;}
+   if(awaitingShore)return;
    const {me,cells,owners,material,tool}=state;
    if(tool==='walk'||state.beacons.includes(i)){
     if(state.beacons.includes(i)&&tool!=='walk')setTool('walk');
-    if(i!==me.cell&&!walkPath(me.cell,i,cells).length){toast('這裡走不過去，換一條路或按小船回岸邊。');return;}
-    if(i===me.cell){light(i);return;}
+    if(i===me.cell){clearTimeout(moveTimer);light(i);return;}
     const move=()=>{
+     if(!live||key!==seq||awaitingShore||me!==state.me)return;
+     if(!walkPath(me.cell,i,state.cells).length){if(me.cell!==i)toast('這裡走不過去，換一條路或按小船回岸邊。');return;}
      if(shared&&!broadcast({kind:'move',cell:i}))return;
      lastMove=performance.now();me.cell=i;scene.update(state,false);
     };
@@ -295,11 +314,21 @@ export function createPort(bridge,afterClose){
     const next={...cells};applyEdit(next,null,me.id,i,after);changeAll(next);
    }
   }
+  function takeLanding(){
+   if(state.me.cell!==SPAWN||key!==seq||!live||awaitingShore)return;
+   const dt=performance.now()-lastMove;
+   if(dt<135){clearTimeout(moveTimer);moveTimer=setTimeout(takeLanding,136-dt);return;}
+   const cell=landingFor(state.peers,state.cells);
+   if(cell!==SPAWN&&broadcast({kind:'move',cell})){
+    state.me.cell=cell;
+    lastMove=performance.now();
+   }
+  }
   function receive(m){
    if(key!==seq)return;
    let ground=false;
    if(['joining','away','interrupted','closed'].includes(m.kind)){
-    live=false;historyState();clearTimeout(moveTimer);
+    live=false;historyState();clearTrip();
     if(m.kind==='closed'){
      if(['forest_closed','harbor_closed','login_required'].includes(m.reason))return revoked(m.reason);
      page('回港',null,'message');
@@ -312,6 +341,7 @@ export function createPort(bridge,afterClose){
     Object.assign(state,{cells:m.cells,owners:m.owners,beacons:m.beacons,me:m.me,peers:m.peers,lit:m.lit,round:m.round});
     for(const x of wait.values())clearTimeout(x.timeout);
     wait.clear();undo.length=redo.length=0;live=true;describe('');ground=true;
+    clearTrip();lastMove=-Infinity;nextReturn=0;scene.resetCrew();takeLanding();
    }
    if(!live)return;
    const group=[...state.peers,state.me];
@@ -321,7 +351,14 @@ export function createPort(bridge,afterClose){
     case 'left':state.peers=state.peers.filter(a=>a.id!==m.id);break;
     case 'wave':if(who){who.sign=m.sign;who.waveUntil=performance.now()+2000;}break;
     case 'stay':state.me.cell=m.cell;toast('路被擋住了，換一條路吧。');break;
-    case 'return':if(who){who.cell=m.cell;scene.resetCrew(who.id);}break;
+    case 'return':
+     if(!who)break;
+     who.cell=m.cell;scene.resetCrew(who.id);
+     if(who===state.me){
+      clearTrip();nextReturn=performance.now()+530;
+      scene.home();takeLanding();toast('回到岸邊了。',1100);
+     }
+     break;
     case 'move':if(who)who.cell=m.cell;break;
     case 'light':
      state.lit=m.lit;state.round=m.round;
@@ -356,11 +393,7 @@ export function createPort(bridge,afterClose){
   }
   mapTools.append(action('放大','plus',()=>scene.zoom(1.24)),action('縮小','minus',()=>scene.zoom(1/1.24)),
     action('看全島','fit',()=>scene.home()),action('轉方向','turn',()=>scene.turn()),level);
-  strip.append(undoBtn,redoBtn,action('怎麼玩','info',instructions),action('回岸邊','ship',()=>{
-   clearTimeout(moveTimer);
-   if(shared&&!broadcast({kind:'return'}))return;
-   state.me.cell=SPAWN;scene.resetCrew(state.me.id);scene.home();scene.update(state,false);toast('回到岸邊了。',1100);
-  }));
+  strip.append(undoBtn,redoBtn,action('怎麼玩','info',instructions),action('回岸邊','ship',backToShore));
   if(shared)board.append(score,flags);
   board.append(canvas,mapTools,strip,pendingNote);
   family(0);palette.append(tools,categories,tiles,label);
@@ -371,7 +404,7 @@ export function createPort(bridge,afterClose){
   if(shared)crew=enterCrew(bridge,receive);
   tryAgain=()=>{if(!shared&&key===seq){undo.length=redo.length=0;refresh();}};
   cleanup=()=>{guardExit=null;tryAgain=null;for(const job of wait.values())clearTimeout(job.timeout);wait.clear();
-   clearTimeout(moveTimer);clearTimeout(waveTimer);crew?.close();scene.dispose();};
+   clearTrip();clearTimeout(waveTimer);crew?.close();scene.dispose();};
  }
  function open(view,zone){
   if(modal.open)return;
