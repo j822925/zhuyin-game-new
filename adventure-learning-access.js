@@ -1,3 +1,4 @@
+import {withDeadline} from './game-requests.js?v=20261220-health1';
 import {createStudentSession} from './student-session.js';
 import {normalizeConfig} from './core.js';
 import {splitBopomofo} from './hanzi-bank.js';
@@ -48,13 +49,27 @@ export function studentAccess(){
     if(!current())throw Error('請先重新登入。');
     const config=route==='config',url=new URL(config?'api':route,'https://zhuyin-api.j822925.workers.dev/');
     if(config){url.searchParams.set('api','config');url.searchParams.set('class',forest.classId);}
-    const response=await fetch(url,{credentials:'omit',cache:'no-store',signal,...(config?{}:{method:'POST',headers:{Authorization:'Bearer '+initial.token,'Content-Type':'application/json'},body:JSON.stringify({classId:forest.classId})})});
-    if(!current()||response.status===401)throw Error('請先重新登入。');
-    if(response.status===403)return {};
-    if(!response.ok)throw Error('題目暫時讀不到，請稍後再試。');
-    const data=await response.json();
-    if(!current())throw Error('請先重新登入。');
-    return config?{symbols:data.symbols,compounds:data.compounds,spellingApproved:data.spellingApproved}:data;
+    const unavailable=()=>Object.assign(Error('題目暫時讀不到，請稍後再試。'),{temporaryBank:!config});
+    try{
+      // Leave time for a single authorised listening question within the 14s turn.
+      const data=await withDeadline(async requestSignal=>{
+        const response=await fetch(url,{credentials:'omit',cache:'no-store',redirect:'error',signal:requestSignal,...(config?{}:{method:'POST',headers:{Authorization:'Bearer '+initial.token,'Content-Type':'application/json'},body:JSON.stringify({classId:forest.classId})})});
+        if(!current()||response.status===401)throw Error('請先重新登入。');
+        if(response.status===403)return {};
+        if(response.status>=500)throw unavailable();
+        if(!response.ok)throw Error('題目暫時讀不到，請稍後再試。');
+        const value=await response.json();
+        if(!value||typeof value!=='object'||Array.isArray(value))throw unavailable();
+        if(value.error)throw Error('題目暫時讀不到，請稍後再試。');
+        return value;
+      },6000,signal);
+      if(!current())throw Error('請先重新登入。');
+      return config?{symbols:data.symbols,compounds:data.compounds,spellingApproved:data.spellingApproved}:data;
+    }catch(error){
+      if(signal?.aborted||!current())throw Error('請重新進入挑戰。');
+      if(error.message==='request_timeout'||error instanceof SyntaxError||error instanceof TypeError)throw unavailable();
+      throw error;
+    }
   }
   return {current,read,async load(mode,signal){
     const route=mode==='name'?'hanzi/copy/classroom-choices':mode==='math'?'arithmetic/island-scope':'hanzi/bootstrap';

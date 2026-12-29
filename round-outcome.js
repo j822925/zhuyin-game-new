@@ -73,14 +73,15 @@ export function showRoundOutcome(host, correct, total, key, hero = 'rabbit', ene
   replay.textContent = '↻ 再看一次';
   replay.setAttribute('aria-label', '重播雙方結算動作');
   replay.disabled = true;
+  replay.hidden = true;
   const actors = [];
   const play = actor => {
     actor.effect?.cancel();
     actor.rig.play(actor.wins ? 'victory' : 'defeated');
     actor.rig.draw(0, 0);
     if (!actor.wins && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const lean = actor.side === 'hero' ? 9 : -9;
-      actor.effect = actor.canvas.animate([{transform:'none'}, {transform:'translateY(7%) rotate('+lean+'deg)'}],
+      const lean = actor.side === 'hero' ? 4 : -4;
+      actor.effect = actor.canvas.animate?.([{transform:'none'}, {transform:'translateY(1.5%) rotate('+lean+'deg)'}],
         {duration:700, easing:'ease-out', fill:'forwards'});
     }
   };
@@ -88,7 +89,7 @@ export function showRoundOutcome(host, correct, total, key, hero = 'rabbit', ene
   scene.append(replay);
   host.prepend(scene);
   // Load the rigs after the score is visible. A missing image never blocks saving.
-  Promise.all([import('./battle-sprite.js?v=20261127-defeat1'), import('./data/battle-catalog.js?v=20261123-starenvoys1')])
+  Promise.all([import('./battle-sprite.js?v=20261229-recap1'), import('./data/battle-catalog.js?v=20261123-starenvoys1')])
     .then(([{BattleSprite}, {battleCharacter}]) => {
       if (!scene.isConnected) return;
       for (const [side, id, wins] of [['enemy', enemy, !won], ['hero', hero, won]]) {
@@ -101,13 +102,14 @@ export function showRoundOutcome(host, correct, total, key, hero = 'rabbit', ene
         label.textContent = side === 'hero' ? '我方' : '敵方';
         actor.append(canvas, label);
         scene.insertBefore(actor, replay);
-        const rig = new BattleSprite(canvas, {side});
+        const rig = new BattleSprite(canvas, {side, holdOutcome:true});
         rig.character(battleCharacter(id) || (side === 'hero' ? 'rabbit' : 'twilight-count'))
           .then(() => {
             if (!scene.isConnected) { rig.dispose(); return; }
             const ready = {rig, canvas, wins, side};
             actors.push(ready);
             play(ready);
+            replay.hidden = false;
             replay.disabled = false;
           }).catch(() => { rig.dispose(); actor.remove(); });
       }

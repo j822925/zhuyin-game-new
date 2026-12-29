@@ -1,7 +1,7 @@
 // Fetch the small entrance modules in parallel on supporting browsers, then
 // attach them in a fixed order so controls never jump under the guide.
 const entrances=[
- './forest-home-entry.js?v=20261220-health1',
+ './forest-home-entry.js?v=20261229-plaza1',
  './child-navigation.js?v=20261220-health1',
  './reading-entry.js?v=20261220-health1',
  './tone-entry.js?v=20261220-health1',
@@ -45,7 +45,7 @@ async function openPlaza(){
  }
  const slow=setTimeout(()=>offerRetry('連線較慢'),15000);
  try{
-  const main=import('./app.js?v=lesson1');
+  const main=import('./app.js?v=20261229-plaza1');
   void import('./preparation.js?v=20261220-health1').then(m=>m.bootPreparation()).catch(()=>{});
   if(document.createElement('link').relList?.supports?.('modulepreload')){
    for(const file of entrances){

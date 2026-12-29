@@ -20,7 +20,7 @@ function element(tag,text,className){
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createBattlePresentation(){
- const css=element('link');css.rel='stylesheet';css.href=new URL('./adventure-battle-presentation.css?v=20261128-spar1',import.meta.url);document.head.append(css);
+ const css=element('link');css.rel='stylesheet';css.href=new URL('./adventure-battle-presentation.css?v=20261229-recap1',import.meta.url);document.head.append(css);
  const report=element('dialog',undefined,'spar-report');
  report.setAttribute('aria-labelledby','spar-report-title');
  const curtain=element('dialog',undefined,'spar-curtain');
@@ -58,17 +58,26 @@ export function createBattlePresentation(){
  function show({before,after,result,enemy,place,keepsake,drawHero,onReturn,returnHint,outcomeTitle,earnedOnly=false,explicitContinue=false}){
   requireContinue=explicitContinue;
   const leveled=after.level>before.level;
-  const delta=(a,b)=>b>a?'　+'+(b-a):'';
+  const delta=(a,b)=>b>a?' +'+(b-a):'';
   function row(grid,icon,label,value){
-   const tile=element('div');tile.append(element('span',icon+' '+label),element('strong',value));grid.append(tile);
+   const tile=element('div');tile.append(element('span',icon+' '+label),element('strong',value));grid.append(tile);return tile;
   }
   function page(celebrating){
    report.replaceChildren();report.dataset.page=celebrating?'level':'summary';
    const article=element('article'),heading=element('h2',celebrating?'升級了！':outcomeTitle||(result.won?'切磋成功！':'切磋結束'));heading.id='spar-report-title';
-   article.append(element('small',place+' · '+enemy),heading);
+   report.dataset.outcome=celebrating?'level':result.won?'victory':'rest';
+   const banner=element('div',undefined,'spar-banner'),plate=element('div',undefined,'spar-emblem');
+   const info=element('div',undefined,'spar-title');
+   plate.setAttribute('aria-hidden','true');
+   // Study encounters have no character painter. Art loading cannot block dismissal.
+   const emblem=element('span',celebrating?'♛':result.won?'★':'☘','spar-crown');
+   if(drawHero){
+    const hero=element('canvas');hero.width=156;hero.height=156;
+    try{drawHero(hero);plate.append(hero);}catch{plate.append(emblem);}
+   }else plate.append(emblem);
+   info.append(element('small',place+' · '+enemy),heading);banner.append(plate,info);article.append(banner);
    if(celebrating){
-    const crown=element('div','✦　♛　✦','spar-crown');crown.ariaHidden='true';article.append(crown);
-    const hero=element('canvas');hero.width=156;hero.height=156;hero.ariaHidden='true';drawHero(hero);article.append(hero,element('strong','Lv.'+before.level+' → Lv.'+after.level,'spar-new-level'));
+    info.append(element('strong','Lv.'+before.level+' → Lv.'+after.level,'spar-new-level'));
    }else if(!earnedOnly||result.stars||result.xp){
     const prizes=element('div',undefined,'spar-prizes');
     prizes.append(element('b','⭐ 星幣 +'+(result.stars||0)),element('b','🌱 經驗 +'+(result.xp||0)));article.append(prizes);
@@ -76,7 +85,12 @@ export function createBattlePresentation(){
    const grid=element('div',undefined,'spar-stats');
    if(!celebrating){
     row(grid,'🌟','等級','Lv.'+after.level+delta(before.level,after.level));
-    row(grid,'🌱','經驗進度',nextXP(after.level)?after.xp+' / '+nextXP(after.level):'最高等級');
+    const max=nextXP(after.level);
+    const xp=row(grid,'🌱','經驗進度',max?after.xp+' / '+max:'最高等級');
+    xp.className='spar-progress';
+    if(max){
+     const bar=element('progress');bar.max=max;bar.value=after.xp;bar.setAttribute('aria-label','經驗進度');xp.append(bar);
+    }
     row(grid,'⭐','持有星幣',after.stars);
     row(grid,'🥄','體力',after.energy+' / 100');
    }
@@ -86,8 +100,14 @@ export function createBattlePresentation(){
    if(!celebrating&&keepsake)article.append(element('p',keepsake));
    if(returnHint)article.append(element('p',returnHint));
    const next=element('button',leveled&&!celebrating?'🌟 看升級':'繼續 →');
-   advance=()=>{if(!advance||switching)return;advance=null;if(leveled&&!celebrating){page(true);return;}void changeScene(()=>{report.close();return onReturn();});};
-   next.onclick=()=>advance?.();article.append(next);report.append(article);if(!report.open)report.showModal();next.focus({preventScroll:true});
+   const proceed=()=>{
+    if(advance!==proceed||switching||!report.open)return;
+    advance=null;next.disabled=true;
+    if(leveled&&!celebrating){page(true);return;}
+    void changeScene(()=>{report.close();return onReturn();});
+   };
+   advance=proceed;next.onclick=proceed;
+   article.append(next);report.append(article);if(!report.open)report.showModal();report.scrollTop=0;next.focus({preventScroll:true});
   }
   page(false);
  }

@@ -1,4 +1,4 @@
-import {classUrl} from './class-context.js';
+import {classUrl} from './class-context.js?v=20261023-exam1';
 // Presentation only: keep lesson nodes/listeners and the existing login guard.
 export function mountHomeDestinations(root=document){
  const home=root.querySelector('#home'),worlds=home?.querySelector('.worlds');
@@ -24,7 +24,7 @@ export function mountHomeDestinations(root=document){
  let entry=root.getElementById('forest-entry');
  if(!entry){
   entry=root.createElement('a');entry.id='forest-entry';
-  entry.href=classUrl('adventure-preview.html?v=20261220-health1');
+  entry.href=classUrl('adventure-preview.html?v=20261229-recap1');
   entry.setAttribute('aria-label','池東注音探險島，進入冒險遊戲');
   entry.textContent='🌳 池東注音探險島　進入冒險 ▶';
  }
@@ -41,6 +41,12 @@ export function mountHomeDestinations(root=document){
 }
 if(typeof document!=='undefined'){
  mountHomeDestinations();
- const app=document.getElementById('home')||document.getElementById('app');
- if(app)new MutationObserver(()=>mountHomeDestinations()).observe(app,{childList:true,subtree:true});
+ const home=document.getElementById('home'),worlds=home?.querySelector('.worlds');
+ // New lesson links and new sections are direct children. Ignore score changes,
+ // guide speech, repeated profile paints and character animation descendants.
+ if(home&&worlds){
+  const updates=new MutationObserver(()=>mountHomeDestinations());
+  updates.observe(home,{childList:true});
+  updates.observe(worlds,{childList:true});
+ }
 }

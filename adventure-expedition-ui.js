@@ -461,7 +461,7 @@ export function createExpedition(api){
     renderDialogue(panel,{name:'👑 '+z.boss,text:z.transform,actions:[ready],details:['♥ '+b.hp+'/'+enemy.hp]});fitBattle();return;
    }
    panel.insertAdjacentHTML('beforeend',`<h2>${b.phase==='attack'?(b.support?.length?'🤝 '+neighborhoods[b.support[0]].resident+'接力':'⚔ 我方攻擊'):'🛡 守住這一回合'}</h2>`);
-   if(presentation){void mixed.show(panel,[generation,z.id,b.slot,b.turn].join('-'),(correct,hint)=>resolveAnswer(b,correct,hint));fitBattle();return;}
+   if(presentation){void mixed.show(panel,[generation,z.id,b.slot,b.turn].join('-'),(correct,hint)=>resolveAnswer(b,correct,hint),undefined,()=>depart(true));fitBattle();return;}
    if(b.question?.mode==='tone'&&!b.question.sourceId)b.question=null;
    if(b.question)showQuestion(panel,b);else{const retry=button(questionFailed?'↻ 重新載入題目':'⏳ 題目準備中',()=>{questionFailed=false;void prepareQuestion();});retry.dataset.questionLoad='';retry.disabled=loading;panel.append(retry,button('↩ 先離開挑戰',()=>depart(true)));if(!questionFailed)void prepareQuestion();}fitBattle();return;
   }

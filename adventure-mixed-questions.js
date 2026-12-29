@@ -89,7 +89,16 @@ export function mixedSource(access=studentAccess(),rng=Math.random){
   const modes=preferHanzi?['reading','writing',...order.filter(m=>m!=='reading'&&m!=='writing')]:order;
   for(const mode of modes){
    if(signal.aborted||!access.current())throw Error('請重新進入挑戰。');
-   const q=await question(mode,signal);
+   let q;
+   try{q=await question(mode,signal);}
+   catch(error){
+    // One temporarily unreachable school subject must not strand a battle.
+    // Only use the existing listening pool under the active class configuration.
+    // Never substitute a default demo question or hide a cancelled/expired session.
+    if(signal.aborted||!access.current()||!error?.temporaryBank||mode==='single')throw error;
+    q=await question('single',signal);
+    if(!q)throw error;
+   }
    if(signal.aborted||!access.current())throw Error('請重新進入挑戰。');
    if(q)return q;
   }

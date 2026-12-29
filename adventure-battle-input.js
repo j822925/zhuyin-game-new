@@ -1,3 +1,4 @@
+import {forestMusic} from './adventure-music.js';
 import {createHandwriting} from './hanzi-handwriting.js';
 import {readGameJson,createPromptPlayer} from './game-requests.js?v=20261220-health1';
 import {gradeReading} from './hanzi-bank.js';
@@ -33,14 +34,35 @@ export function mountLearningInput(r,q,onAnswer,current){
  let board=null,audio=null,player=null,soundGeneration=0;
  const alive=()=>!signal.aborted&&current()&&r.controls.isConnected;
  function answer(ok,hint){if(alive())onAnswer(ok,hint);}
- function dispose(){controller.abort();board?.destroy();soundGeneration++;player?.stop();if(audio)audio.onerror=null;}
+ let releaseSound,watchdog;
+ function release(){
+  clearTimeout(watchdog);
+  if(audio)audio.onerror=audio.onended=audio.onpause=null;
+  releaseSound?.();releaseSound=null;
+ }
+ function dispose(){controller.abort();board?.destroy();soundGeneration++;player?.stop();release();}
  function listen(src,message){
   if(!alive())return;
-  const generation=++soundGeneration;
-  const failed=()=>{if(alive()&&generation===soundGeneration)r.note.textContent=message;};
-  if(!audio){audio=new Audio(src);player=createPromptPlayer(audio);}
-  audio.onerror=failed;
-  void player.play().catch(failed);
+  // Acquire before releasing the previous hold. A rapid replay should not
+  // briefly unmute the music or leave it paused if play() never resolves.
+  const generation=++soundGeneration,releaseNew=forestMusic.hold();
+  release();releaseSound=releaseNew;
+  const finish=()=>{if(generation===soundGeneration)release();};
+  const failed=()=>{
+   if(generation!==soundGeneration)return;
+   finish();
+   if(alive())r.note.textContent=message;
+  };
+  try{
+   if(!audio){audio=new Audio(src);player=createPromptPlayer(audio);}
+   if(r.note.textContent===message)r.note.textContent=q.hint?'提示：'+q.hint:'';
+   audio.onerror=failed;
+   audio.onended=finish;
+   // A queued pause from the previous replay can arrive after the next play.
+   audio.onpause=()=>{if(audio.paused)finish();};
+   watchdog=setTimeout(()=>{if(generation===soundGeneration){player.stop();failed();}},16000);
+   void player.play().then(playing=>{if(!playing)finish();},failed);
+  }catch{failed();}
  }
  function listenToCharacter(){
   // A device voice may choose a different reading for the same character.
