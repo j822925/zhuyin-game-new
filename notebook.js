@@ -1,3 +1,4 @@
+import {createReviewJournal} from './notebook-pending.js?v=20261229-classfix2';
 import {createNotebookSections} from './notebook-sections.js?v=20261220-health1';
 import {createPromptPlayer,withDeadline} from './game-requests.js?v=20261220-health1';
 import {renderHanziNotebook} from './hanzi-hub.js?v=20261220-health1';
@@ -8,7 +9,7 @@ import {createApiClient} from './api-client.js?v=20261220-health1';
 import {createStudentAuth} from './student-auth.js?v=20261220-health1';
 import {classStorageKey,classUrl} from './class-context.js?v=20261023-exam1';
 import {createToneInput} from './exam-tone-input.js?v=20261023-exam1';
-import {readingNotebookLaunchPlan} from './notebook-launch.js?v=20261220-health1';
+import {readingNotebookLaunchPlan} from './notebook-launch.js?v=20261229-classfix2';
 const $=id=>document.getElementById(id),client=createApiClient('https://zhuyin-api.j822925.workers.dev/api',{timeoutMs:15000}),readingPage=document.body.classList.contains('reading-page');
 const names={single:'👂 聽音辨識',spelling:'🧩 拼音工坊',tone:'🎭 聲調劇場',reading:'🎙️ 朗讀錯題本'};
 let config=null,seat='',question=null,selection={},heard=false,busy=false,pending=null,after='',afterMode='',mode=readingPage?'reading':'all',readingInput=null,view=0,audioEpoch=0;
@@ -35,17 +36,51 @@ const sections=createNotebookSections({
 const toneInput=createToneInput($('tone-input'),()=>enable());
 const messages={authentication_required:'請再輸入密碼，就能接著複習。',review_changed:'這題有新的錯題紀錄，請按重新連線。',review_unavailable:'這題已更新，請按重新連線。'};
 const pendingKey=()=>classStorageKey('notebook-pending-v1:'+seat);
-function savePending(){try{if(pending)localStorage.setItem(pendingKey(),JSON.stringify(pending));else localStorage.removeItem(pendingKey());}catch{}}
-function restorePending(){try{const p=JSON.parse(localStorage.getItem(pendingKey()));if(p?.kind==='notebook-answer'&&['single','spelling','tone','reading'].includes(p.mode)&&Number.isInteger(p.revision)&&typeof p.target==='string'&&typeof p.answer==='string')pending=p;}catch{}}
+let journal,pendingStored=true;
+const inMemory=new Map();
+function savePending(){
+ if(pending){
+  pendingStored=journal.append(pending);
+  if(!pendingStored)inMemory.set(seat,pending);
+ }else{
+  journal?.confirm();inMemory.delete(seat);pendingStored=true;
+ }
+}
+function restorePending(){
+ let storage;
+ try{storage=localStorage;}catch{}
+ journal=createReviewJournal(storage,pendingKey(),readingPage);
+ pending=inMemory.get(seat)||journal.restore();
+ pendingStored=!inMemory.has(seat);
+}
 async function request(d){const out=await withDeadline(()=>auth.request({...d,seat,notebookVersion:2}),16000);if(out.error)throw Error(out.error);return out;}
 function stopAudio(){audioEpoch++;promptPlayer.stop();audio.removeAttribute('src');audio.load();}
 function enable(){
  const ready=heard&&!busy&&!pending&&!!question;
  const complete=question?.mode==='single'?selection.answer!==undefined:question?.mode==='tone'?toneInput.complete():selection.initial!==undefined&&selection.final!==undefined;
  $('submit').disabled=!ready||!complete;document.querySelectorAll('[data-choice],.spelling-head button').forEach(b=>b.disabled=!ready);toneInput.setEnabled(ready);readingInput?.setEnabled(!document.hidden&&!busy&&!pending&&!!question&&question.mode==='reading'&&!$('practice').hidden);
- $('start').disabled=busy||!config;$('next').disabled=busy;$('listen').disabled=busy||!!pending;$('replay').disabled=busy;$('account').disabled=busy||!!pending;$('seat').disabled=busy||!!pending;document.querySelectorAll('[data-mode]').forEach(b=>{b.disabled=busy||!!pending;b.setAttribute('aria-pressed',String(b.dataset.mode===mode));});
+ $('start').disabled=busy||!config;$('next').disabled=busy;$('listen').disabled=busy||!!pending;$('replay').disabled=busy;$('account').disabled=busy;$('seat').disabled=busy;document.querySelectorAll('[data-mode]').forEach(b=>{b.disabled=busy||!!pending;b.setAttribute('aria-pressed',String(b.dataset.mode===mode));});
 }
-async function run(fn){if(busy)return;busy=true;$('home-message').dataset.error='false';$('home-message').textContent='';enable();try{await fn();$('retry').hidden=true;}catch(e){$('home-message').dataset.error='true';$('home-message').textContent=messages[e.message]||'還沒連上網路，請按重新連線。';$('retry').hidden=false;if(['review_changed','review_unavailable'].includes(e.message)){pending=null;savePending();}}finally{busy=false;enable();}}
+async function run(fn){
+ if(busy)return;
+ busy=true;$('home-message').dataset.error='false';$('home-message').textContent='';enable();
+ try{
+  await fn();
+  if(pending)throw Error('authentication_required');
+  $('retry').hidden=true;
+ }catch(e){
+  const invalid=['review_changed','review_unavailable','invalid_review'].includes(e.message);
+  if(invalid){
+   pending=null;savePending();view++;stopAudio();readingInput?.cancel();
+   question=null;selection={};heard=false;
+   $('practice').hidden=$('feedback').hidden=true;after='';afterMode='';
+  }
+  $('home-message').dataset.error='true';
+  $('home-message').textContent=pending&&!pendingStored?'這次答案還沒保存，請保持頁面開啟。':messages[e.message]||
+   (invalid?'題目已更新，請重新讀題。':'還沒連上網路，請按重新連線。');
+  $('retry').hidden=false;
+ }finally{busy=false;enable();}
+}
 async function play(){
  if(document.hidden||!audio.getAttribute('src'))return;
  const epoch=++audioEpoch;
@@ -64,6 +99,8 @@ async function loadQuestion(){
  sections.show(mode,seat,empty=>{if(render===view&&noAudioQuestions)$('empty').hidden=!empty;});
  if(mode==='hanzi'||mode==='arithmetic')return;
  const out=await request({kind:'notebook-list',mode,after,afterMode});if(render!==view)return;
+ if(!Number.isSafeInteger(out.count)||out.count<0||(!out.question&&out.count!==0)||
+  (out.question&&(readingPage?out.question.mode!=='reading':!['single','spelling','tone'].includes(out.question.mode))))throw Error('invalid_response');
  question=out.question;
  if(!question){noAudioQuestions=true;$('empty').hidden=!sections.empty();return;}
  $('practice').hidden=false;
@@ -73,21 +110,44 @@ async function loadQuestion(){
  else if(question.mode==='spelling'){for(const kind of ['initial','final']){$(kind+'-slot').textContent=kind==='initial'?'選聲符':'選韻符';options(kind+'-choices',question.choices[kind],kind);}part('initial');$('tone').textContent=question.toneMark;$('tone').parentElement.dataset.neutral=String(question.toneMark==='˙');}
  else if(question.mode==='tone')toneInput.show(question.text);
  else{
-  if(!readingInput){const {createReadingExamInput}=await import('./exam-reading-input.js?v=20261220-health1');if(render!==view)return;readingInput=createReadingExamInput($('reading-input'),answer=>submit(answer));}
+  if(!readingInput){
+   try{
+    const {createReadingExamInput}=await import('./exam-reading-input.js?v=20261229-classfix3');
+    if(render!==view)return;
+    readingInput=createReadingExamInput($('reading-input'),answer=>submit(answer));
+   }catch(error){
+    if(render!==view)return;
+    question=null;$('practice').hidden=true;
+    throw error;
+   }
+  }
   readingInput.show(question);heard=true;return;
  }
  audio.src=audioSource(question.audio);enable();await play();
 }
-async function sendPending(){const sent={...pending};const out=await request(sent);pending=null;savePending();after=sent.target;afterMode=sent.mode;stopAudio();readingInput?.cancel();question=null;$('practice').hidden=true;$('feedback').hidden=false;$('feedback-icon').textContent=out.correct?'🌟':'🌱';$('feedback-title').textContent=out.correct?'答對了！這題畢業囉！':'再練一次就更熟悉！';$('correct-answer').textContent=out.answer;$('replay').hidden=!out.audio;if(out.audio){audio.src=audioSource(out.audio);if(!out.correct)await play();}}
+async function sendPending(){if(!pending||auth.currentSeat()!==seat)throw Error('authentication_required');
+ const sent={...pending},owner=seat;const out=await request(sent);
+ if(seat!==owner||auth.currentSeat()!==owner)throw Error('authentication_required');
+ if(out.saved!==true||typeof out.correct!=='boolean'||typeof out.answer!=='string')throw Error('invalid_response');
+ pending=null;savePending();after=sent.target;afterMode=sent.mode;stopAudio();readingInput?.cancel();question=null;$('practice').hidden=true;$('feedback').hidden=false;$('feedback-icon').textContent=out.correct?'🌟':'🌱';$('feedback-title').textContent=out.correct?'答對了！這題畢業囉！':'再練一次就更熟悉！';$('correct-answer').textContent=out.answer;$('replay').hidden=!out.audio;if(out.audio){audio.src=audioSource(out.audio);if(!out.correct)await play();}}
 function submit(answer){if(busy||pending||!question)return;stopAudio();readingInput?.cancel();pending={kind:'notebook-answer',mode:question.mode,target:question.target,revision:question.revision,answer};savePending();run(sendPending);}
 async function open(){const selected=$('seat').value;if(!selected)return;if(seat!==selected){auth.forgetAll();after='';afterMode='';pending=null;}seat=selected;if(!await auth.ensure(seat))return;auth.setPrimary(seat);$('account').textContent=seat+' · 換人';$('account').hidden=false;$('login-area').hidden=true;restorePending();if(pending)await sendPending();else await loadQuestion();}
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{if(busy||pending)return;mode=b.dataset.mode;after='';afterMode='';enable();if(seat&&$('login-area').hidden)run(loadQuestion);};
-$('account').onclick=()=>{view++;stopAudio();readingInput?.cancel();question=null;$('login-area').hidden=false;$('practice').hidden=$('feedback').hidden=$('empty').hidden=true;sections.clear();enable();};
+$('account').onclick=()=>{
+ if(busy)return;
+ view++;stopAudio();readingInput?.cancel();sections.clear();
+ auth.forgetAll();seat='';journal=null;pending=null;pendingStored=true;
+ question=null;selection={};heard=false;after='';afterMode='';
+ $('seat').value='';$('account').hidden=true;$('account').textContent='';
+ $('home-message').textContent='';$('retry').hidden=true;$('login-area').hidden=false;
+ $('practice').hidden=$('feedback').hidden=$('empty').hidden=true;enable();
+};
 $('start').onclick=()=>run(open);$('listen').onclick=$('replay').onclick=play;$('next').onclick=()=>run(loadQuestion);$('initial-slot').onclick=()=>part('initial');$('final-slot').onclick=()=>part('final');
 $('submit').onclick=()=>{if(!$('submit').disabled)submit(question.mode==='single'?selection.answer:question.mode==='tone'?toneInput.value():selection.initial+selection.final);};
-$('retry').onclick=()=>run(async()=>{if(!config){await start();return;}if(!seat){await open();return;}if(!await auth.ensure(seat))return;auth.setPrimary(seat);if(pending)await sendPending();else await loadQuestion();});
+$('retry').onclick=()=>run(async()=>{if(!config){await start();return;}if(!seat||!$('login-area').hidden){await open();return;}if(!await auth.ensure(seat))throw Error('authentication_required');auth.setPrimary(seat);if(pending)await sendPending();else await loadQuestion();});
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 window.addEventListener('pagehide',()=>{stopAudio();readingInput?.cancel();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){audioEpoch++;promptPlayer.stop();readingInput?.cancel();}else if(question?.mode==='reading'&&!pending&&!busy){readingInput?.show(question);enable();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){audioEpoch++;promptPlayer.stop();readingInput?.cancel();}else if(question?.mode==='reading'&&!pending&&!busy){readingInput?.show(question);enable();}else if(!heard&&question&&!pending&&!busy){$('audio-status').textContent='請點喇叭再聽一次';}});
 if(!readingPage&&['arithmetic','hanzi'].includes(new URLSearchParams(location.search).get('mode')))mode=new URLSearchParams(location.search).get('mode');
 const plan=readingNotebookLaunchPlan(location.href);$('home').href=classUrl('./');document.querySelector('#empty a').href=classUrl('./');
 if(readingPage)document.querySelector('nav a').href=classUrl('notebook.html');

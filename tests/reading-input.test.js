@@ -137,3 +137,19 @@ test('unavailable speech constructor allows an immediate retry without an answer
  assert.equal(speech.start(),true);speech.cancel();
  assert.equal(answered,0);assert.deepEqual(errors,['audio-capture']);
 });
+
+test('denied native recognition can retry with no grade or dangling timers',()=>{
+ let current,denied=true,reason;
+ class Denied{
+  constructor(){current=this;}
+  start(){if(denied)throw Object.assign(Error(),{name:'NotAllowedError'});this.onaudiostart();}
+  abort(){}
+ }
+ const answers=[];
+ const speech=createReadingSpeech({Recognition:Denied,onResult:t=>answers.push(t),onError:code=>{reason=code;},onState:()=>{}});
+ assert.equal(speech.start(),false);assert.equal(reason,'not-allowed');assert.equal(speech.busy,false);
+ denied=false;assert.equal(speech.start(),true);
+ current.onerror({error:'service-not-allowed'});assert.equal(reason,'service-not-allowed');
+ assert.deepEqual(answers,[]);assert.equal(speech.busy,false);
+ speech.start();transcript(current,'小白兔');current.onend();assert.deepEqual(answers,['小白兔']);
+});

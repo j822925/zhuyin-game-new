@@ -47,3 +47,21 @@ test('switching active native capture to keyboard cancels it and ignores stale r
   const kr=root.querySelector('[data-keyboard-root]');kr.querySelector('[data-keyboard-field]').children[0].value='離子';kr.querySelector('[data-keyboard-submit]').onclick();assert.deepEqual(answers,['yes']);
  }finally{ui?.cancel();globalThis.document=prevDoc;}
 });
+
+test('speech-service denial in a quiz offers alternative input and does not answer',()=>{
+ const prevDoc=globalThis.document;globalThis.document={createElement:element};const root=element(),answers=[];let ui;
+ class Recognition{start(){this.onerror({error:'service-not-allowed'});}abort(){}}
+ try{
+  ui=createReadingExamInput(root,value=>answers.push(value),{Recognition,apple:true});
+  ui.show(READING_WORDS.find(w=>w.word==='梨子'));ui.setEnabled(true);
+  const mode=root.querySelector('[data-input-mode]');mode.value='speech';mode.onchange();
+  root.querySelector('button').onclick();
+  assert.match(root.querySelector('[role=status]').textContent,/鍵盤聽寫.*不計分/);assert.deepEqual(answers,[]);
+  assert.equal(root.querySelector('button').disabled,false);
+  mode.value='keyboard';mode.onchange();
+  const kr=root.querySelector('[data-keyboard-root]');
+  assert.equal(kr.hidden,false);
+  kr.querySelector('[data-keyboard-field]').children[0].value='梨子';
+  kr.querySelector('[data-keyboard-submit]').onclick();assert.deepEqual(answers,['yes']);
+ }finally{ui?.cancel();globalThis.document=prevDoc;}
+});

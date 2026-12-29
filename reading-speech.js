@@ -4,6 +4,15 @@ export function supportsReadingAudioTrack({userAgent='',platform='',maxTouchPoin
  if(/Android|iPhone|iPad|iPod/.test(userAgent)||(platform==='MacIntel'&&maxTouchPoints>1))return false;
  return Number(userAgent.match(/(?:Chrome|Chromium)\/(\d+)/)?.[1]||0)>=135;
 }
+// Keep recovery advice identical for practice, quizzes and the reading notebook.
+// The browser may deny speech recognition even when microphone access works.
+export function readingInputHelp(code){
+ if(['not-allowed','service-not-allowed','permission-denied'].includes(code))
+  return '收音或語音辨識未開放。可以改用「鍵盤聽寫」，或請大人檢查權限。這次不計分。';
+ if(['audio-capture','device-missing','mic-not-ready'].includes(code))
+  return '還沒收到聲音。請檢查麥克風再錄一次，也可以改用「鍵盤聽寫」。這次不計分。';
+ return '';
+}
 // One recognition instance per press; stale callbacks can never answer a new item.
 export function createReadingSpeech({Recognition,onState,onResult,onError,getAudioStream,continuous=false,finalGraceMs=0,stopDelayMs=0,onInput=()=>{},setTimer=setTimeout,clearTimer=clearTimeout}){
  let active=null;
@@ -55,7 +64,7 @@ export function createReadingSpeech({Recognition,onState,onResult,onError,getAud
    return true;
   }
   // Safari requires this native start to stay synchronous with the user's tap.
-  try{onInput('瀏覽器預設麥克風');recognition.start();}catch{fail('audio-capture');return false;}return true;
+  try{onInput('瀏覽器預設麥克風');recognition.start();}catch(e){fail(e?.name==='NotAllowedError'?'not-allowed':'audio-capture');return false;}return true;
  }
  function release(){const run=active;if(!run||run.released)return;
   // Opt-in native single-utterance mode lets the service end naturally. Neither

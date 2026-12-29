@@ -9,7 +9,7 @@ import {readingPool,readingLessonDeck,readingTaughtSymbols} from './reading-less
 import './asset-cache.js?v=20261220-health1';
 import {readingStars,readingAttemptDecision,READING_WORDS} from './reading-core.js?v=20261024-retire1';
 import {dailyAwardMessage} from './learning-rewards.js?v=20261007-ipad1';
-import {createReadingSpeech,supportsReadingAudioTrack} from './reading-speech.js?v=20261220-health1';
+import {createReadingSpeech,readingInputHelp,supportsReadingAudioTrack} from './reading-speech.js?v=20261229-classfix3';
 import {readSpeechAutoFinish,saveSpeechAutoFinish,speechDiagnostic,readReadingInputMode,saveReadingInputMode} from './reading-speech-mode.js?v=20261030-keyboard1';
 import {createKeyboardReadingInput} from './reading-keyboard-input.js?v=20261030-keyboard1';
 import {mountDictationTrial} from './reading-dictation-trial.js?v=20261029-dictation1';
@@ -53,10 +53,8 @@ for(const link of document.querySelectorAll('[data-reading-browser]'))link.href=
 $('standalone-help').hidden=true;
 $('desktop-return').hidden=appleMobile;
 const errors={
- 'not-allowed':'請允許這個網站使用麥克風與語音辨識，再試一次。',
  'no-result':'瀏覽器尚未回傳辨識文字，這次不計分，請再試一次。',
  'aborted':'辨識中止，這題不計分。請找老師查看「給大人」。',
- 'permission-denied':'請允許這個網站使用麥克風，再點一下錄音。',
  'permission-timeout':'等待麥克風權限逾時，這次不計分，請再試一次。',
  'record-error':'麥克風未能錄音，請檢查權限或選擇的麥克風。這次不計分。',
  'record-timeout':'錄音沒有完成，這次不計分，請重新錄音。',
@@ -80,7 +78,7 @@ const speechOptions={
   if(autoFinish&&['listening','hearing'].includes(state))$('speech-status').textContent='🗣️ 讀完整個詞語，停一下';
  },
  onResult:answer,
- onError(code,details){$('speech-status').textContent=errors[code]||'這次無法完成辨識，不計分，請重新錄音。';$('speech-help').hidden=false;$('speech-diagnostic').textContent=speechDiagnostic(code,details);}
+ onError(code,details){$('speech-status').textContent=readingInputHelp(code)||errors[code]||'這次無法完成辨識，不計分，請重新錄音。';$('speech-help').hidden=false;$('speech-diagnostic').textContent=speechDiagnostic(code,details);}
 };
 const speech=supported?createReadingSpeech({...speechOptions,Recognition,continuous:appleMobile,finalGraceMs:appleMobile?1200:0,stopDelayMs:appleMobile?350:0,getAudioStream:sharedMicrophone?deviceId=>navigator.mediaDevices.getUserMedia({audio:deviceId?{deviceId:{exact:deviceId}}:true}):undefined}):null;
 function press(){if(inputMode==='keyboard'||locked||micBusy||$('play').hidden||!speech)return;clearClip();speech.start({deviceId:allowMicCheck?$('mic-device').value:'',autoFinish});}

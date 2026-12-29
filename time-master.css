@@ -93,3 +93,8 @@ article canvas{width:98px;height:auto}article del{display:block;color:#a9391c}ar
 @media(max-height:535px) and (orientation:landscape){
  #result #mascot{height:65px}#result #score,#result #award{margin:4px auto 9px}#result #award{padding:4px 10px}
 }
+
+#pending-entry,#pending-result {color:#7c4212}
+#pending-entry {display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:center;margin:6px auto}
+#claim {margin:0 0 12px 6px}
+#claim,#retry-entry {background:#ffecb8;min-height:44px;padding:6px 12px;font-size:17px}

@@ -1,3 +1,4 @@
+import {mountScratch} from './arithmetic-scratch.js?v=20261229-classfix3';
 import {readGameJson} from './game-requests.js?v=20261220-health1';
 import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {showRoundOutcome} from './round-outcome.js?v=20261127-defeat1';
@@ -22,7 +23,7 @@ const farm=createFarmLessonLink({family:'arithmetic',demo,getSession,excluded:()
 const opponent=createOpponent();$('opponent-slot').append(opponent);const battle=createBattle(opponent,()=>$('hero'));
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 const button=(text,fn,cls)=>{const b=el('button',text,cls);b.onclick=()=>guard(fn);return b;};
-function show(name){battle.reset();screen=name;farm.show(name);for(const id of ['entry','play','result'])$(id).hidden=id!==name;$('error').textContent='';window.scrollTo(0,0);}
+function show(name){scratch.stop();battle.reset();screen=name;farm.show(name);for(const id of ['entry','play','result'])$(id).hidden=id!==name;$('error').textContent='';window.scrollTo(0,0);}
 function stillHere(){
  if(initialOwner===owner())return true;
  $('error').textContent=errorText(Error('authentication_required'));return false;
@@ -81,7 +82,7 @@ async function continueStart(){
 }
 function q(){return run.questions[index];}
 function refreshBattle(){const correct=rows.filter(r=>r.first===answer(run.questions.find(q=>q.id===r.questionId))).length,wrong=rows.length-correct;updateOpponent(opponent,MONSTERS[0],run.questions.length,correct,{requiredLevels:[]});opponent.querySelector('.opponent-remaining').textContent='答對 '+correct+'／'+run.questions.length+' 題';$('hero-hp').max=run.questions.length;$('hero-hp').value=run.questions.length-wrong;}
-function clearScratch(){const c=$('scratch');c.getContext('2d').clearRect(0,0,c.width,c.height);}
+function clearScratch(){scratch.clear();}
 function drawQuestion(restored=false){show('play');$('play-label').textContent=(run.kind==='exam'?'小考・':run.taskId?'作業・':'')+configLabel(run.config);$('counter').textContent=(index+1)+' / '+run.questions.length;$('progress').max=run.questions.length;$('progress').value=index;$('equation').textContent=equation(q());$('equation').parentElement.dataset.digits=String(run.config.max).length;$('hint-button').hidden=run.kind==='exam';$('scratch-panel').hidden=run.config.max<99;$('scratch-panel').open=false;clearScratch();$('scratch-equation').textContent=String(q().a).padStart(5)+'\n'+(q().op==='add'?'+':'−')+String(q().b).padStart(4)+'\n─────';
  if(!restored){input='';first=null;hintUsed=false;tries=0;done=false;secondsAt=Date.now();}$('feedback').textContent=done?'這一題完成了！':first!==null?'再試一次，慢慢想。':'';$('hint-panel').hidden=!hintUsed;if(hintUsed)drawHint();refreshBattle();updateInput();persist();}
 function updateInput(){if(!$('submit'))return;$('answer').textContent=input||'?';$('submit').hidden=done;$('next').hidden=!done;$('next').textContent=run&&index===run.questions.length-1?'完成探險 →':'下一題 →';$('submit').disabled=busy||!input;for(const b of $('keypad').querySelectorAll('button'))b.disabled=done||busy;
@@ -102,7 +103,27 @@ function submit(){if(screen!=='play'||done||!input||busy||!stillHere())return;co
 function drawHint(){$('hint-text').textContent=hint(q());$('hint-visual').replaceChildren();if(Math.max(q().a,q().b,answer(q()))<=18){const count=q().op==='add'?q().a+q().b:q().a;for(let i=0;i<count;i++)$('hint-visual').append(el('span','', 'dot'+(q().op==='add'&&i>=q().a?' second':q().op==='sub'&&i>=q().a-q().b?' removed':'')));}}
 function showHint(){if(busy||!stillHere()||run.kind==='exam')return;hintUsed=true;drawHint();$('hint-panel').hidden=false;if(first!==null)record(rows.find(a=>a.questionId===q().id)?.final??first);persist();}
 async function next(){if(!done)return;if(index+1<run.questions.length){index++;drawQuestion();}else{persist();const provisional=grade(run.questions,rows,{exam:run.kind==='exam'});renderResult({...run,result:provisional.result,answers:provisional.rows},false);await save();}}
-function renderResult(r,savedResult=true){show('result');const v=r.result;showRoundOutcome($('result'),v.correct,v.total,r.id,$('hero').querySelector('[data-rig]')?.dataset.rig,opponent.dataset.monster);$('result-score').textContent=v.correct+' / '+v.total+' 題';$('reward-status').textContent=savedResult?(v.stars?'⭐ '+(demo?'試玩':'全對！')+'獲得 '+v.stars+' 顆星'+(v.dailyReward?.capped?'（今天已達 150 星）':''):v.dailyReward?.capped?'今天已達 150 星，這回合仍有保存成績。':''):'';$('result-detail').textContent='第一次答對 '+v.correct+' 題・獨立答對 '+v.independent+' 題\n使用提示 '+v.assisted+' 題・訂正成功 '+v.corrected+' 題';$('save-status').textContent=savedResult?(demo?'試玩紀錄已儲存在這台裝置。':'學習紀錄已儲存。'):'正在儲存，請保持畫面開啟…';$('retry-save').hidden=savedResult;$('finish').disabled=!savedResult;$('result-rows').replaceChildren();for(const a of r.answers){const row=el('div',undefined,'result-row');row.append(el('b',a.firstCorrect?'✓':'↻'),el('span',equation(a.question)+'＝'+answer(a.question)),el('span','第一次：'+a.first+(a.hintUsed?'・有提示':'')+(a.corrected?'・已訂正':'')));$('result-rows').append(row);}if(savedResult)farm.complete(r);if(demo&&savedResult&&r.kind!=='exam'&&v.total&&r.answers.length>=v.total)document.dispatchEvent(new CustomEvent('guide-practice-complete',{detail:{stage:'arithmetic',round:r.id,rows:r.answers.map(a=>({firstCorrect:a.firstCorrect})),stars:v.stars}}));}
+function setResultButtons(r,confirmed){
+ const from=params.get('from');
+ const again=$('math-again');
+ const quiz=from==='exams'||r.kind==='exam';
+ const practice=confirmed&&!quiz&&!r.taskId&&!params.has('review')&&!params.has('task')&&!from&&
+  !document.body.dataset.guideStage&&[5,10,20].includes(r.questions.length);
+ $('finish').textContent=from==='exams'?'回小考':from==='daily'?'回每日任務':from==='notebook'?'回錯題本':'選難度';
+ $('finish').classList.toggle('primary',!practice||!again);
+ if(again)again.hidden=!practice;
+}
+async function replayPractice(){
+ if(screen!=='result'||!resultSaved||$('math-again')?.hidden!==false)return;
+ level=run.config.max;
+ for(const key of ['operation','skill','count'])$(key).value=String(run.config[key]);
+ show('entry');drawLevels();showResume();
+ await start();
+}
+function renderResult(r,savedResult=true){show('result');setResultButtons(r,savedResult);const v=r.result;showRoundOutcome($('result'),v.correct,v.total,r.id,$('hero').querySelector('[data-rig]')?.dataset.rig,opponent.dataset.monster);
+ const replay=$('result').querySelector('.round-outcome-replay');
+ if(replay)replay.textContent='↻ 重播動畫';
+ $('result-score').textContent=v.correct+' / '+v.total+' 題';$('reward-status').textContent=savedResult?(v.stars?'⭐ '+(demo?'試玩':v.total>0&&v.correct===v.total?'全對！':'')+'獲得 '+v.stars+' 顆星'+(v.dailyReward?.capped?'（今天已達 150 星）':''):v.dailyReward?.capped?'今天已達 150 星，這回合仍有保存成績。':''):'';$('result-detail').textContent='第一次答對 '+v.correct+' 題・獨立答對 '+v.independent+' 題\n使用提示 '+v.assisted+' 題・訂正成功 '+v.corrected+' 題';$('save-status').textContent=savedResult?(demo?'試玩紀錄已儲存在這台裝置。':'學習紀錄已儲存。'):'正在儲存，請保持畫面開啟…';$('retry-save').hidden=savedResult;$('finish').disabled=!savedResult;$('result-rows').replaceChildren();for(const a of r.answers){const row=el('div',undefined,'result-row');row.append(el('b',a.firstCorrect?'✓':'↻'),el('span',equation(a.question)+'＝'+answer(a.question)),el('span','第一次：'+a.first+(a.hintUsed?'・有提示':'')+(a.corrected?'・已訂正':'')));$('result-rows').append(row);}if(savedResult)farm.complete(r);if(demo&&savedResult&&r.kind!=='exam'&&v.total&&r.answers.length>=v.total)document.dispatchEvent(new CustomEvent('guide-practice-complete',{detail:{stage:'arithmetic',round:r.id,rows:r.answers.map(a=>({firstCorrect:a.firstCorrect})),stars:v.stars}}));}
 function showHeld(){
  $('save-status').textContent='這次作答未送出。可以先練習其他題目，等老師開放後再試。';
  $('retry-save').hidden=false;$('finish').disabled=false;
@@ -142,9 +163,10 @@ async function resume(v=saved.read()||saved.held()[0]){
  }else drawQuestion(true);
 }
 function back(){if(busy)return;if(params.get('from')==='daily'){location.href=classUrl('daily.html');return;}if(params.get('from')==='exams'||params.get('from')==='notebook'){location.href=classUrl(params.get('from')==='exams'?'exam.html':'notebook.html?mode=arithmetic');return;}if(screen==='entry')location.href=classUrl('./');else guard(enter);}
+if($('math-again'))$('math-again').onclick=()=>guard(replayPractice);
 $('start').onclick=()=>guard(()=>start());$('resume').onclick=()=>guard(resume);$('back').onclick=back;$('finish').onclick=back;$('submit').onclick=submit;$('next').onclick=()=>guard(next);$('hint-button').onclick=showHint;$('retry-save').onclick=()=>guard(save);$('clear-scratch').onclick=clearScratch;
 window.addEventListener('keydown',e=>{if(screen!=='play'||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(/^\d$/.test(e.key)){e.preventDefault();key(e.key);}else if(e.key==='Backspace'){e.preventDefault();key('backspace');}else if(e.key==='Enter'&&!busy){e.preventDefault();done?guard(next):submit();}});
-let drawing=false;const canvas=$('scratch'),ctx=canvas.getContext('2d');const point=e=>{const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height];};canvas.onpointerdown=e=>{drawing=true;canvas.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo(...point(e));};canvas.onpointermove=e=>{if(!drawing)return;ctx.lineWidth=3;ctx.lineCap='round';ctx.strokeStyle='#294d41';ctx.lineTo(...point(e));ctx.stroke();};canvas.onpointerup=canvas.onpointercancel=()=>drawing=false;
+const scratch=mountScratch($('scratch'),$('scratch-panel'));
 async function boot(){
  farm.mount();
  $('home-link').href=classUrl('./');$('demo-note').hidden=!demo;

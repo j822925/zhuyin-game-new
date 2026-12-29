@@ -4,3 +4,133 @@
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}}
 
 .battle-stage .opponent-caption,.battle-stage .fighter-name{display:block!important;font-size:18px;font-weight:800;line-height:1.45;text-align:center;color:var(--ink);margin:4px 0 0;min-height:27px;overflow-wrap:anywhere}.battle-stage .opponent-hp,#hero-hp{margin-top:7px}@media(max-width:600px){.battle-stage .opponent-caption,.battle-stage .fighter-name{font-size:15px;min-height:23px}}
+
+/* Let the student keep the number pad in reach while using the scratch area. */
+.math-side{min-width:0;display:flex;flex-direction:column;gap:10px}
+.math-side .battle-panel{flex:1}
+.math-side #hint-panel,.math-side #scratch-panel{margin:0}
+.math-side #scratch-panel{background:#fffefb;border:1px solid var(--line);border-radius:18px}
+.math-side #scratch-panel summary{padding:12px 18px;min-height:46px;cursor:pointer}
+.math-side #scratch-panel[open]{padding:0 12px 10px}
+.math-side #scratch-panel[open] summary{padding-inline:6px}
+.math-side .scratch-heading{margin:0 0 6px}
+.math-side .scratch-heading span{font-size:20px;line-height:1.08}
+.math-side .battle-panel{
+ background:linear-gradient(to top,rgba(253,251,239,.97),rgba(253,251,239,.65) 13%,transparent 33%),url('./assets/clock-meadow-v1.webp') center 62%/cover,#eaf0df;
+}
+.math-side .opponent-caption,.math-side .fighter-name{text-shadow:0 1px 3px #fff,0 0 5px #fff,0 0 6px #fff}
+.math-side .battle-stage{align-self:flex-end}
+.math-side .opponent-hp,.math-side #hero-hp{border-radius:5px;box-shadow:0 0 0 2px #fff}
+#result-detail{white-space:pre-line}
+#result p:empty{display:none}
+@media(max-width:900px) and (min-height:880px),(max-width:699px){
+ .math-side{display:contents}
+ .math-side #hint-panel,.math-side #scratch-panel{grid-row:auto}
+}
+@media(min-width:700px) and (max-height:879px){
+ .shell{padding:0 clamp(14px,2vw,24px) 8px}
+ header{height:60px}
+ .back-button{min-height:44px;padding:2px 14px 2px 5px}
+ .back-button img{width:36px;height:36px}
+ .notice{margin-top:5px;padding:5px 12px}
+ #entry{position:relative}
+ .game-title{font-size:clamp(32px,5.7vh,44px);line-height:1.4;margin:16px 0 20px}
+ #entry #split-open{position:absolute;right:0;top:-4px;margin:0;padding:7px 16px;font-size:18px}
+ .level-card{min-height:108px;padding:clamp(12px,2.6vh,24px) 6px}
+ .option-row{margin:clamp(12px,2.6vh,24px) 0}
+ .option-row label{gap:5px}
+ .option-row select{padding:11px 12px}
+ .start{min-height:58px;padding:9px 12px}
+ .play-heading{margin:7px 0}
+ #counter{padding:5px 12px}
+ .play-heading h1{font-size:clamp(20px,2.3vw,25px)}
+ .arena{margin-top:10px;gap:14px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+ .question-panel{padding:clamp(9px,2vh,20px) clamp(9px,1.4vw,20px);align-self:start}
+ .equation{font-size:clamp(34px,6.2vh,46px);gap:9px;min-height:clamp(56px,9.8vh,76px)}
+ .equation output{min-height:clamp(52px,9vh,72px);min-width:72px}
+ .equation[data-digits="4"]{font-size:clamp(22px,3vw,32px);gap:5px}
+ .keypad{gap:clamp(6px,1.1vh,10px);margin:clamp(8px,1.65vh,14px) auto}
+ .keypad button{font-size:clamp(24px,4.2vh,30px);min-height:clamp(45px,8.35vh,64px);padding:3px 7px}
+ .answer-actions button,.math-side #clear-scratch{min-height:clamp(44px,8vh,54px);padding:6px 14px}
+ #feedback{margin:5px 0 6px;min-height:23px;line-height:1.35;font-size:17px}
+ .math-side .battle-panel{grid-row:auto;padding:8px 8px 12px;min-height:160px}
+ .math-side .battle-stage{gap:8px;margin:auto auto 0;min-height:0}
+ .math-side .battle-stage #hero,.math-side .battle-stage .opponent-art,.math-side .battle-stage #hero .character-motion{height:clamp(160px,39vh,295px)!important;max-width:none!important;min-height:0}
+ .math-side .battle-stage .opponent-hp,.math-side #hero-hp{margin:6px auto 0}
+ .math-side:has(#scratch-panel[open]) .battle-panel{flex:0 1 auto;min-height:0}
+ .math-side:has(#scratch-panel[open]) .battle-stage #hero,.math-side:has(#scratch-panel[open]) .battle-stage .opponent-art,.math-side:has(#scratch-panel[open]) .battle-stage #hero .character-motion{height:clamp(75px,calc(33vh - 104px),170px)!important}
+ .math-side #scratch{height:clamp(114px,23vh,190px)}
+ .math-side #hint-panel{padding:7px 10px}
+ #hint-visual:empty{display:none}
+ .math-side:has(#scratch-panel[open]) .scratch-heading{margin-top:0}
+ .math-side #scratch-panel summary{padding-block:10px;min-height:44px}
+ .result-panel{margin-block:12px}
+ #result h1,#result p{margin-block:8px}
+ #result-score{font-size:34px}
+}
+@media(min-width:700px) and (max-height:575px){
+ header{height:51px}.play-heading{margin:4px 0}
+ .arena{margin-top:6px}.question-panel{padding-block:6px}
+ .keypad{margin:6px auto;gap:5px}.keypad button{min-height:44px}
+ .equation{min-height:49px}.equation output{min-height:46px}
+ #feedback{margin-block:4px;min-height:20px;font-size:16px}
+}
+@media(max-width:699px){
+ .shell{padding-inline:12px}header{height:60px}
+ .game-title{margin:10px auto;font-size:34px}
+ #entry #split-open{margin:9px auto;font-size:17px;padding:8px 22px}
+ .option-row{gap:7px;margin:14px 0}
+ .option-row label{gap:4px}
+ .levels{gap:8px}
+ .level-card{min-height:86px;padding:13px 5px}
+ .notice{padding:5px 10px;margin-top:5px}
+ .play-heading{margin:8px 0}
+ .play-heading h1{font-size:18px}
+ #counter{padding:6px 9px}
+ .arena{gap:8px;margin-top:8px}
+ .keypad{gap:7px;margin:10px auto}
+ .keypad button{min-height:48px;padding:4px 8px}
+ .equation{min-height:58px}
+ #feedback{margin:6px 0}
+}
+
+@media(min-width:700px) and (max-width:900px) and (min-height:880px){
+ .shell{padding:0 18px 8px}header{height:60px}
+ .notice{padding:5px 12px;margin-top:5px}
+ .play-heading{margin:7px 0}
+ #counter{padding:6px 13px}
+ .arena{gap:10px;margin-top:10px}
+ .keypad button{padding-block:6px}
+ .battle-stage #hero,.battle-stage .opponent-art,.battle-stage #hero .character-motion{height:clamp(130px,calc(27vh - 105px),180px)!important;min-height:0}
+ .question-panel{padding-block:12px}
+ .battle-stage{min-height:180px}
+ .equation{min-height:64px}
+ .equation output{min-height:60px}
+ #feedback{margin-block:6px;min-height:24px}
+ .math-side .battle-panel{grid-row:1}
+}
+@media(min-width:700px) and (max-width:830px) and (max-height:879px){
+ .equation[data-digits="3"]{font-size:clamp(26px,3.9vw,32px)}
+}
+#math-again{margin:4px}
+
+@media(min-width:640px) and (max-width:700px) and (max-height:879px){
+ #result.round-outcome-panel{position:relative;padding:14px 24vw!important}
+ #result .round-outcome{display:flex;margin-bottom:10px}
+ #result .round-outcome-actor{position:absolute;top:64px;width:22vw}
+ #result p,#result h1{margin-block:5px}
+ #result-score{font-size:32px}
+ #result button{padding-inline:11px}
+}
+@media(max-width:639px){
+ #result{padding:12px!important;margin:10px 0}
+ #result p,#result h1{margin-block:6px}
+ #result .round-outcome{margin-bottom:6px}
+ #result .round-outcome-actor canvas{width:min(100%,21vh)}
+ #result-score{font-size:33px}
+}
+@media(min-width:700px) and (max-height:599px){
+ #result.round-outcome-panel{padding-block:16px!important}
+ #result .round-outcome{margin-bottom:7px}
+ #result h1,#result p{margin-block:6px}
+}

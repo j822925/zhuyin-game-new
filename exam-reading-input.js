@@ -1,7 +1,7 @@
 import {createKeyboardReadingInput} from './reading-keyboard-input.js?v=20261030-keyboard1';
 import {lessonZhuyin} from './pronunciation-context.js?v=20261217-polyphone2';
 import {readingAttemptDecision} from './reading-core.js?v=20261023-life1';
-import {createReadingSpeech} from './reading-speech.js?v=20261220-health1';
+import {createReadingSpeech,readingInputHelp} from './reading-speech.js?v=20261229-classfix3';
 import {readSpeechAutoFinish,saveSpeechAutoFinish,speechDiagnostic,readReadingInputMode,saveReadingInputMode} from './reading-speech-mode.js?v=20261030-keyboard1';
 export function readingExamAnswer(word,text){const decision=readingAttemptDecision(word,text);return decision==='correct'?'yes':decision==='incorrect'?'no':null;}
 export function createReadingExamInput(root,onAnswer,{Recognition=globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition,apple=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}={}){
@@ -11,7 +11,7 @@ export function createReadingExamInput(root,onAnswer,{Recognition=globalThis.Spe
  const inputChoice=root.querySelector('[data-input-mode]');
  const keyboard=createKeyboardReadingInput(root.querySelector('[data-keyboard-root]'),text=>{if(inputMode==='keyboard')accept(text);});
  function controls(){inputChoice.value=inputMode;mic.hidden=inputMode==='keyboard';keyboard.setVisible(inputMode==='keyboard');keyboard.setEnabled(!!question&&enabled&&!submitted);settings.hidden=!apple||inputMode==='keyboard';mic.disabled=!Recognition||!question||!enabled||submitted||['starting','processing'].includes(phase)||(autoFinish&&phase!=='idle');mic.textContent=phase==='idle'?'🎙️ 開始錄音':phase==='starting'?'準備麥克風…':phase==='processing'?'正在辨識…':autoFinish?'👂 正在聽':'✅ 讀完了，送出';mode.disabled=phase!=='idle';mode.textContent=autoFinish?'↩️ 改回按送出':'🔄 試用相容錄音';mode.setAttribute('aria-pressed',String(autoFinish));}
- const speech=Recognition?createReadingSpeech({Recognition,continuous:apple,finalGraceMs:apple?1200:0,stopDelayMs:apple?350:0,onState(s){phase=s;controls();if(autoFinish&&['listening','hearing'].includes(s))status.textContent='🗣️ 讀完整個詞語，停一下';},onError(code,details){status.textContent=['not-allowed','permission-denied'].includes(code)?'請允許麥克風，或找老師幫忙。':['aborted','start-aborted'].includes(code)?'辨識中止，這題不計分。請找老師查看「給大人」。':'沒有確認到完整讀音，請再讀一次（尚未計分）。';settings.hidden=false;diagnostic.textContent=speechDiagnostic(code,details);},onResult:accept}):null;
+ const speech=Recognition?createReadingSpeech({Recognition,continuous:apple,finalGraceMs:apple?1200:0,stopDelayMs:apple?350:0,onState(s){phase=s;controls();if(autoFinish&&['listening','hearing'].includes(s))status.textContent='🗣️ 讀完整個詞語，停一下';},onError(code,details){status.textContent=readingInputHelp(code)||(['aborted','start-aborted'].includes(code)?'辨識中止，這題不計分。請找老師查看「給大人」。':'沒有確認到完整讀音，請再讀一次（尚未計分）。');settings.hidden=false;diagnostic.textContent=speechDiagnostic(code,details);},onResult:accept}):null;
  function accept(text){
   if(!question||!enabled||submitted)return;const answer=readingExamAnswer(question,text);
   // Do not persist or transmit speech/dictation text: only the existing outcome.

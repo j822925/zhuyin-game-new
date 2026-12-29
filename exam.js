@@ -33,7 +33,7 @@ const readingReportRoot=document.createElement('div');readingReportRoot.hidden=t
 const readingNext=document.createElement('button');readingNext.textContent='下一題 →';readingNext.hidden=true;$('review-play').after(readingNext);readingNext.onclick=()=>run(async()=>render(await request({kind:'exam-review',index:state.review.index})));
 async function submitReading(answer){if(busy||!state?.question||state.exam.mode!=='reading'||readPending())return;return run(async()=>{const payload={kind:'exam-answer',seat,examId,attemptNo:state.attemptNo??1,reviewEnabled:true,index:state.question.index,answer};savePending(payload);const out=await request(payload);clearPending();render(out,true);});}
 async function mountReading(question,version){
- const flight=readingModule??=import('./exam-reading-input.js?v=20261220-health1');
+ const flight=readingModule??=import('./exam-reading-input.js?v=20261229-classfix3');
  try{
   const module=await withDeadline(()=>flight);
   if(version!==renderVersion||document.hidden)return;
