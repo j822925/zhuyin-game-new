@@ -1,4 +1,13 @@
 const shapes={
+ spade:'M4 21 16 7m-7-3Q17 2 21 16l-4-4-4-4-6-2zM3 20l1 1',
+ mountain:'M2 19 10 4l4 7 3-4 6 12zM7 10l2 2 2-2 3 2',
+ island:'m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zM9 3v16m6-14v16',
+ blocks:'m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7 5l9 5v4',
+ prize:'M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v2q0 5 5 5m9-7h4v2q0 5-5 5M12 14v5m-5 2h10M12 6v4m-2-2h4',
+ trash:'M6 7h13l-1 14H7ZM4 7h17M9 7V3h7v4M10 10v7m5-7v7',
+ tent:'M9 3 21 20H3L15 3M8 20l4-8 4 8',
+ gem:'M2 9l5-6h10l5 6-10 12zM2 9h20M7 3l5 18 5-18',
+
  back:'M20 12H4m7-7-7 7 7 7',next:'M4 12h16m-7-7 7 7-7 7',
  close:'M6 6l12 12M6 18 18 6',plus:'M12 4v16M4 12h16',minus:'M4 12h16',
  anchor:'M12 8v13M9 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3 14c0 10 18 10 18 0M1 16l2-3 3 2m12 0 3-2 2 3M8 11h8',
@@ -21,6 +30,9 @@ const shapes={
  template:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  hand:'M6 13V6a1.4 1.4 0 0 1 3 0v6-8c0-2 3-2 3 0v8-7c0-2 3-2 3 0v7-4c0-2 3-2 3 0v7q0 7-6 7H9q-4 0-7-9c-1-3 2-4 4 0z',
  camera:'M2 7h5l2-3h6l2 3h5v13H2zm6 6a4 4 0 1 1 8 0 4 4 0 1 1-8 0',
+ hear:'M11 4 5 9H2v6h3l6 5zM15 9q3 3 0 6M18 5q7 7 0 14',
+ letter:'M3 5h18v14H3zM3 6l9 7 9-7M3 18l6-6m12 6-6-6',
+ ferry:'M2 14h20l-4 6H6zM5 14V8h13v6M10 8V3l7 2-7 2M9 11h.3m4 0h.3',
  info:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.2',
  retry:'M4 10A8 8 0 1 1 5 17M4 4v6h6',
 };

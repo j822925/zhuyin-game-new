@@ -87,7 +87,7 @@ test('only the server studio grant enables the lazy housing UI',()=>{
  const r=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
  assert.match(r('adventure-student.js'),/if\(store\.harborAccess\?\.studio===true\)store\.districtHomes=districtBridge/);
  assert.match(r('adventure-expedition-ui.js'),/if\(housing&&!currentHome\)mountLots/);
- assert.match(r('adventure-expedition-ui.js'),/district-homes\.bundle\.js\?v=20261229-houses1/);
- assert.match(r('district-homes.js'),/district-homes\.css\?v=20261229-houses1/);
+ assert.match(r('adventure-expedition-ui.js'),/district-homes\.bundle\.js\?v=20261229-studio2/);
+ assert.match(r('district-homes.js'),/district-homes\.css\?v=20261229-studio2/);
  assert.doesNotMatch(r('district-homes.bundle.js'),/student-session|[0-9]{6}.*[Ss]eat/);
 });

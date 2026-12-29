@@ -21,6 +21,14 @@ import {forestMusic,installForestMusic} from './adventure-music.js';
 import {installAdventureControls} from './adventure-controls.js';
 import {createPlayerProfile} from './adventure-player-profile.js';
 installForestMusic();
+// The harbor loads on demand. Share the live island music controller without
+// importing another copy of the audio player into its separately built bundle.
+document.addEventListener('island-listen-to-letter',e=>{
+ const stop=e.detail?.stop;
+ if(!globalThis.IslandHarbor?.active||!stop||stop.aborted)return;
+ const resume=forestMusic.hold();
+ stop.addEventListener('abort',resume,{once:true});
+});
 import {interiorDoorGeometry,paintedDoorGeometry} from './adventure-room.js';
 import {furnitureVisualBounds} from './home-spatial-art.js';
 import {equippedOutfit,outfitCharacter,defaultOutfit} from './adventure-model.js';

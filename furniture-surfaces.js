@@ -77,6 +77,7 @@ function openSurfaces(f,host){
  return null;
 }
 export function furnitureSurfaces(f,host){
+ if(f?.deckView)return f.deckView(effectiveTurn(host||{}));
  const shelves=physicalSurfaces(f,host);
  return host&&shelves.length?shelves.map((s,i)=>projectedDeck(f,host,s,i)):shelves;
 }

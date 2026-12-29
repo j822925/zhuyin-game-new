@@ -12,13 +12,15 @@ import {surfaceLayoutFor,visibleHomeLayout,placementState,canPlaceFurniture} fro
 import {drawFurniture,drawFurnitureThumb} from './adventure-room.js';
 import {canRestOn} from './class-prize-display.js';
 
-export function districtArt(api){
+export function districtArt(api,book={catalog:FURNITURE,product:furnitureFor}){
  const art=api.art();
  return {
-  catalog:FURNITURE,product:furnitureFor,visible:s=>visibleHomeLayout(s,null,'room'),
-  put:placementState,valid:(s,id,p)=>canPlaceFurniture(s,id,p,'room',{allowDoorOverlap:true}),
+  withBook:next=>districtArt(api,next),
+  catalog:book.catalog,product:book.product,visible:s=>visibleHomeLayout(s,null,'room',book),
+  put:(s,id,p)=>placementState(s,id,p,'room',book),
+  valid:(s,id,p)=>canPlaceFurniture(s,id,p,'room',{allowDoorOverlap:true,book}),
   supports:surfaceLayoutFor,surfaces:furnitureSurfaces,canRestOn,coveredShelf,surfaceDistance,
-  rest:(id,h,i,layout,at,facing)=>planSurfacePlacement(id,h,i,layout,FURNITURE,at,{facing}),
+  rest:(id,h,i,layout,at,facing)=>planSurfacePlacement(id,h,i,layout,book.catalog,at,{facing}),
   floorPosition,effectiveTurn,spatialFootprint,turnKind:f=>turnControl(f,!!turnPaintings[f.id]),
   async load(item,turns=false){
    await ensureFurnitureThumbArt(art,item.id);

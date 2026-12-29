@@ -77,7 +77,7 @@ function blockIcons(){
 }
 // Each room retains reduced strips only for the people currently there. The
 // independent decoder keeps at most its most recent source sheet during a visit.
-function cast(refresh){
+export function cast(refresh){
  const sprites=new Map(),loading=new Set(),backoff=new Map();
  const sheets=createWalkSheetCache(undefined,1);
  let ended=false,pending=Promise.resolve(),present=new Set();

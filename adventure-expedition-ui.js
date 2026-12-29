@@ -524,7 +524,7 @@ export function createExpedition(api){
    if(entry.disabled)return;
    entry.disabled=true;
    try{
-    const m=await import(new URL('./district-homes.bundle.js?v=20261229-houses1',location.href).href);
+    const m=await import(new URL('./district-homes.bundle.js?v=20261229-studio2',location.href).href);
     if(!dialog.open||!world.isConnected)return;
     await m.connectLots({world,entry,panel,host:dialog,id,street:neighborhoods[id].name,zone:z.name,
      map:neighborhoodArt(id,true),stop:stopWalk,bridge:housing,art:districtArt(api),toast:api.toast,open});

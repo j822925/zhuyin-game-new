@@ -49,7 +49,7 @@ export function enterRoom(ui,lot){
   },true);
   const mode=()=>{root.dataset.edit=String(editing);rail.hidden=tools.hidden=undo.hidden=!editing;};
   mode();
-  ui.page('room',root,leave,()=>{live=false;cancelAnimationFrame(raf);observer.disconnect();});
+  ui.page('room',root,leave,()=>{live=false;cancelAnimationFrame(raf);if(drag?.frame)cancelAnimationFrame(drag.frame);observer.disconnect();});
   const observer=new ResizeObserver(()=>{if(live&&ready&&editing)inventory();});
   observer.observe(rail);
   function setButtons(){
@@ -250,7 +250,7 @@ export function enterRoom(ui,lot){
    const choices=node('div','dh-places');
    let spot;
    for(const s of spaces){
-    const label=s.name+(s.host.includes('__')?' '+s.host.split('__').at(-1):'')+(s.multiple?'・第'+(1+s.i)+'層':'');
+    const label=s.name+(s.host.includes('__')?' '+s.host.split('__').at(-1):'')+(s.multiple?'・'+(s.levelName||'第'+(1+s.i)+'層'):'');
     const b=btn(label,()=>{spot=s;for(const x of choices.children)x.setAttribute('aria-pressed',String(x===b));});
     choices.append(b);
    }
@@ -269,7 +269,7 @@ export function enterRoom(ui,lot){
    }
    const f=art.product(p.id),kind=art.turnKind(f);
    tools.append(node('strong','dh-picked',f.name));
-   if(!f.small&&!['fixed','wall'].includes(kind)){
+   if((!f.small||f.localCraft)&&!['fixed','wall'].includes(kind)){
     if(kind==='angles')tools.append(btn('↶',()=>rotate(-1),'dh-x','向左轉'),btn('↷',()=>rotate(1),'dh-x','向右轉'));
     else tools.append(btn('翻面',()=>rotate(1)));
    }
@@ -289,7 +289,8 @@ export function enterRoom(ui,lot){
    const target=current();
    if(!hit&&!target)return;
    canvas.setPointerCapture(e.pointerId);
-   if(target&&hit!==selected&&art.product(selected).small&&moved(at,true))hit='';
+   // Two nearby toys should remain independently selectable even on a shelf.
+   if(target&&hit&&hit!==selected&&!art.product(hit)?.small&&art.product(selected).small&&moved(at,true))hit='';
    const p=visible.find(v=>v.id===hit);
    drag={pointer:e.pointerId,start:at,original:selected,hit,dx:p?p.x-at.x:0,dy:p?p.y-at.y:0};
   };
@@ -300,23 +301,32 @@ export function enterRoom(ui,lot){
    if(!drag.moved&&drag.hit)selected=drag.hit;
    if(!selected)return;
    drag.moved=true;
-   drag.next=moved({x:at.x+drag.dx,y:at.y+drag.dy});
-   draw(drag.next||layout);
+   drag.at={x:at.x+drag.dx,y:at.y+drag.dy};
+   if(drag.frame)return;
+   // Do at most one projection and redraw per animation frame on touchscreens.
+   drag.frame=requestAnimationFrame(()=>{
+    if(!drag||!live)return;
+    drag.frame=0;
+    drag.next=moved(drag.at);
+    draw(drag.next||layout);
+   });
   };
   canvas.onpointerup=e=>{
    if(!drag||drag.pointer!==e.pointerId)return;
    const op=drag;drag=null;
+   if(op.frame)cancelAnimationFrame(op.frame);
    if(!enabled())return;
    if(op.moved){
-    const moving=selected;
+    const moving=selected,at=point(e);
+    const drop=moved({x:at.x+op.dx,y:at.y+op.dy});
     selected=op.original;
-    record(op.next,moving);
+    record(drop,moving);
    }
    else if(op.hit){selected=op.hit;refresh(true);}
    else if(selected)record(moved(point(e)),selected);
   };
   canvas.onlostpointercapture=canvas.onpointercancel=e=>{
-   if(drag?.pointer===e.pointerId){selected=drag.original;drag=null;refresh();}
+   if(drag?.pointer===e.pointerId){cancelAnimationFrame(drag.frame);selected=drag.original;drag=null;refresh();}
   };
   void prepare();
  }

@@ -51,6 +51,7 @@ export function openShop(ui,i,onReturn){
   for(const f of list.slice(start,start+capacity)){
    const card=btn('',()=>offer(f),'dh-product',f.name+'・'+f.price+' 星幣');
    card.dataset.product=f.id;
+   if(f.localCraft)card.dataset.localCraft='在地';
    card.append(shelfArt(art,f.id),node('strong','',f.name),coins(f.price));
    grid.append(card);
   }

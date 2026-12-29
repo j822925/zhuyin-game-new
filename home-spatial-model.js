@@ -74,6 +74,10 @@ export function canonicalMountedPosition(p,f,area='room'){
  return null;
 }
 export function spatialFootprint(f,p){
+ if(f.footprint){
+  const {width:w,height:h}=f.footprint(effectiveTurn(p));
+  return {x:p.x-w/2,y:p.y-h,w,h};
+ }
  if(f.displayModel){const {halfX,halfY}=displayProjection(f,p);return {x:p.x-halfX,y:p.y-2*halfY,w:2*halfX,h:2*halfY};}
  if(f.corner)return {x:p.x-HOME_CORNER_SPACE.width/2,y:p.y-HOME_CORNER_SPACE.depth,w:HOME_CORNER_SPACE.width,h:HOME_CORNER_SPACE.depth};
  const side=p.mount==='left'||p.mount==='right';const w=side?Math.max(50,f.fw*.62):f.fw,h=side?f.fh+f.fw*.4:f.fh;

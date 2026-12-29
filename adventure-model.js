@@ -273,11 +273,13 @@ export function roomWalkable(x,y,state,area='room'){
  if(area==='bedroom'&&contains(RECT_WARDROBE,x,y,14))return false;
  return !blockedByFurniture(layoutFor(state,area),x,y);
 }
-export function canPlaceFurniture(state,id,pos,area='room',{allowDoorOverlap=false}={}){
- const f=furnitureFor(id);if(!f||!isInterior(area)||!state.furnitureOwned?.includes(id)||(f.areas&&!f.areas.includes(area))||!pos||!Number.isFinite(pos.x)||!Number.isFinite(pos.y))return false;
+// District rooms provide a local catalogue for this operation only.
+const homeBook={product:furnitureFor,catalog:FURNITURE};
+export function canPlaceFurniture(state,id,pos,area='room',{allowDoorOverlap=false,book=homeBook}={}){
+ const f=book.product(id);if(!f||!isInterior(area)||!state.furnitureOwned?.includes(id)||(f.areas&&!f.areas.includes(area))||!pos||!Number.isFinite(pos.x)||!Number.isFinite(pos.y))return false;
  if(!allowDoorOverlap&&placementBlocksDoor(f,pos,area))return false;
  if(f.wall&&!pos.on)return wallPlacementValid(f,pos,area);
- if(pos.on){const p=attachedPosition({id,...pos},surfaceLayoutFor(state,area),FURNITURE);return !!p&&p.x>=60&&p.x<=1220&&p.y>=50&&p.y<=728;}
+ if(pos.on){const p=attachedPosition({id,...pos},surfaceLayoutFor(state,area),book.catalog);return !!p&&p.x>=60&&p.x<=1220&&p.y>=50&&p.y<=728;}
  return spatialFloorValid(f,pos);
 }
 export function hasFurnitureOverlap(state,id,pos,area='room'){
@@ -294,7 +296,7 @@ export function stoveApproach(state,item){
  return points.find(p=>findPath(KITCHEN_ENTRY,p,(x,y)=>roomWalkable(x,y,state,'kitchen')))||null;
 }
 export function canUseStove(state,id,area){return area==='kitchen'&&state.furnitureOwned?.includes(id)&&furnitureFor(id)?.cooking&&state.kitchenLayout?.some(f=>f.id===id);}
-export function placementState(state,id,pos,area='room'){
+export function placementState(state,id,pos,area='room',book=homeBook){
  const key=layoutKeyFor(area),previous=layoutFor(state,area).findIndex(p=>p.id===id);
  const existing=layoutFor(state,area)[previous];
  if(onlyLayerChanged(existing,pos)){
@@ -302,37 +304,37 @@ export function placementState(state,id,pos,area='room'){
   insertAtLayer(row,{...existing,...layerFields(pos)},pos,previous);
   return {...state,[key]:row};
  }
- if(furnitureFor(id)?.corner && Number.isInteger(pos.turn)){pos={...pos};delete pos.turn;}
- const plan=furnitureSurfacePlan(state,id,pos,area);
+ if(book.product(id)?.corner && Number.isInteger(pos.turn)){pos={...pos};delete pos.turn;}
+ const plan=furnitureSurfacePlan(state,id,pos,area,book);
  // A failed proposal never partially removes an item or shifts its neighbours.
  if(pos.on&&!plan?.ok)return state;
  const next={...state},children=INTERIOR_AREAS.flatMap(a=>layoutFor(state,a).filter(x=>x.on===id));for(const a of INTERIOR_AREAS)next[layoutKeyFor(a)]=layoutFor(state,a).filter(x=>x.id!==id&&x.on!==id).map(x=>({...x}));
  if(plan)for(const change of plan.changes){const peer=next[layoutKeyFor(area)].find(p=>p.id===change.id);if(peer)Object.assign(peer,change);}
  const attached=plan?.position;
- const base=furnitureFor(id),mounted=base?.displayModel&&pos.mount&&canonicalMountedPosition(pos,base,area);
+ const base=book.product(id),mounted=base?.displayModel&&pos.mount&&canonicalMountedPosition(pos,base,area);
  const placed={id,...(attached||mounted||{x:Math.round(pos.x/5)*5,y:Math.round(pos.y/5)*5}),...spatialFields(pos),...layerFields(pos)};
  insertAtLayer(next[key],placed,pos,previous);
  for(const item of children){
-  const childFurniture=furnitureFor(item.id);
+  const childFurniture=book.product(item.id);
   // Keep the established room restriction: kitchen-only appliances return to
   // owned storage when their table is moved into a different kind of room.
   if(childFurniture?.areas&&!childFurniture.areas.includes(area))continue;
-  const row=next[layoutKeyFor(area)],projected=surfaceLayoutFor(next,area),host=projected.find(p=>p.id===id),childPlan=planSurfacePlacement(item.id,host,item.surface,projected,FURNITURE,undefined,{facing:item.facing,offsetX:item.offsetX});
-  if(!childPlan.ok||!canPlaceFurniture(next,item.id,childPlan.position,area))return state;
+  const row=next[layoutKeyFor(area)],projected=surfaceLayoutFor(next,area),host=projected.find(p=>p.id===id),childPlan=planSurfacePlacement(item.id,host,item.surface,projected,book.catalog,undefined,{facing:item.facing,offsetX:item.offsetX});
+  if(!childPlan.ok||!canPlaceFurniture(next,item.id,childPlan.position,area,{book}))return state;
   for(const change of childPlan.changes){const peer=row.find(p=>p.id===change.id);if(peer)Object.assign(peer,change);}
   row.push({id:item.id,...childPlan.position,...turnFields(item)});
  }return next;
 }
-export function furnitureSurfacePlan(state,id,pos,area='room'){
+export function furnitureSurfacePlan(state,id,pos,area='room',book=homeBook){
  if(!pos?.on)return null;const layout=surfaceLayoutFor(state,area),host=layout.find(p=>p.id===pos.on);
  if(!Number.isFinite(pos.offsetX))return {ok:false,reason:'invalid-surface',changes:[]};
- return planSurfacePlacement(id,host,pos.surface,layout,FURNITURE,pos,{facing:pos.facing,offsetX:pos.offsetX});
+ return planSurfacePlacement(id,host,pos.surface,layout,book.catalog,pos,{facing:pos.facing,offsetX:pos.offsetX});
 }
 // Shared by the canvas and editor. It is always a copy, never a saved layout.
-export function furniturePreviewLayout(state,placement,area='room'){
+export function furniturePreviewLayout(state,placement,area='room',book=homeBook){
  if(!placement)return layoutFor(state,area).map(p=>({...p}));
- const plan=furnitureSurfacePlan(state,placement.id,placement,area);
- const next=plan&&!plan.ok?state:placementState(state,placement.id,placement,area);
+ const plan=furnitureSurfacePlan(state,placement.id,placement,area,book);
+ const next=plan&&!plan.ok?state:placementState(state,placement.id,placement,area,book);
  const layout=layoutFor(next,area).map(p=>({...p})),index=layout.findIndex(p=>p.id===placement.id);
  const selected={...placement,...(plan?.ok?plan.position:{})};
  if(index<0)layout.push(selected);else layout[index]=selected;
@@ -340,27 +342,27 @@ export function furniturePreviewLayout(state,placement,area='room'){
 }
 // Keep the painted position and the interactive hit box in the same room
 // coordinates. Nothing from this transient projection reaches saved layouts.
-export function visibleHomeLayout(state,placement,area){
- return visibleHomeGroups(state,placement,area).flatMap(group=>group.items);
+export function visibleHomeLayout(state,placement,area,book=homeBook){
+ return visibleHomeGroups(state,placement,area,book).flatMap(group=>group.items);
 }
-export function visibleHomeGroups(state,placement,area){
- const visible=furniturePreviewLayout(state,placement,area);
+export function visibleHomeGroups(state,placement,area,book=homeBook){
+ const visible=furniturePreviewLayout(state,placement,area,book);
  for(const item of visible){item.area=area;item.roomStyle=state.wallpaper;}
  for(const item of visible)if(item.on){
-  const pos=attachedPosition(item,visible,FURNITURE);
+  const pos=attachedPosition(item,visible,book.catalog);
   if(pos)Object.assign(item,pos);
  }
  // A single visibility list for drawing, hit testing and visiting. Selected
  // children remain visible for the editor, even behind a solid cabinet.
- const groups=homeGroups(visible,furnitureFor);
+ const groups=homeGroups(visible,book.product);
  for(const g of groups)if(g.items.length>1){
-   const host=g.items[0],base=furnitureFor(host.id);
+   const host=g.items[0],base=book.product(host.id);
    g.items=g.items.filter(child=>child===host||child.id===placement?.id||!coveredShelf(base,host,child));
    // The TV and its two matching speakers use the host's actual centre,
    // even if the child chose a different direction for the screen.
    if(base?.role==='tv-stand'&&[1,7].includes(host.turn)&&g.items.length>2){
-    const tv=g.items.find(o=>furnitureFor(o.id)?.id==='collection-port-1');
-    const sound=g.items.find(o=>furnitureFor(o.id)?.id==='collection-port-5');
+    const tv=g.items.find(o=>book.product(o.id)?.id==='collection-port-1');
+    const sound=g.items.find(o=>book.product(o.id)?.id==='collection-port-5');
     if(tv&&sound)tv.mediaDeck=sound.mediaDeck={x:host.x,y:host.y-108,tilt:host.turn===1?-1:1};
    }
  }

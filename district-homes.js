@@ -1,3 +1,4 @@
+import {installCrafts} from './district-craft-art.js';
 import {housePrice,validStreet} from './district-house-model.js';
 import {districts,asset,btn,coins,pic,node,position,readableError} from './district-estates.js';
 import {showProperty} from './district-property.js';
@@ -7,7 +8,7 @@ let style;
 async function ensureStyle(){
  if(!style)style=new Promise((resolve,reject)=>{
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='district-homes.css?v=20261229-houses1';
+  link.rel='stylesheet';link.href='district-homes.css?v=20261229-studio2';
   link.onload=resolve;
   link.onerror=()=>{link.remove();style=null;reject(Error('unavailable'));};
   document.head.append(link);
@@ -18,6 +19,7 @@ export async function connectLots({world,entry,host,panel,id,zone,street,map,bri
  const theme=districts[id];
  if(!theme)return;
  await ensureStyle();
+ art=installCrafts(art);
  let view=null,reading=null,busy=false,d=null,dispose=null,back=null,notice,seal=0;
  const live=()=>host.open&&world.isConnected&&entry.isConnected;
  const mounted=()=>!!d?.open&&live();

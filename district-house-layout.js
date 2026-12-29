@@ -3,22 +3,34 @@ import {cleanLayout} from './district-house-model.js';
 const clamp=(v,low,high)=>Math.max(low,Math.min(high,v));
 export const roomState=(items,layout)=>({furnitureOwned:items,layout,wallpaper:'daisy',bedroomLayout:[],kitchenLayout:[],bathroomLayout:[]});
 export function supports(art,s,id,point){
- const f=art.product(id),layout=art.supports(s),spots=[];
+ const f=art.product(id),spots=[];
  if(!f?.small)return spots;
+ const layout=art.supports(s),previous=layout.find(p=>p.id===id);
+ const angle=f.localCraft&&previous?art.effectiveTurn(previous):null;
  for(const host of layout){
   if(host.id===id||host.on)continue;
   const base=art.product(host.id);
   if(!art.canRestOn(f,base))continue;
-  art.surfaces(base,host).forEach((surface,i)=>{
+  const levels=art.surfaces(base,host);
+  levels.forEach((surface,i)=>{
    if(art.coveredShelf(base,host,{surface:i}))return;
    const distance=point?art.surfaceDistance(host,surface,point):0;
    if(distance>48)return;
-   const facing=host.facing||'front';
-   const plan=art.rest(id,host,i,layout,point,facing);
-   if(plan.ok&&plan.position)spots.push({host:host.id,i,name:base.name,distance,multiple:art.surfaces(base,host).length>1,position:{...plan.position,facing,...(Number.isInteger(host.turn)?{turn:host.turn}:{})}});
+   spots.push({host,base,surface,i,distance,multiple:levels.length>1});
   });
  }
- return spots.sort((a,b)=>a.distance-b.distance);
+ const found=[];
+ for(const {host,base,surface,i,distance,multiple} of spots.sort((a,b)=>a.distance-b.distance)){
+  const facing=host.facing||'front';
+  // For the first ornament, aim for the centre of a handcrafted surface.
+  const at=point||base.localCraft&&{x:host.x+(surface.dx||0),y:host.y+surface.dy}||undefined;
+  const plan=art.rest(id,host,i,layout,at,facing),rotation=angle??host.turn;
+  if(!plan.ok||!plan.position)continue;
+  found.push({host:host.id,i,name:base.name,levelName:base.localCraft?surface.name:null,distance,multiple,
+    position:{...plan.position,facing,...(Number.isInteger(rotation)?{turn:rotation}:{})}});
+  if(point)break;
+ }
+ return found;
 }
 export function ground(art,f,p,wall){
  const pos={x:clamp(p.x,110,1170),y:clamp(p.y,wall+12,724)};

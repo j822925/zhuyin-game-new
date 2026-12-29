@@ -65,7 +65,7 @@ export function workshop(bridge,events={}){
   const data=await bridge.post('load');
   if(dead)return;
   if(!validRecord(data)||!data.access)throw Error('broken_record');
-  access=data.access;avatar=data.avatar||'rabbit';
+  access={...data.access,frontier:data.frontier===true};avatar=data.avatar||'rabbit';
   base=copy(data.plan);plan=copy(data.plan);rev=data.revision;
   let draft;
   try{if(key){written=localStorage.getItem(key)||'';draft=written&&JSON.parse(written);}}catch{}
@@ -147,8 +147,8 @@ export function workshop(bridge,events={}){
 
 // Only one same-class connection while "大家一起蓋" is visible. Reconnect from
 // a full snapshot, never replay an unacknowledged edit over a classmate's work.
-export function enterCrew(bridge,receive){
- let ended=false,ready=false,ws,generation=0,retries=0,timer,tick,cursor=-1,timeout,waiting=false;
+export function enterCrew(bridge,receive,scope=''){
+ let ended=false,ready=false,ws,generation=0,retries=0,timer,tick,cursor=-1,timeout,waiting=false,resume;
  const clear=()=>{clearTimeout(timer);clearInterval(tick);clearTimeout(timeout);};
  function stop(){
   generation++;clear();ready=false;waiting=false;
@@ -157,7 +157,7 @@ export function enterCrew(bridge,receive){
  function disconnect(reason){
   if(ended)return;
   stop();
-  if(['harbor_closed','forest_closed','login_required','moved','expired','writes_disabled'].includes(reason)){
+  if(['harbor_closed','forest_closed','login_required','moved','expired','writes_disabled','scope_small','activity_closed'].includes(reason)){
    ended=true;receive({kind:'closed',reason});return;
   }
   if(document.hidden)return;
@@ -169,7 +169,7 @@ export function enterCrew(bridge,receive){
   stop();const version=generation;
   receive({kind:'joining',reconnecting:!!retries});
   try{
-   const {ticket}=await bridge.post('join');
+   const {ticket}=await bridge.post('join',scope?{scope,...(resume?{resume}:{})}:{});
    if(version!==generation||ended||document.hidden)return;
    const socket=ws=bridge.socket();
    socket.onopen=()=>{if(version===generation)socket.send(JSON.stringify({kind:'arrive',ticket}));};
@@ -179,14 +179,15 @@ export function enterCrew(bridge,receive){
     let msg;try{msg=JSON.parse(data);}catch{return disconnect();}
     if(msg.kind==='closed'){disconnect(msg.reason);return;}
     if(msg.kind==='island'){
-     ready=true;cursor=msg.version;clearTimeout(timeout);retries=0;
+     if((msg.scope||'')!==scope){disconnect('harbor_closed');return;}
+     resume=msg.match;ready=true;cursor=msg.version;clearTimeout(timeout);retries=0;
      tick=setInterval(()=>{
       if(waiting||socket.readyState!==1){disconnect();return;}
       waiting=true;
       try{socket.send('ping');}catch{disconnect();}
      },27000);
     }else if(!ready)return;
-    if(msg.kind==='block'&&msg.version!==++cursor){disconnect();return;}
+    if((msg.kind==='block'||msg.kind==='land')&&msg.version!==++cursor){disconnect();return;}
     receive(msg);
    };
    socket.onclose=e=>{if(version===generation)disconnect(e.reason);};

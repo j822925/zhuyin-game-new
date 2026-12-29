@@ -4,8 +4,20 @@ import {MATERIAL,MATERIALS,SPAWN,walkPath,applyEdit,checkEdit,starter,buildable,
 import {storyArt,sky,boat,islet} from './harbor-art.js';
 import {materialIcon} from './harbor-tiles.js';
 import {landingFor} from './harbor-landing.js';
-import {createScene} from './harbor-canvas.js';
+import {createScene,cast} from './harbor-canvas.js';
 import {missionBook,visit} from './harbor-quests.js';
+let mainland;
+function loadWorld(force=false){
+ const v='20261229-studio2',retry=force?'&retry='+Date.now():'';
+ if(!mainland){
+  const css=new Promise((ok,bad)=>{
+   const link=tag('link');link.rel='stylesheet';link.href='harbor-world.css?v='+v+retry;
+   link.onload=ok;link.onerror=()=>{link.remove();bad(Error('style'));};document.head.append(link);
+  });
+  mainland=Promise.all([import(new URL('./harbor-world.bundle.js?v='+v+retry,location.href).href),css]).then(([m])=>m);
+ }
+ return mainland;
+}
 const msg={
  occupied:'這裡有人，換一格蓋蓋看。',owned:'這是夥伴的作品，換一格蓋蓋看。',path:'這裡留給大家走路。',changed:'這一格剛剛變了，再點一次。',busy:'慢一點，再放一塊。',invalid:'先移走上面的小物。',login_required:'請回學習廣場重新登入。',expired:'航程結束了，再搭一次船吧！',moved:'你已經在另一台裝置上島了。',forest_closed:'老師先關閉了探險島。',studio_closed:'這裡暫時休息。',harbor_closed:'老師讓方塊島休息一下。',writes_disabled:'現在不能儲存，等一下再來吧！',
 };
@@ -57,7 +69,7 @@ export function createPort(bridge,afterClose){
  }
  function update(state){
   const labels={saved:'已保存',loading:'',dirty:'',offline:'重試儲存','no-disk':'待儲存',conflict:'選擇版本'};
-  saveInfo.textContent=state==='saved'&&screen==='common'?'':labels[state]||'';saveInfo.hidden=!saveInfo.textContent;
+  saveInfo.textContent=state==='saved'&&['common','range','crew','arrival'].includes(screen)?'':labels[state]||'';saveInfo.hidden=!saveInfo.textContent;
   saveInfo.dataset.state=state;saveInfo.disabled=state==='saved';saveInfo.title=state==='saved'?'已保存':'檢查儲存狀況';
  }
  saveInfo.onclick=()=>{if(store.conflicts.length)conflict();else void store.settle();};
@@ -123,7 +135,8 @@ export function createPort(bridge,afterClose){
  function go(view='port',zone){
   if(!store?.ready||!modal.open)return;
   if(['house','book','quest'].includes(view)&&!store.access.studio)view='port';
-  if(['world','mine','common','sea'].includes(view)&&!allowed){revoked('harbor_closed');return;}
+  if(['world','mine','common','sea','yards','range','crew'].includes(view)&&!allowed){revoked('harbor_closed');return;}
+  if((view==='world'||view==='range')&&store.access.frontier)return enterMainland();
   if(view==='quest')return visit(kit,zone);
   if(view==='book')return missionBook(kit);
   if(view==='sea'){
@@ -133,8 +146,8 @@ export function createPort(bridge,afterClose){
    return;
   }
   if(view==='house'||view==='mine'||view==='common')return build(view);
-  const together=view==='world';
-  page(together?'星砂方塊島':'星砂碼頭',together?()=>go():null,together?'world':'port');
+  const together=view==='world'||view==='yards';
+  page(together?'星砂方塊島':'星砂碼頭',together?()=>go(store.access.frontier?'world':'port'):null,together?'world':'port');
   const way=tag('div','hb-waypoints');
   if(together){
    way.append(portal('我的建地','自由創作，只有你能改','mine',()=>go('mine'),'sea'),
@@ -142,14 +155,33 @@ export function createPort(bridge,afterClose){
   }else{
    if(allowed)way.append(portal('星砂方塊島','搭船出發','sea',()=>go('sea'),'sea'));
    if(store.access.studio){
-    way.append(portal('小屋工坊','從地基蓋出夢想的家','house',()=>go('house'),'coral'),
+    way.append(portal('方塊工坊','自由練習蓋小屋','house',()=>go('house'),'coral'),
      portal('居民委託','十區集章　'+store.plan.done.length+' / 10','book',()=>go('book'),'violet'));
    }
   }
   way.dataset.count=String(way.childElementCount);body.append(way);
  }
+ async function enterMainland(retry=false){
+  page('星砂方塊島',()=>go(),'arrival');
+  message('正在靠岸…');
+  const mark=seq;
+  let timer;
+  try{
+   const mod=await Promise.race([loadWorld(retry),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),13500);})]);
+   if(mark!==seq||!modal.open)return;
+   const wire={cast,enter:(receive,scope)=>enterCrew(bridge,receive,scope),guard:fn=>guardExit=fn,revoked};
+   mod.explore(kit,wire);
+  }catch{
+   if(!modal.open||mark!==seq&&screen!=='range')return;
+   mainland=null;
+   page('星砂方塊島',()=>go(),'arrival');
+   message('沒有載入地圖。',button('再試一次','retry',()=>enterMainland(true),'hb-primary'));
+   body.firstChild.append(button('我的建地','home',()=>go('mine')));
+  }finally{clearTimeout(timer);}
+ }
  function voyage(){
   page('前往星砂方塊島',()=>go(),'sea');
+  if(store.access.frontier)void loadWorld().catch(()=>{mainland=null;});
   const cvs=tag('canvas','hb-voyage');
   cvs.width=1280;cvs.height=720;
   const c=cvs.getContext('2d'),start=performance.now(),trip=seq;
@@ -173,9 +205,9 @@ export function createPort(bridge,afterClose){
   const exit=()=>{
    if(guardExit())return;
    if(!shared&&store.dirty)void store.settle();
-   go(name==='house'?'port':'world');
+   go(name==='house'?'port':store.access.frontier?'yards':'world');
   };
-  page({house:'小屋工坊',common:'大家一起蓋',mine:'我的建地'}[name],exit,name);
+  page({house:'方塊工坊',common:'大家一起蓋',mine:'我的建地'}[name],exit,name);
   const key=seq,undo=[],redo=[],owners={},wait=new Map();
   let state={cells:shared?{}:{...store.plan[name]},owners,me:{id:'me',avatar:store.avatar,cell:SPAWN},peers:[],
    beacons:[],lit:[],round:0,tool:shared?'walk':'build',material:'w'},live=!shared,crew,scene,group=0;
