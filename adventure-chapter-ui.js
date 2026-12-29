@@ -1,3 +1,4 @@
+import {reels,reelFor,unlockedReels} from './data/baisha-flow-films.js';
 import {letterScenes,walkWithPostman,attachAlbum} from './adventure-baisha-letters.js';
 import {partyFigure} from './adventure-party-art.js';
 import {battleStageLayout} from './adventure-battle-layout.js';
@@ -124,16 +125,30 @@ export function createChapter(base){
  }
  function film(n,then,replay=false){
    if(!replay&&!get().films.includes(n))write(c=>{c.films.push(n);return true;});
+   // Preserve the original event ID even if its film will ship later.
+   if(!reelFor(n)?.file)return then();
    const host=page(filmTitle(n),'film');
    const token=revision;
    arrival=playLetterFilm(host,n,()=>{if(revision===token){arrival=null;then();}});
  }
- function openReels(back){
-   const wrap=sheet('看動畫',back),films=get().films;
-   el(wrap,'h3','','走過的故事　'+films.length+' / 52');
-   line(wrap,'完成一段故事，就會在這裡留下動畫。重看不會更動進度。');
+ function openReels(back,preview=false,focusId=null){
+   const wrap=sheet('看動畫',back),seen=unlockedReels(get().films);
+   const available=reels.filter(r=>r.file);
+   const rows=preview?available:seen;
+   el(wrap,'h3','',preview?'試映室　共 '+available.length+' 支':'走過的故事　'+seen.length+' / '+reels.length);
+   line(wrap,preview?'可以先看後面的故事。試看不會改變任務進度。':'還沒有影片的地方，故事會接著說下去。重看不會改變任務進度。');
+   const tabs=el(wrap,'div','post-tools');
+   action(tabs,preview?'只看走過的故事':'試看全部已完成的影片',()=>openReels(back,!preview));
+   if(!rows.length)line(wrap,'和阿橘一起出發後，就能在這裡重看走過的故事。');
    const grid=el(wrap,'div','post-grid post-clips');
-   for(const n of films.slice().sort((a,b)=>a-b))action(grid,String(n).padStart(2,'0')+'　'+filmTitle(n),()=>film(n,()=>openReels(back),true));
+   for(const r of rows){
+    const b=action(grid,'',()=>film(r.id,()=>openReels(back,preview,r.id),true));
+    b.disabled=!r.file;
+    el(b,'small','',String(r.number).padStart(2,'0')+'　'+r.place);
+    el(b,'strong','',r.title);
+    el(b,'span','',r.file?'▶ 播放':'影片準備中');
+    if(r.id===focusId)b.focus();
+   }
  }
  function mapButton(label,run){
    const btn=action(head(),label,run);btn.className='post-btn';return btn;
@@ -223,7 +238,7 @@ export function createChapter(base){
    if(c.keeps.earned)action(tools,'展示室與通關禮物',()=>letters.gallery(again));
    if(c.lamps.length&&!c.battle)action(tools,'好友卡',()=>letters.album(null,again));
    if(c.lamps.length&&!c.battle)action(tools,'換星燈',()=>pack(again));
-   if(c.films.length)action(tools,'看動畫',()=>openReels(again));
+   action(tools,'看動畫',()=>openReels(again));
    action(tools,'挑戰紀錄',()=>showStats(sheet('本機挑戰紀錄',again)));
    if(c.phase==='clear'||c.bridgeReady)action(tools,'月沙島地圖',shore);
    if(c.held)tools.append(lampBadge(c.held));
@@ -290,7 +305,9 @@ export function createChapter(base){
    };
    const label=seal&&id!=='fog'?s.task:id==='deep'?'回送信小屋':'下一步';
    if(!seal)return letters.delivery(id,complete);
-   film(id==='fog'?3:3*n-1,()=>tell(s.place,s.after,[[id==='fog'?'等阿橘過橋':label,id==='fog'?()=>film(50,complete):complete]],art));
+   const event=id==='fog'?3:3*n-1;
+   if(!reelFor(event)?.file)art.side=guard(id).human;
+   film(event,()=>tell(s.place,s.after,[[id==='fog'?'等阿橘過橋':label,id==='fog'?()=>film(50,complete):complete]],art));
  }
  function shore(){enter('shore');}
  function resumeFight(){
@@ -597,7 +614,7 @@ export function createChapter(base){
   const cue=()=>island('home');
   tell('送信小屋門前',[['阿橘','糟糕了！我的郵袋破了一個洞。有兩封信不見了！'],['阿橘','一封蓋著葉印，另一封畫著小螃蟹。可以幫我找回來嗎？']],[['一起找信',()=>{
    if(write(c=>{c.mail.stage='search';c.letterIntro=true;return true;}))cue();
-  }],['等等再來',cue]],{picture:asset+'map.jpg',side:asset+'ajyu.jpg'},cue);
+  }],['看動畫',()=>openReels(lostLetters,true)],['等等再來',cue]],{picture:asset+'map.jpg',side:asset+'ajyu.jpg'},cue);
  }
  function sendHome(){
   if(!write(c=>{c.island='xiyu';return true;}))return;
@@ -605,6 +622,7 @@ export function createChapter(base){
   const m=get().mail;
   tell('送信小屋',[['阿橘',m.partner?'我跟你去看看下一戶還有誰在等信！':'今天的信全送到了。下次出門，我可以陪你走走嗎？']],[['展示室與通關禮物',()=>letters.gallery(sendHome)],[m.partner?'請他留在小屋休息':'邀他一起走',()=>{if(write(c=>{c.mail.partner=!c.mail.partner;return true;}))island('home');}],['看動畫',()=>openReels(close)],['回星風島',()=>island('home')]],room,close);
  }
+ const previewMail=['看動畫',()=>openReels(()=>visitMail('home'),true)];
  function visitMail(which){
    if(!eligible())return tell('送信小屋',[...introMail,['阿橘',mailTip()]],[['繼續探險',close]],room,close);
    if(get().report)return showReport();
@@ -621,26 +639,26 @@ export function createChapter(base){
     if(get().letterIntro)return lostLetters();
     return tell('星風島 · 送信小屋',introMail,[['到屋外看看',()=>{
       if(write(c=>{c.letterIntro=true;return true;}))film(0,lostLetters);
-    }]],room,close);
+    }],previewMail],room,close);
    }
    if(m.stage==='search'&&m.letters===3){
     return tell('兩封失信',[['阿橘','葉子、小螃蟹……兩封都在！你們找到了？']],[['親手交給阿橘',()=>{
       if(!write(c=>{c.mail.stage='sent';c.phase='promise';return true;}))return;
       mailRequest();
-    }]],{picture:asset+'map.jpg',side:asset+'ajyu.jpg'},close);
+    }],previewMail],{picture:asset+'map.jpg',side:asset+'ajyu.jpg'},close);
    }
    if(m.stage==='search'){
      const opts=[['去找信',close]];
      if(!(m.letters&1))opts.push(['看家具行附近',()=>island('leaf')]);
      if(!(m.letters&2))opts.push(['看暖沙灣附近',()=>island('mud')]);
-     return tell('送信小屋門前',[['阿橘',mailTip()]],opts,{picture:asset+'map.jpg',side:asset+'ajyu.jpg'},close);
+     return tell('送信小屋門前',[['阿橘',mailTip()]],[...opts,previewMail],{picture:asset+'map.jpg',side:asset+'ajyu.jpg'},close);
    }
    if(get().phase==='promise')return mailRequest();
    if(get().quests.deep==='done')return sendHome();
-   tell('送信小屋',[['阿橘','星盤亮起來的地方，我都會去送信。你們還想去哪裡？']],[['任務手冊',()=>logbook()],['請他留在小屋休息',close]],room,close);
+   tell('送信小屋',[['阿橘','星盤亮起來的地方，我都會去送信。你們還想去哪裡？']],[['任務手冊',()=>logbook()],previewMail,['請他留在小屋休息',close]],room,close);
  }
  function mailRequest(){
-  tell('小屋裡的信',gapMail,[['去找星翼女帝',()=>guardian('fog')],['請他留在小屋休息',close]],room,close);
+  tell('小屋裡的信',gapMail,[['去找星翼女帝',()=>guardian('fog')],previewMail,['請他留在小屋休息',close]],room,close);
  }
  function enterBridge(){
    if(dialog.open)return;

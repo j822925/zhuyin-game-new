@@ -90,9 +90,15 @@ for(const old of lastRelease.films){
 for(const {p,n,h} of films){
  assert(/^assets\/baisha-films\/[a-z0-9-]+\.mp4$/.test(p)&&!meta.has(p));
  assert(Number.isSafeInteger(n)&&n>0&&n<=12*1024*1024&&/^[a-f0-9]{64}$/.test(h));
- const response=await getPublic(p);
- assert(response.headers.get('content-type')?.startsWith('video/mp4'),p);
- const bytes=Buffer.from(await response.arrayBuffer());
+ // Only a new, pinned film may be staged from an external media directory.
+ let bytes;
+ if(process.env.BAISHA_FILM_DIR&&!lastRelease.films.some(old=>old.p===p)){
+  bytes=fs.readFileSync(path.join(process.env.BAISHA_FILM_DIR,path.basename(p)));
+ }else{
+  const response=await getPublic(p);
+  assert(response.headers.get('content-type')?.startsWith('video/mp4'),p);
+  bytes=Buffer.from(await response.arrayBuffer());
+ }
  assert.equal(bytes.length,n,p);assert.equal(hash('sha256',bytes),h,p);
  fs.writeFileSync(path.join(publish,p),bytes,{flag:'wx'});
  paths.push([p,n,h]);

@@ -6,6 +6,7 @@ import {stagBox} from '../adventure-baisha-stage.js';
 import {storyBeats,vignetteKey} from '../adventure-baisha-vignettes.js';
 import {shopkeeper} from '../adventure-baisha-shopkeeper.js';
 import {missionGround,missions} from '../data/baisha-places.js';
+import {reels,reelFor} from '../data/baisha-flow-films.js';
 
 test('the teacher can approach the shopkeeper from the floor while his body stays behind the wooden desk',()=>{
  assert(existsSync(new URL('../'+shopkeeper.image,import.meta.url)));
@@ -20,7 +21,7 @@ test('stag hooves stay in the foreground grass, within the actor lane and outsid
   assert(Math.abs(box.y+box.height-(above?top-7:h*.87))<.01);
  }
 });
-test('the stag cutscene is a small silent fast-start H.264 film restricted to both Baisha trials',()=>{
+test('the archived stag film remains intact and both trials use the Flow release instead',()=>{
  const file='assets/baisha-films/starwing-mobile.mp4';
  const bytes=readFileSync(new URL('../'+file,import.meta.url));
  assert(bytes.length<6*1024*1024&&bytes.indexOf('moov')>0&&bytes.indexOf('moov')<bytes.indexOf('mdat'));
@@ -28,7 +29,9 @@ test('the stag cutscene is a small silent fast-start H.264 film restricted to bo
  const mv=bytes.indexOf('mvhd');assert(mv>0);assert.equal(bytes.readUInt32BE(mv+20)/bytes.readUInt32BE(mv+16),34.5);
  for(const type of ['play','candidate-baisha-v1','candidate-baisha-journey']){
   const js=readFileSync(new URL('../adventure-'+type+'.bundle.js',import.meta.url),'utf8');
-  assert.equal(js.includes(file),type!=='play');
+  assert.equal(js.includes(file),false);
+  assert.ok(reelFor(3).file);
+  for(const r of reels.filter(r=>r.file))assert.equal(js.includes(r.file),type!=='play',r.title);
  }
 });
 test('each later location shows its own change at the corresponding player action',()=>{

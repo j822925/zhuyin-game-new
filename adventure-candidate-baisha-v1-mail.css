@@ -48,7 +48,14 @@ body:not(.on-painted-island) .post-ground-letter,.post-ground-letter[hidden]{dis
 #baisha-adventure .post-next button{margin-right:8px;margin-top:6px}
 #baisha-adventure .post-sheet .post-progress{color:#346459;font-size:16px;font-weight:700;margin-bottom:9px}
 #baisha-adventure .post-sheet .post-label{letter-spacing:2px;font-weight:800;margin:15px 0 5px;color:#90612d}
-#baisha-adventure .post-clips>button{font-size:16px}
+#baisha-adventure .post-clips>button{display:grid;grid-template-columns:1fr auto;align-content:center;gap:5px 10px;font-size:16px;padding:14px 16px}
+#baisha-adventure .post-clips small{grid-column:1/-1;color:#755427;letter-spacing:.06em}
+#baisha-adventure .post-clips strong{color:#204c43;white-space:normal;line-height:1.45}
+#baisha-adventure .post-clips span{font-size:15px;color:#fff9dc;background:#2c6255;border-radius:20px;padding:6px 12px}
+#baisha-adventure .post-clips button:disabled span{color:#46544c;background:#eeeee6}
+#baisha-adventure .post-clips button:focus-visible{outline:3px solid #aa6922;outline-offset:2px}
+#baisha-adventure .post-cinema .post-status{background:#0c242ede;border-radius:14px;padding:12px;color:#fff9e7;pointer-events:none}
+#baisha-adventure .post-cinema .post-status[hidden]{display:none}
 #baisha-adventure[open][data-page=map]>header .post-btn{pointer-events:auto}
 #baisha-adventure[open][data-page=map]>header h2{margin-right:auto}
 #baisha-adventure[open][data-page=map]>header button.post-btn{padding:5px 10px;font-size:17px}
