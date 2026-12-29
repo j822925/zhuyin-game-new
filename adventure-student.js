@@ -1,3 +1,4 @@
+import {districtBridge} from './district-house-bridge.js';
 import {celebrateReward} from './reward-sparkle.js?v=20261201-sparkle1';
 import {createStudentSession} from './student-session.js';
 import {createApiClient} from './api-client.js';
@@ -176,6 +177,7 @@ export async function connectForestStudent({classId='main',blocked}={}){
  window.addEventListener('pagehide',flushOnHide);
  // Explicit exits wait for the same durable operation; no sendBeacon with credentials.
  document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(!a||a.target==='_blank'||a.dataset.forestLeaving||a.getAttribute('href').startsWith('#'))return;const url=new URL(a.href);if(url.origin!==location.origin)return;e.preventDefault();void store.flush().then(ok=>{if(ok)location.assign(url.href);});},true);
+ if(store.harborAccess?.studio===true)store.districtHomes=districtBridge(store,()=>auth.read(),session.seat,classId);
  if(store.harborAccess?.studio===true||store.harborAccess?.play===true){
   const base='https://zhuyin-api.j822925.workers.dev/harbor/';
   const suffix='?class='+encodeURIComponent(classId);

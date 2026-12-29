@@ -1,0 +1,10 @@
+'use strict';
+const esbuild=require('esbuild'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+assert.equal(esbuild.version,'0.25.12');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'district-homes.bundle.js');
+const b=esbuild.buildSync({absWorkingDir:root,entryPoints:['district-homes.js'],outfile:out,bundle:true,format:'esm',platform:'browser',charset:'utf8',minify:true,target:'es2022',write:false,metafile:true,legalComments:'none'});
+for(const name of Object.keys(b.metafile.inputs))assert.match(name,/^district-[-a-z]+\.js$/);
+const buf=b.outputFiles[0].contents;
+if(process.argv.includes('--apply'))fs.writeFileSync(out,buf);
+assert(fs.readFileSync(out).equals(buf),'outdated district homes bundle');
+console.log('district-homes verified',buf.length);

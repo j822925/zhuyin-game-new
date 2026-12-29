@@ -95,6 +95,21 @@ export async function openForestSync({send,storage,key,fresh,onStatus=()=>{},onB
    const state={...copy(result.state),stars:result.stars};
    writeRecord({revision:result.revision,baseStars:result.stars,state,dirty:false});
    current=state;revision=result.revision;baseStars=result.stars;this.state=copy(current);onBalance(current.stars);return copy(current);},
+  // Housing commits separately. Advance both wallet baselines at once so
+  // the next ordinary forest save never tries to pay for the same item.
+  districtBalance(stars=baseStars,peek=false){
+   if((storage.getItem(key)??null)!==lastRecord)throw Error('forest_tab_changed');
+   if(peek&&stars===baseStars&&!pending&&!running)return;
+   if(pending||running||journal)throw Error('pending_save');
+   if(!Number.isSafeInteger(stars)||stars<0)throw Error('forest_unconfirmed');
+   if(stars===baseStars)return;
+   const next={...current,stars};
+   // A full disk must not invalidate an already confirmed receipt. A clean
+   // local record is ignored next time in favour of the server wallet.
+   try{writeRecord({revision,baseStars:stars,state:next,dirty:false});}
+   catch(e){if(e.message!=='storage_unavailable')throw e;}
+   current=next;baseStars=stars;this.state=copy(current);onBalance(stars);
+  },
   get currentState(){return copy(current);},
   save(next){if(pending||running){onStatus('error','pending_save');return false;}
    // The four established room editors submit their own room layout. If a

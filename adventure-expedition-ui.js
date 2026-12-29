@@ -42,6 +42,7 @@ function experienceLabel(hero){
  return needed?'EXP '+hero.xp+'/'+needed:'最高等級';
 }
 import {islandFrameClock,updateData} from './adventure-frames.js';
+import {districtArt} from './district-house-art.js';
 export function createExpedition(api){
  const dialog=document.createElement('dialog');dialog.id='expedition';dialog.setAttribute('aria-label','區域遠征');document.body.append(dialog);
  let z=null,view='field',message='',generation=0,loading=false,questionFailed=false,audio=null,raf=0,position={x:50,y:77},target=null;
@@ -49,6 +50,8 @@ export function createExpedition(api){
  let motion=null,resolving=false,opening=false,saveFailed=false,exitDock=null;
  let local=false,localWon=null,actors=[],keys=new Set(),shopArrivalHeld=false,exitArrivalHeld=true;
  let steps=[],communityView=null,playerFacing=0;
+ const housing=globalThis.ForestStudent?.districtHomes;
+ const insideProperty=()=>housing&&dialog.hasAttribute('data-inside-property');
  let currentHome=null,updateResident=null,arrival=null,refreshCoins=null;
  const homeFloor=()=>residentHomeFloors[currentHome?.art];
  const stick=document.createElement('button');
@@ -66,7 +69,7 @@ export function createExpedition(api){
   render();dialog.focus({preventScroll:true});
  }
  function leaveNeighborhood(){if(currentHome)visitHome(null);else changeDistrict(false);}
- function canTravel(fromHunger=false){return dialog.open&&!local&&(roaming()||fromHunger&&view==='intro')&&!run()?.battle&&!opening&&!resolving&&!loading&&!exitDock?.open&&!cards.busy&&!presentation?.busy;}
+ function canTravel(fromHunger=false){return dialog.open&&!insideProperty()&&!local&&(roaming()||fromHunger&&view==='intro')&&!run()?.battle&&!opening&&!resolving&&!loading&&!exitDock?.open&&!cards.busy&&!presentation?.busy;}
  async function leaveForMap({fromHunger=false}={}){
   if(!canTravel(fromHunger))return false;
   stopWalk();const token=generation;
@@ -241,7 +244,7 @@ export function createExpedition(api){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseControls();});
  function drawPlayer(now){
   if(!dialog.open)return;
-  if(document.hidden||cards.busy||exitDock?.open||api.chapter?.busy){raf=requestAnimationFrame(drawPlayer);return;}
+  if(document.hidden||cards.busy||exitDock?.open||api.chapter?.busy||insideProperty()){raf=requestAnimationFrame(drawPlayer);return;}
   const active=target||steps.length||arrival||joystick.input.active||keys.size||resolving;
   const dt=frameTime(now,active?60:roaming()?30:15);
   if(!dt){raf=requestAnimationFrame(drawPlayer);return;}
@@ -442,6 +445,7 @@ export function createExpedition(api){
    if(api.profile)dialog.querySelector('.exp-header nav').append(api.profile.makeButton({stopHere:stopWalk}));
    addTravelButton(dialog.querySelector('nav'),api.travel);
    const field=dialog.querySelector('.exp-field');
+   if(housing&&!currentHome)mountLots(panel);
    communityView=communityZoom(field,dialog.querySelector('nav'),stopWalk,(x,y)=>field.onclick({target:field,clientX:x,clientY:y}),()=>position,()=>joystick.input.active);
    return;
   }
@@ -511,6 +515,26 @@ export function createExpedition(api){
   }
  }
  async function visitShop(){if(!api.openShop||local||view!=='field'||run()?.battle)return;shopArrivalHeld=true;const token=++generation;stopWalk();cancelAnimationFrame(raf);stopAudio();dialog.close();api.stop();const restore=()=>{if(token!==generation)return;dialog.showModal();view='field';render();};try{if(await api.openShop(z.id,restore)===false)restore();}catch{restore();message='商店暫時沒開好，請再試一次';render();}}
+ function mountLots(panel){
+  const world=dialog.querySelector('.exp-world'),nav=dialog.querySelector('.exp-header nav');
+  const id=z.id,entry=document.createElement('button');
+  entry.type='button';entry.className='estate-nav';entry.ariaLabel='我的房子';entry.textContent='🏡';
+  nav.append(entry);
+  async function start(open=false){
+   if(entry.disabled)return;
+   entry.disabled=true;
+   try{
+    const m=await import(new URL('./district-homes.bundle.js?v=20261229-houses1',location.href).href);
+    if(!dialog.open||!world.isConnected)return;
+    await m.connectLots({world,entry,panel,host:dialog,id,street:neighborhoods[id].name,zone:z.name,
+     map:neighborhoodArt(id,true),stop:stopWalk,bridge:housing,art:districtArt(api),toast:api.toast,open});
+   }catch{
+    entry.disabled=false;entry.onclick=()=>start(true);
+    if(open)api.toast('房屋暫時沒載好，請再點一次。');
+   }
+  }
+  void start();
+ }
  function renderIntro(){
   view='intro';render();view='intro';
   const panel=dialog.querySelector('.exp-panel'),r=run(),stats=enemyStats(z,true);
