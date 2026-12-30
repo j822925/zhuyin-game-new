@@ -4,6 +4,9 @@ import {crafts,craftShape,craftSurfaces} from './district-crafts.js';
 import {views} from './district-craft-frames.js';
 
 const editions=crafts.map(f=>({...f,footprint:t=>craftShape(f,t),deckView:t=>craftSurfaces(f,t)}));
+const diagonal=new Set(['glass','pavilion','tail','palm','scallop','skiff','scope','signal','pearl','lightbed','shade',
+ 'rosebed','tilebed','beaconbed','orbitbed','tulip','hammock','trunk','compass','jelly','whaletable',
+ 'seahorse','royal','rampart','sickle','violet','lotus','globe']);
 const byId=new Map(editions.map(f=>[f.id,f]));
 const local=id=>typeof id==='string'&&byId.get(id.replace(/__(?:[2-9]|[1-9][0-9]+)$/,''));
 
@@ -34,7 +37,9 @@ export function installCrafts(art){
   coveredShelf(f,host,item){
    if(!f.localCraft)return original.coveredShelf(f,host,item);
    const angle=art.effectiveTurn(host);
-   if(f.key==='glass'&&item.surface>0)return angle>=2&&angle<=6;
+   // Only the top of an unobstructed shelf can carry decorations through a full turn.
+   if(f.key==='glass'&&item.surface>0||f.levels&&(item.surface>0||!['bamboo','turret','celestial'].includes(f.key)))return angle>=2&&angle<=6;
+   if(['oyster','sequin'].includes(f.key))return angle>=3&&angle<=5;
    return f.deck?.[3]==='座墊'&&angle>=3&&angle<=5;
   },
   bounds(p){
@@ -50,7 +55,7 @@ export function installCrafts(art){
    if(!sheet)return;
    const {left,top,width,height,foot,x,y,w,h}=frame(f,p);
    ctx.save();
-   if(!p.on){
+   if(!p.on&&!f.flat){
     ctx.translate(p.x,p.y-foot.height*.43);ctx.scale(foot.width*.61,foot.height*.73);
     const fade=ctx.createRadialGradient(0,0,0,0,0,1);
     fade.addColorStop(0,'#46230657');fade.addColorStop(.6,'#46230631');fade.addColorStop(1,'#46230600');
@@ -59,11 +64,12 @@ export function installCrafts(art){
    ctx.restore();
    ctx.drawImage(sheet,left,top,width,height,x,y,w,h);
   },
-  thumb(canvas,id){
+  previewAngle:id=>diagonal.has(local(id)?.key)?1:0,
+  thumb(canvas,id,angle){
    const f=local(id);
    if(!f)return original.thumb(canvas,id);
    const sheet=loaded.get(f.key);if(!sheet)return;
-   const [x,y,w,h]=views[f.key].frames[['glass','pavilion','tail','palm','scallop','skiff','scope','signal','pearl','lightbed','shade'].includes(f.key)?1:0];
+   const [x,y,w,h]=views[f.key].frames[angle??(diagonal.has(f.key)?1:0)];
    const ctx=canvas.getContext('2d'),ratio=.94*Math.min(canvas.width/w,canvas.height/h);
    ctx.clearRect(0,0,canvas.width,canvas.height);
    ctx.imageSmoothingQuality='high';

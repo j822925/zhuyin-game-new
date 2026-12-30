@@ -206,3 +206,7 @@ dialog.district-home:not([open]),.district-home [hidden]{display:none!important}
 .district-home .dh-product[data-local-craft]{position:relative;background:linear-gradient(0deg,var(--dh-paper),#fffef6 60%);border-color:var(--dh-accent)}
 .dh-product[data-local-craft]::after{content:attr(data-local-craft);position:absolute;left:0;top:0;color:#633a16;background:#ffe19a;border-radius:0 0 14px 0;padding:4px 8px;font:bold 13px/1.15 system-ui;pointer-events:none}
 @media(max-width:780px),(max-height:530px){.dh-product[data-local-craft]::after{display:none}}
+
+.dh-prompt>.dh-turntable{width:min(100%,410px);display:grid;grid-template-columns:48px minmax(0,1fr) 48px;grid-template-rows:minmax(0,1fr);padding:5px;overflow:visible}
+.dh-turntable canvas{min-width:0;min-height:0;filter:drop-shadow(0 4px 2px #6e492327)}
+.district-home .dh-turntable .dh-x{color:var(--dh-accent);min-width:44px;min-height:44px}

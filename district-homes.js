@@ -8,7 +8,7 @@ let style;
 async function ensureStyle(){
  if(!style)style=new Promise((resolve,reject)=>{
   const link=document.createElement('link');
-  link.rel='stylesheet';link.href='district-homes.css?v=20261229-studio2';
+  link.rel='stylesheet';link.href='district-homes.css?v=20261229-crafts3';
   link.onload=resolve;
   link.onerror=()=>{link.remove();style=null;reject(Error('unavailable'));};
   document.head.append(link);

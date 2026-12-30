@@ -16,12 +16,12 @@ const plain=districtArt({art:()=>({})});
 const art=installCrafts(plain);
 const base={x:640,y:545};
 test('local stock stays in the correct neighbourhood, is not free and never enters the legacy inventory',()=>{
- assert.equal(crafts.length,30);assert.equal(new Set(crafts.map(f=>f.id)).size,30);
+ assert.equal(crafts.length,130);assert.equal(new Set(crafts.map(f=>f.id)).size,130);
  assert.equal(plain.catalog,FURNITURE);
  for(const z of AREAS){
-  const rows=stock(art,z),family=rows[0][1].slice(0,3);
+  const rows=stock(art,z),family=rows[0][1].slice(0,13);
   assert.deepEqual(rows.at(-1)[1].filter(x=>x.localCraft),family);
-  assert.equal(family.length,3);
+  assert.equal(family.length,13);
   for(const f of family){
    assert(f.price>=30&&f.price<=155);assert.equal(f.shopZone,z);
    assert.equal(art.product(f.id+'__64'),f);assert(!art.product(f.id+'__1'));
@@ -95,4 +95,56 @@ test('sliding a rotated small lamp between identical tables preserves its indepe
  s.layout=propose(art,s,v,pointed[0].position);
  assert.equal(art.visible(s).find(p=>p.id===v).turn,3);
  assert.equal(art.visible(s).find(p=>p.id===v).on,u);
+});
+
+test('ten additions per district include three movable ornaments, a rug and the original local series',()=>{
+ const newPieces=crafts.slice(30);
+ for(const z of AREAS){
+  const inStreet=newPieces.filter(f=>f.shopZone===z);
+  assert.equal(inStreet.length,10);
+  assert.equal(inStreet.filter(f=>f.small).length,3);
+  assert.equal(inStreet.filter(f=>f.flat).length,1);
+  const rows=stock(art,z);
+  for(const f of inStreet){
+   const categories=rows.slice(1,-1).filter(([,items])=>items.some(i=>i.id===f.id));
+   assert.equal(categories.length,1,f.name);
+   if(f.small||f.flat)assert.equal(categories[0][0],'擺飾');
+   if(f.deck?.[3]==='座墊')assert.equal(categories[0][0],'床椅');
+  }
+  const mat=inStreet.find(f=>f.flat),seat=inStreet.find(f=>f.deck);
+  const s=roomState([seat.id,mat.id],[{id:seat.id,...base}]);
+  const poses=propose(art,s,mat.id,{...base,turn:1});
+  assert(poses);
+  s.layout=poses;
+  const visible=art.visible(s);
+  assert.equal(visible[0].id,mat.id);
+  assert.equal(hitTest(art,visible,{x:base.x,y:base.y-23}),seat.id);
+ }
+});
+
+test('each local shelf accepts the ornaments in its shop, including multilevel recesses, and keeps them on a valid turn',()=>{
+ let n=0;
+ for(const host of crafts.filter(f=>f.deck)){
+  const product=art.product(host.id),levels=art.surfaces(product,base);
+  for(const item of crafts.filter(x=>x.small&&x.shopZone===host.shopZone)){
+   const start=roomState([host.id,item.id],[{id:host.id,turn:0,...base}]);
+   const choices=supports(art,start,item.id);
+   assert.equal(choices.length,levels.length,host.key+' '+item.key);
+   for(const option of choices){
+    const row=propose(art,start,item.id,option.position);
+    assert(row,host.key);
+    const filled=roomState(start.furnitureOwned,row);
+    const next=propose(art,filled,host.id,{...base,turn:1});
+    assert(next,host.key+' '+item.key+' '+option.i);
+    const visible=art.visible(roomState(start.furnitureOwned,next)),child=visible.find(f=>f.id===item.id);
+    assert.equal(child.on,host.id);assert.equal(child.surface,option.i);
+    const r=art.bounds(child);assert.equal(hitTest(art,visible,{x:r.x+r.w/2,y:r.y+r.h/2},.37),item.id);
+    if((host.levels&&option.i>0)||host.deck[3]==='座墊'||['oyster','sequin','boatshelf','fan'].includes(host.key)){
+     assert.equal(propose(art,filled,host.id,{...base,turn:4}),null);
+    }
+    n++;
+   }
+  }
+ }
+ assert(n>=230);
 });

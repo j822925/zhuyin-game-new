@@ -4,7 +4,7 @@ import {openShop,shelfArt} from './district-house-shop.js';
 import {roomState,ground,propose,turn,hitTest,supports} from './district-house-layout.js';
 
 export function enterRoom(ui,lot){
- const {art,theme,id}=ui;
+ const {art,theme,id}=ui,browse={};
  const home=()=>ui.view.street.lots[lot],items=()=>home().items;
  const houseName=theme.names[home().look],key=ui.key+':'+lot;
  let layout=home().layout,history=[],selected='',editing=false,offset=0;
@@ -100,7 +100,7 @@ export function enterRoom(ui,lot){
   }
   function shop(){
    if(!enabled())return;
-   keepDraft();openShop(ui,lot,show);
+   keepDraft();openShop(ui,lot,show,browse);
   }
   function leave(){
    if(!live||ui.busy||turning)return;
