@@ -18,3 +18,20 @@
 @keyframes island-invite-in{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:translateX(0)}}
 @media(max-width:700px){#island-invitation{top:auto;bottom:100px;right:12px;width:218px;padding:13px}#island-invitation strong{font-size:16px}#island-invitation p{font-size:12px;margin:6px 0}#island-invitation small{font-size:11px}}
 @media(prefers-reduced-motion:reduce){#island-invitation{animation:none}}
+
+/* At the dock the existing destination prompt becomes the departure board. */
+body.on-painted-island .world-card>#island-invitation[data-pier]{
+ grid-row:2;align-self:start;justify-self:center;margin-top:5px;
+ width:max-content;max-width:calc(100% - 12px);padding:7px 10px;
+ border:2px solid #c5a669;border-radius:21px;background:#fffbebf7;
+ box-shadow:0 4px 0 #8b6633ab,0 9px 18px #30261533
+}
+#island-invitation[data-pier] :is(.invitation-info,.invitation-note){display:none}
+#island-invitation[data-pier] .pier-routes{display:contents}
+#island-invitation[data-pier] :is(.pier-routes button,.invitation-enter){min-height:44px;white-space:nowrap}
+body:not(.on-painted-island) #island-invitation[data-pier] .pier-routes button{width:100%;margin-top:8px}
+body.on-painted-island #island-invitation[data-pier] .pier-routes button{padding:6px 14px}
+@media(max-width:650px){
+ body.on-painted-island #island-invitation[data-pier] strong{display:none}
+ body.on-painted-island #island-invitation[data-pier] :is(.pier-routes button,.invitation-enter){padding:5px 4px;min-width:0;flex:1 0 auto;font-size:clamp(12px,3vw,15px)}
+}

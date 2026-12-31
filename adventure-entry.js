@@ -1,3 +1,4 @@
+import {installHarbor} from './harbor-entry.js';
 import {connectForestStudent} from './adventure-student.js';
 import {createForestAccess} from './adventure-access.js';
 import {resolveApiEndpoint} from './api-endpoint.js';
@@ -20,25 +21,14 @@ if(await gate.check()){
  try{
   const student=await connectForestStudent({classId,blocked});
   globalThis.ForestStudent=student;
-  // Optional island workshop ships separately. A bad network must not strand the village.
-  if(student?.harbor){
-   const harborEntry=new URL('./harbor-entry.js?v=20261229-studio2',location.href);
-   import(harborEntry.href).then(m=>m.installHarbor(student.harbor)).catch(()=>{
-    const retry=document.createElement('button');
-    retry.textContent='⛵ 重試';retry.type='button';retry.className='hud-button';
-    retry.onclick=async()=>{retry.disabled=true;
-     try{harborEntry.searchParams.set('retry',Date.now());(await import(harborEntry.href)).installHarbor(student.harbor);retry.remove();}
-     catch{retry.disabled=false;}
-    };
-    document.querySelector('.world-top')?.append(retry);
-   });
-  }
+  // The routes are local. Load their art and activities only after an interaction.
+  if(student?.harbor)installHarbor(student.harbor);
   if(globalThis.ForestStudent)await startAdventureRelease({
    student,policy:ADVENTURE_RELEASE_POLICY,
    loadCandidate:url=>student.trialGrant==='baisha-v1:journey'
-    ?import('./adventure-candidate-baisha-journey.bundle.js?v=20261229-crafts3')
-    :import(url+'?v=20261229-crafts3'),
-   loadStable:()=>import('./adventure-play.bundle.js?v=20261229-crafts3')
+    ?import('./adventure-candidate-baisha-journey.bundle.js?v=20261231-pier1')
+    :import(url+'?v=20261231-pier1'),
+   loadStable:()=>import('./adventure-play.bundle.js?v=20261231-pier1')
   });
  }catch(e){blocked(e.message==='forest_closed'?'closed':e.message==='authentication_required'?'login':'offline');}
 }

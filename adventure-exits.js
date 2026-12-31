@@ -1,6 +1,7 @@
 import {GROVE_ENTRY,GROVE_EXIT,DESTINATIONS,islandWalkable} from './adventure-exploration-model.js';
 import {ROOM_KITCHEN_APPROACH,ROOM_BEDROOM_APPROACH,clearSegment} from './adventure-model.js';
 import {FARM_GATE,POND_BANK} from './adventure-life-model.js';
+import {islandMapPoint} from './data/island-map-space.js';
 
 const exit=(id,point,target,radius=55)=>({id,...point,target,radius});
 function islandExit(d){
@@ -26,16 +27,19 @@ export const districtGates=new Map(AREA_EXITS.island.filter(e=>e.approach).map(e
 export function atDistrictGate(foot,gate){
  return Math.hypot(foot.x-gate.x,foot.y-gate.y)<=gate.radius+16&&clearSegment(foot,gate,islandWalkable);
 }
+// The shore is the map landing. Board at the walkable end of the wooden pier.
+export const SHIP_STOP={...AREA_EXITS.island.find(e=>e.id==='harbor'),...islandMapPoint(501,886)};
 // Latch until the player leaves the doorway: no bounce on arrival, reopen on
 // closing a shop, or repeated locked-entry prompt while standing still.
-export function createExitProximity(){
+export function createExitProximity(withFerry=false){
+ const exits=withFerry?{...AREA_EXITS,island:AREA_EXITS.island.map(e=>e.id===SHIP_STOP.id?SHIP_STOP:e)}:AREA_EXITS;
  let current=null,held=new Set();
  const distance=(p,e)=>Math.hypot(p.x-e.x,p.y-e.y);
- function reset(area,p){current=area;held=new Set((AREA_EXITS[area]||[]).filter(e=>distance(p,e)<=e.radius+24).map(e=>e.id));}
+ function reset(area,p){current=area;held=new Set((exits[area]||[]).filter(e=>distance(p,e)<=e.radius+24).map(e=>e.id));}
  function poll(area,p,blocked=false,walkGoal=null){
   if(blocked)return null;
   if(current!==area){reset(area,p);return null;}
-  for(const e of AREA_EXITS[area]||[]){
+  for(const e of exits[area]||[]){
    const d=distance(p,e);if(d>e.radius+24)held.delete(e.id);
    else if(d<=e.radius&&!held.has(e.id)){
     if(walkGoal&&distance(walkGoal,e)>e.radius)continue;

@@ -36,7 +36,7 @@ export function createPort(bridge,afterClose){
   },leave:fn=>cleanup=fn,get seq(){return seq;}
  };
  let seq=0,cleanup,store,back,notice,checking=false,timer,closing=false,allowed=false,screen,loaded=false;
- let currentClose,tryAgain,guardExit,lastCheck=0;
+ let currentClose,tryAgain,guardExit,lastCheck=0,errand=null;
  function toast(text,ms=2300){
   clearTimeout(notice);feedback.textContent=text;feedback.hidden=!text;
   if(text)notice=setTimeout(()=>feedback.hidden=true,ms);
@@ -60,10 +60,10 @@ export function createPort(bridge,afterClose){
   seq++;cleanup?.();cleanup=null;toast('');hideSheet();
   screen=id;back=previous;modal.dataset.page=id;
   heading.textContent=title;
-  const q=previous?button('返回','back',()=>back?.(),'hb-return'):button('回探險島','back',close,'hb-return');
+  const q=previous?button('返回','back',()=>back?.(),'hb-return'):button(errand?'回去聊天':'回探險島','back',close,'hb-return');
   head.replaceChildren(q,heading,saveInfo);
   update(store?.mode||'loading');
-  if(previous)head.append(button('離開碼頭','close',close,'hb-quiet hb-quit',true));
+  if(previous)head.append(button(errand?'回去聊天':'離開碼頭','close',close,'hb-quiet hb-quit',true));
   body.replaceChildren();body.className='hb-body hb-view-'+id;
   body.scrollTop=0;
  }
@@ -84,7 +84,7 @@ export function createPort(bridge,afterClose){
   seq++;cleanup?.();cleanup=null;clearTimeout(notice);clearInterval(timer);
   store?.dispose();store=null;document.removeEventListener('visibilitychange',foreground);
   loaded=false;hideSheet();body.replaceChildren();if(modal.open)modal.close();
-  modal.remove();closing=false;afterClose();
+  modal.remove();errand=null;closing=false;afterClose();
  }
  async function close(){
   if(closing||guardExit?.())return;
@@ -107,7 +107,7 @@ export function createPort(bridge,afterClose){
  function revoked(reason){
   if(!modal.open)return;
   allowed=false;
-  page('回港',null,'message');
+  page(errand?'居民委託':'回港',null,'message');
   message(msg[reason]||msg.harbor_closed,button('回探險島','back',finish,'hb-primary'));
  }
  async function check(embark=false){
@@ -123,7 +123,7 @@ export function createPort(bridge,afterClose){
  }
  function foreground(){if(!document.hidden)void check();}
  function message(text,action){
-  const banner=tag('div','hb-notice');banner.append(icon('anchor',50),tag('p','',text));if(action)banner.append(action);body.append(banner);
+  const banner=tag('div','hb-notice');banner.append(icon(errand?'book':'anchor',50),tag('p','',text));if(action)banner.append(action);body.append(banner);
  }
  function portal(title,caption,art,action,accent){
   const b=tag('button','hb-destination '+accent);b.type='button';b.onclick=action;
@@ -132,13 +132,16 @@ export function createPort(bridge,afterClose){
   const arrow=tag('span','hb-dest-go');arrow.append(icon('next',22));
   b.append(cover,words,arrow);return b;
  }
- function go(view='port',zone){
+ function go(view='port'){
   if(!store?.ready||!modal.open)return;
-  if(['house','book','quest'].includes(view)&&!store.access.studio)view='port';
+  // A resident's conversation never doubles as a ferry or another district's entrance.
+  if(errand){
+   if(!store.access.studio){page('居民委託',null,'message');message('居民委託暫時沒有開放。');return;}
+   return visit(kit,errand);
+  }
+  if(view==='house'&&!store.access.studio){page('星砂碼頭',null,'message');message('方塊工坊暫時沒有開放。');return;}
   if(['world','mine','common','sea','yards','range','crew'].includes(view)&&!allowed){revoked('harbor_closed');return;}
   if((view==='world'||view==='range')&&store.access.frontier)return enterMainland();
-  if(view==='quest')return visit(kit,zone);
-  if(view==='book')return missionBook(kit);
   if(view==='sea'){
    if(Date.now()-lastCheck<40000)return voyage();
    const mark=seq;
@@ -154,10 +157,7 @@ export function createPort(bridge,afterClose){
     portal('大家一起蓋','和同班夥伴蓋房子、點亮八盞燈','common',()=>go('common'),'coral'));
   }else{
    if(allowed)way.append(portal('星砂方塊島','搭船出發','sea',()=>go('sea'),'sea'));
-   if(store.access.studio){
-    way.append(portal('方塊工坊','自由練習蓋小屋','house',()=>go('house'),'coral'),
-     portal('居民委託','十區集章　'+store.plan.done.length+' / 10','book',()=>go('book'),'violet'));
-   }
+   if(store.access.studio)way.append(portal('方塊工坊','自由練習蓋小屋','house',()=>go('house'),'coral'));
   }
   way.dataset.count=String(way.childElementCount);body.append(way);
  }
@@ -438,25 +438,27 @@ export function createPort(bridge,afterClose){
   cleanup=()=>{guardExit=null;tryAgain=null;for(const job of wait.values())clearTimeout(job.timeout);wait.clear();
    clearTrip();clearTimeout(waveTimer);crew?.close();scene.dispose();};
  }
- function open(view,zone){
+ function open(view,request){
   if(modal.open)return;
+  errand=view==='quest'?request:null;
+  const title=errand?'居民委託':'星砂碼頭',loading=errand?'正在聽居民說話…':'正在準備小船…';
   (document.fullscreenElement||document.body).append(modal);
-  if(modal.isConnected&&!modal.open)modal.showModal();page('星砂碼頭',null,'message');message('正在準備小船…');
+  if(modal.isConnected&&!modal.open)modal.showModal();page(title,null,'message');message(loading);
   document.addEventListener('visibilitychange',foreground);timer=setInterval(()=>void check(),45000);
   async function load(){
    update('loading');
    const active=store=workshop(bridge,{status:update,revoke:revoked,replace:()=>{
     tryAgain?.();
-    if(screen==='book')missionBook(kit);
+    if(errand&&screen==='book')missionBook(kit,errand);
    }});
    try{
     await active.load();if(active!==store)return;
-    loaded=true;lastCheck=Date.now();allowed=store.access.play;go(view,zone);
+    loaded=true;lastCheck=Date.now();allowed=store.access.play;go(view);
     if(store.conflicts.length)conflict();
    }catch(e){
     if(active!==store)return;
-    store.dispose();store=null;page('星砂碼頭',null,'message');
-    message(msg[e.message]||'這次沒連上，作品還在。',button('再試一次','retry',()=>{body.replaceChildren();message('正在準備小船…');void load();},'hb-primary'));
+    store.dispose();store=null;page(title,null,'message');
+    message(msg[e.message]||'這次沒連上，作品還在。',button('再試一次','retry',()=>{body.replaceChildren();message(loading);void load();},'hb-primary'));
    }
   }
   void load();

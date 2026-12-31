@@ -16,9 +16,14 @@ export const stories={
  bridge:['星門長橋','星穗連線','🌟','橋上的星圖不見了。從發光的星星開始，照著小圖把星星連起來。','星星又在橋上閃閃發光了！'],
  deep:['幻潮深境','紫潮月石','🌙','水面浮出一輪月亮。照著月影選出石頭，拼回月亮吧！','月光映在海面上，真美。']
 };
-function portrait(id){
- const node=tag('img','hb-resident'),role=residentRole(neighborhoods[id].sprite);
- node.alt='';node.draggable=false;node.src=outfitAsset(role?.id||'rabbit','portrait');
+function portrait(id,sprite=neighborhoods[id].sprite){
+ const node=tag('img','hb-resident'),role=residentRole(sprite);
+ if(!role){
+  const figure=tag('span','hb-resident');
+  figure.style.background='url("assets/resident-homes/walk-'+sprite+'.webp") 0 0 / 500% 300% no-repeat';
+  return figure;
+ }
+ node.alt='';node.draggable=false;node.src=outfitAsset(role.id,'portrait');
  node.onerror=()=>node.replaceWith(tag('span','hb-resident',stories[id][2]));return node;
 }
 function say(text){
@@ -30,31 +35,32 @@ function say(text){
  if(preferred)request.voice=preferred;
  channel.speak(request);return true;
 }
-export function missionBook(kit){
- kit.page('居民委託',()=>kit.go(),'book');
+export function missionBook(kit,errand){
+ kit.page('十區集章冊',()=>visit(kit,errand),'book');
  const list=tag('div','hb-passport');
  const done=kit.done(),caption=tag('div','hb-pass-title');
- caption.append(tag('strong','',done.length===10?'旅程完成！':'十區集章冊'),tag('span','',done.length+' / 10'));
+ caption.append(tag('strong','',done.length===10?'旅程完成！':'到各區找居民聊天'),tag('span','',done.length+' / 10'));
  for(const [i,id] of HARBOR_ZONES.entries()){
   const [region,title,emblem]=stories[id],seen=done.includes(id);
-  const card=tag('button','hb-stamp');card.type='button';card.dataset.zone=id;
+  const card=tag('div','hb-stamp');card.setAttribute('role','img');card.dataset.zone=id;
   card.dataset.earned=String(seen);card.setAttribute('aria-label',region+' '+title+(seen?' 已集章':''));
   const pic=tag('span','hb-stamp-pic');pic.append(portrait(id));
   const spot=tag('span','hb-stamp-mark',seen?emblem:String(i+1));
   spot.setAttribute('aria-hidden','true');
-  card.append(pic,spot,tag('small','',region),tag('strong','',title));card.onclick=()=>visit(kit,id);
+  card.append(pic,spot,tag('small','',region),tag('strong','',title));
   list.append(card);
  }
  kit.body.append(caption,list);
 }
-export function visit(kit,zone){
- if(!HARBOR_ZONES.includes(zone))return missionBook(kit);
+export function visit(kit,errand){
+ const {zone,resident,sprite}=errand;
+ if(!HARBOR_ZONES.includes(zone))return;
  const [region,title,emblem,request,thanks]=stories[zone],n=neighborhoods[zone];
- kit.page(region,()=>missionBook(kit),'quest');
+ kit.page(region,null,'quest');
  const trip=kit.seq;
  let dispose,ownVoice=false;
  const view=tag('div','hb-visit');view.dataset.zone=zone;
- view.style.backgroundImage='linear-gradient(#1239561a,#102c506b),url("'+neighborhoodArt(zone,true)+'")';
+ view.style.backgroundImage='linear-gradient(#1239561a,#102c506b),url("'+(errand.homeArt||neighborhoodArt(zone,true))+'")';
  kit.body.append(view);
  const stop=()=>{if(ownVoice)window.speechSynthesis?.cancel();ownVoice=false;};
  kit.leave(()=>{stop();dispose?.();});
@@ -63,13 +69,14 @@ export function visit(kit,zone){
   dispose?.();dispose=null;stop();
   const line=earned?thanks:request;
   const chat=tag('div','hb-chat'),side=tag('div','hb-chat-person'),words=tag('div','hb-chat-lines');
-  side.append(portrait(zone),tag('strong','',n.resident));
+  side.append(portrait(zone,sprite),tag('strong','',resident||n.resident));
   const top=tag('div','hb-chat-title');
   top.append(tag('span','',earned?'集章成功　'+kit.done().length+' / 10':n.name),button('聽一聽','sound',()=>listen(line),'hb-listen'));
   words.append(top,tag('h3','',emblem+' '+title),tag('p','',line));
   const row=tag('div','hb-chat-row');
-  if(earned)row.append(button('再玩一次','retry',start),button('看集章冊','book',()=>missionBook(kit),'hb-primary'));
-  else row.append(button('接受委託','next',start,'hb-primary'));
+  const done=kit.done().includes(zone);
+  row.append(button(done?'再玩一次':'接受委託',done?'retry':'next',start,earned?'':'hb-primary'),
+   button('看集章冊','book',()=>missionBook(kit,errand),earned?'hb-primary':''));
   words.append(row);chat.append(side,words);view.replaceChildren(chat);
  }
  function start(){

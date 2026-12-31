@@ -133,7 +133,13 @@ export function createVisitedMap(api){
       if(p.id==='gallery'){document.dispatchEvent(new Event('gallery-map-entry'));return;}
       if(p.zone){land(DESTINATIONS.find(d=>d.zone===p.zone));await api.expedition().open(p.zone,{approved:true,place:p});return;}
       if(p.shop){land(DESTINATIONS.find(d=>d.id===p.shop));await api.shop().open(p.shop);return;}
-      if(p.id==='harbor'||p.peer){land(DESTINATIONS.find(d=>d.kind==='visits'));await api.visits().open(p.peer,p.room);return;}
+      if(p.id==='harbor'||p.peer){
+        const pier=DESTINATIONS.find(d=>d.kind==='visits');
+        land(pier);
+        if(!p.peer&&globalThis.IslandHarbor)api.exploration().selectDestination(pier.id);
+        else await api.visits().open(p.peer,p.room);
+        return;
+      }
       arrived(p.id);
     }catch{api.toast('暫時無法前往，請再試一次。');}
     finally{journey=false;}

@@ -48,10 +48,10 @@ import {createExpedition} from './adventure-expedition-ui.js?v=20261212-retakes1
 import {GROVE_WORLD,GROVE_ENTRY,GROVE_EXIT,ISLAND_ENTRY,ISLAND_WORLD,DESTINATIONS,islandWalkable,newEncounter,advanceEncounters,enemySpec,dismissEncounter,settleEncounter,modeIcon} from './adventure-exploration-model.js';
 import {ensureExplorationArt} from './adventure-exploration-art.js';
 import {createShop} from './adventure-cart-ui.js';
-import {createExplorationUI} from './adventure-exploration-ui.js';
+import {createExplorationUI,hitsPierArt} from './adventure-exploration-ui.js';
 import {encounterDeck,challengeChoices,expectedAnswer,challengePrompt} from './adventure-encounters.js';
 import {AREA_EXITS,createExitProximity,atDistrictGate} from './adventure-exits.js';
-const exitProximity=createExitProximity();
+const exitProximity=createExitProximity(PAINTED_ISLAND&&!!globalThis.IslandHarbor);
 const studyBeastCooldown=new Set();
 import {createBattlePresentation} from './adventure-battle-presentation.js';
 const presentation=PAINTED_ISLAND?createBattlePresentation():null;
@@ -393,6 +393,7 @@ function tapIsland(at){
    if(bridgeEntry?.tap(at))return;
    const door=DESTINATIONS.find(d=>{const p=d.threshold||d;return Math.abs(at.x-p.x)<45&&Math.abs(at.y-p.y)<48;});
    if(door){exploration.selectDestination(door.id);return;}
+   if(globalThis.IslandHarbor&&hitsPierArt(at)){exploration.selectDestination('harbor');return;}
    stopMoving();
    exploration.hideOffer();
   }

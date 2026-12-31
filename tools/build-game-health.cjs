@@ -100,7 +100,7 @@ function trialSource(f, src, rev=oldWalk[f] || stride[f]){
     if(f==='adventure-neighborhood.js'&&src!==earlier.get(f)){
       // Reuse only the optional resident action. Older trial sheets stay on their own renderer.
       const before=earlier.get(f),anchor="  if(canInvite)actions.push(talkButton('🤝 邀請同行'";
-      const action=src.match(/^  const harbor=globalThis\.IslandHarbor;\n  if\(!home&&harbor\?\.canVisit.+\n/m)?.[0];
+      const action=src.match(/^  const harbor=globalThis\.IslandHarbor;\n  if\(harbor\?\.canVisit\(id\)\)actions\.push\(talkButton\(.+harbor\.request\(id,.+\n/m)?.[0];
       const publicPaint="if(costume){paintResidentCell(figure,mirror?3:row,col?col-1:undefined);return;}";
       const stripped=src.includes(publicPaint)?exact(src,publicPaint,publicPaint.replace(':undefined',':1')):src;
       assert(action&&exact(stripped,action,'')===before,'Review trial resident edits');
@@ -309,7 +309,7 @@ async function main({baishaOnly=false,apply=false}={}){
   assert(!edited.inputs.some(f=>f.startsWith('new-player-')),'pilot code may not enter '+name);
   inspect(name,edited.data,edited.inputs);
  }
- if(!baishaOnly)await otherBundles(inspect);
+ if(!baishaOnly&&!process.argv.includes('--island-only'))await otherBundles(inspect);
  if(apply){
   for(const {name,output} of staged)fs.writeFileSync(path.join(repo,name),output);
  }else assert.equal(staged.length,0,'Run with --apply to update: '+staged.map(r=>r.name).join(', '));
