@@ -1,0 +1,91 @@
+/* The first frame and the signed-in meadow use exactly the same horizon. */
+html[data-arrival]{scrollbar-gutter:auto;overflow:hidden}
+.ci-intro,.ci-land{
+  position:fixed;inset:0;overflow:hidden;isolation:isolate;
+  background:#99dcef url('assets/island-lobby-v1/green.webp') center 46%/cover no-repeat;
+  font-family:"PingFang TC","Microsoft JhengHei",sans-serif;
+}
+.ci-stage{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:manipulation}
+.ci-logo{
+  display:flex;align-items:center;justify-content:center;position:absolute;pointer-events:none;
+  left:50%;top:clamp(14px,6.3vh,80px);transform:translateX(-50%);
+  font:1000 min(6.6vw,9.5vh)/1.2 "PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+  width:max-content;white-space:nowrap;user-select:none;
+  filter:drop-shadow(0 .045em 0 #754732) drop-shadow(0 .045em 0 #fff4bd) drop-shadow(0 .075em .043em #213e4d45);
+}
+.ci-logo b{
+  display:block;position:relative;font-weight:1000;isolation:isolate;margin-inline:.006em;
+  color:var(--l);-webkit-text-stroke:.014em var(--l);transform:translateY(var(--lift,0)) rotate(var(--angle,0deg));
+  text-shadow:0 -.022em #fff4af,0 .043em var(--d);
+}
+.ci-logo b::before,.ci-logo b::after{
+  content:attr(data-letter);position:absolute;inset:0;z-index:-1;
+  -webkit-text-stroke:.147em #ffffe5;color:#ffffe5;text-shadow:none;
+}
+.ci-logo b::after{z-index:-2;-webkit-text-stroke:.21em #754b32;top:.019em}
+.ci-logo b:nth-of-type(1){--l:#099d90;--d:#136355;--lift:.087em;--angle:-8deg}
+.ci-logo b:nth-of-type(2){--l:#ff852b;--d:#b04c1b;--lift:.005em;--angle:-4deg}
+.ci-logo b:nth-of-type(3){--l:#1499d6;--d:#116298;--lift:-.034em;--angle:1deg}
+.ci-logo b:nth-of-type(4){--l:#55ab42;--d:#296630;--lift:.01em;--angle:4deg}
+.ci-logo b:nth-of-type(5){--l:#f36a41;--d:#b03c1c;--lift:.094em;--angle:8deg}
+.ci-logo svg{width:.8em;height:.76em;margin:0 -.04em 0 0;transform:translateY(-.23em)}
+.ci-logo svg:last-child{margin:0 0 0 -.035em;width:.7em}
+.ci-intro{z-index:50000}
+.ci-intro .ci-logo{top:14%;font-size:min(11.5vw,15vh)}
+.ci-intro .ci-logo b{animation:ci-hello .64s cubic-bezier(.2,.94,.24,1.23) calc(.6s + var(--i)*.15s) both}
+.ci-intro .ci-logo svg{animation:ci-hello .75s 1.82s both}
+@keyframes ci-hello{from{opacity:0;transform:translateY(-.82em) scale(.54) rotate(-12deg)}to{opacity:1}}
+.ci-intro button{
+  position:absolute;box-sizing:border-box;min-height:46px;padding:9px 19px;right:max(18px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));
+  border:2px solid #93572d;background:#fffbe4;color:#694019;
+  border-radius:28px;font-size:19px;font-weight:bold;box-shadow:0 4px #96562a,inset 0 -4px #f5d299;
+}
+.ci-intro .ci-exit{right:auto;left:max(18px,env(safe-area-inset-left));background:#fef9dfed;font-size:16px}
+.ci-landed .ci-start{left:50%;right:auto;transform:translateX(-50%);bottom:14%;font-size:clamp(18px,5vw,25px);padding:13px 32px;background:linear-gradient(#ffe981,#ffb940);white-space:nowrap}
+html[data-boarding] :is(#student-login-guide,#pin-dialog){
+  font-family:"PingFang TC","Microsoft JhengHei",sans-serif;
+  background:linear-gradient(#fffef4,#fff0ce);border:3px solid #995e31;color:#674328;
+  border-radius:30px;box-shadow:inset 0 0 0 4px #fff9db,0 6px #814723,0 10px 0 #ffca70,0 14px 34px #392d1e64;
+  padding:clamp(14px,3vh,26px);max-height:88dvh;overflow-y:auto;box-sizing:border-box;
+}
+html[data-boarding] :is(#student-login-guide,#pin-dialog)::backdrop{background:#183f4c36}
+html[data-boarding] #student-login-guide{width:min(740px,92vw)}
+html[data-boarding] #student-login-guide :is(.login-guide-picture,h2+p),html[data-boarding] #pin-dialog .pin-lock{display:none}
+html[data-boarding] #login-guide-title{margin:0 auto 14px;text-align:center;padding:0 52px;font-size:0;line-height:1.3;min-height:44px;display:grid;place-items:center}
+html[data-boarding] #login-guide-status:empty{display:none}
+html[data-boarding] :is(#login-guide-close,#pin-cancel){position:absolute;top:14px;right:14px;width:46px!important;height:46px!important;min-height:44px!important;min-width:44px!important;padding:0!important;border-radius:50%!important;margin:0;font-size:0!important;line-height:1!important}
+html[data-boarding] :is(#login-guide-close,#pin-cancel)>*{display:none!important}
+html[data-boarding] :is(#login-guide-close,#pin-cancel):after{content:'×';font-size:32px;font-weight:bold}
+html[data-boarding] #pin-dialog{width:min(400px,92vw)}
+html[data-boarding] #pin-dialog .pin-top{min-height:46px;padding:0 44px 0 0;justify-content:center;font-size:clamp(15px,4vw,21px)}
+html[data-boarding] #pin-dialog #pin-seat{font:inherit;font-weight:bold}
+html[data-boarding] #pin-dialog .pin-top{flex-wrap:nowrap}
+html[data-boarding] .ci-landed .ci-logo{opacity:0;transition:opacity .18s}
+html[data-boarding] .ci-landed:has(.ci-start:not([hidden])) .ci-logo{opacity:1}
+html[data-boarding] #login-guide-title:before{content:"選擇座號";font-size:clamp(23px,4vh,31px);color:#654326}
+html[data-boarding] #login-guide-seats{display:grid;clear:both;width:100%;box-sizing:border-box;max-width:none;grid-template-columns:repeat(4,1fr);gap:13px 10px;max-height:none;padding:4px 2px 8px}
+html[data-boarding] #login-guide-seats button,html[data-boarding] #pin-dialog .pin-pad button{
+  background:linear-gradient(#fff,#fff8dc);box-shadow:0 4px #c28a50,inset 0 -4px #ffedbd;
+  color:#25595a;border:2px solid #b7834a;font-weight:900;
+  min-width:0;min-height:clamp(45px,8.8vh,66px);font-size:clamp(17px,2.55vw,24px);border-radius:18px;padding:4px;
+}
+html[data-boarding] #login-guide-seats button:active,html[data-boarding] #pin-dialog .pin-pad button:active{background:#ffdf6a;transform:translateY(3px)}
+html[data-boarding] #pin-dialog .pin-pad{gap:12px}
+html[data-boarding] #pin-dialog .pin-pad button{font-size:26px;height:auto}
+html[data-boarding] #pin-dialog #pin-dots{font-size:29px;margin:4px 0}
+html[data-boarding] #pin-dialog #pin-status{margin:0;min-height:12px}
+@media(max-width:610px){
+  html[data-boarding] #login-guide-seats{grid-template-columns:repeat(3,1fr);gap:11px 6px}
+  html[data-boarding] #login-guide-seats button{font-size:clamp(14px,4vw,21px)}
+}
+@media(max-width:375px){html[data-boarding] #login-guide-seats{grid-template-columns:repeat(3,1fr);gap:10px 4px}
+ html[data-boarding] #login-guide-seats button{padding:0;font-size:13px}}
+@media(max-height:535px) and (orientation:landscape){
+ html[data-boarding] :is(#student-login-guide,#pin-dialog){padding:9px 16px;max-height:94dvh}
+ html[data-boarding] #login-guide-seats{grid-template-columns:repeat(5,1fr);gap:9px}
+ html[data-boarding] #login-guide-title{margin-bottom:4px}
+ html[data-boarding] #pin-dialog .pin-pad{gap:9px}
+ html[data-boarding] #pin-dialog #pin-dots{margin:0;line-height:1}
+ html[data-boarding] :is(#login-guide-close,#pin-cancel){top:6px}
+}
+@media(prefers-reduced-motion:reduce){.ci-intro .ci-logo :is(b,svg){animation:none}}
