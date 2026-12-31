@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {nextFriend,walkFile,frameBounds} from '../island-lobby-scene.js';
+import {nextFriend,walkFile,frameBounds,meadow} from '../island-lobby-scene.js';
 import {groupFor,offerPlazaLook} from '../island-lobby.js';
 import {PROFILE_CHARACTERS} from '../student-profile.js';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
@@ -66,4 +66,47 @@ test('characters have room between the horizon and the controls in both orientat
     assert(left>=.1&&right<=.9&&right-left>.5);
     assert(near<=.72&&near-far>.115&&far>.48);
   }
+});
+
+test('a meadow first shown at zero size resumes on resize and can lose a visitor',async t=>{
+  let watch,next=0,frames=0;
+  const pending=new Map();
+  const fake={
+    document:{hidden:false,addEventListener(){},removeEventListener(){}},
+    matchMedia:()=>({matches:false}),devicePixelRatio:1,
+    ResizeObserver:class{
+      constructor(f){watch=f}
+      observe(){}
+      disconnect(){watch=null}
+    },
+    requestAnimationFrame(f){pending.set(++next,f);return next;},
+    cancelAnimationFrame(id){pending.delete(id);}
+  };
+  for(const [key,value] of Object.entries(fake)){
+    const prev=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{value,configurable:true});
+    t.after(()=>{if(prev)Object.defineProperty(globalThis,key,prev);else delete globalThis[key];});
+  }
+  const rect={width:0,height:0},ctx=new Proxy({clearRect(){frames++;}},{
+    get(obj,key){return obj[key]??(()=>{});}
+  });
+  const stage=meadow({
+    getBoundingClientRect:()=>rect,getContext:()=>ctx,addEventListener(){},removeEventListener(){}
+  });
+  const tick=ms=>{
+    for(const [id,f] of [...pending]){pending.delete(id);f(ms);}
+  };
+  stage.run(true);tick(45);
+  assert.equal(pending.size,0);
+  Object.assign(rect,{width:1024,height:640});
+  watch();tick(90);
+  assert.equal(pending.size,1);
+  assert.ok(frames>1);
+  const lead={id:'test-lead'};
+  stage.cast(lead,[lead,{id:'test-friend'}]);
+  stage.cast(lead,[lead]);
+  assert.doesNotThrow(()=>watch());
+  stage.run(false);assert.equal(pending.size,0);
+  stage.run(true);assert.equal(pending.size,1);
+  stage.dispose();assert.equal(pending.size,0);assert.equal(watch,null);
 });

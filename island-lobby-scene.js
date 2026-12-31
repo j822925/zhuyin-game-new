@@ -29,10 +29,11 @@ async function image(url){
   const im=new Image();im.decoding='async';im.src=url;
   await decodeSceneImage(im,8000);return im;
 }
-async function artFor(person){
+async function artFor(person,needed){
   const url=walkFile(person.id);
   if(url)try{
     const im=await image(url);
+    if(!needed())return null;
     if(im.naturalWidth*5===im.naturalHeight*8){
       // Retain a tablet-sized atlas only, with the same anchors and pose key.
       const atlas=document.createElement('canvas');
@@ -41,7 +42,7 @@ async function artFor(person){
       return {walk:atlas};
     }
   }catch{/* A portrait can still ride in on a cloud. */}
-  if(!person.image)return null;
+  if(!person.image||!needed())return null;
   const still=await image(optimizedImage(person.image)+'?v=cozy-final');
   return {still};
 }
@@ -130,20 +131,32 @@ export function meadow(canvas,{intro=false}={}){
   function portrait(person){
     const id=person.id;
     if(!pending.has(id)){
-      const task=queue.then(()=>disposed?null:artFor(person)).catch(()=>null).finally(()=>pending.delete(id));
-      pending.set(id,task);queue=task;
+      // An avatar can change places while the image decodes. Keep that request
+      // if it is still on screen, but never allocate an atlas for a departed guest.
+      const needed=()=>!disposed&&actors.some(a=>a?.id===id);
+      const task=queue.then(()=>needed()?artFor(person,needed):null)
+        .catch(()=>null).finally(()=>pending.delete(id));
+      pending.set(id,task);queue=task.then(()=>{});
     }
     return pending.get(id);
   }
   function box(){
     const rect=canvas.getBoundingClientRect();
-    if(!rect.width||!rect.height)return;
+    if(!rect.width||!rect.height){w=h=0;return;}
     w=rect.width;h=rect.height;
     const scale=Math.min(devicePixelRatio||1,1.75,Math.sqrt(1800000/(w*h)));
     canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
     const b=frameBounds(w,h);
-    actors.forEach(a=>{a.x=clamp(a.x,b.left,b.right);a.y=clamp(a.y,b.far,b.near);a.tx=clamp(a.tx,b.left,b.right);a.ty=clamp(a.ty,b.far,b.near);});
-    if(live)render(0);
+    for(const a of actors){
+      if(!a)continue;
+      a.x=clamp(a.x,b.left,b.right);a.y=clamp(a.y,b.far,b.near);
+      a.tx=clamp(a.tx,b.left,b.right);a.ty=clamp(a.ty,b.far,b.near);
+    }
+    if(live){
+      render(0);
+      // A frame requested while the tab was zero-sized has already ended.
+      if(!raf&&!motion.matches)wake();
+    }
   }
   const observer=new ResizeObserver(box);observer.observe(canvas);
   function seat(i){
@@ -294,10 +307,15 @@ export function meadow(canvas,{intro=false}={}){
     const b=frameBounds(w,h),a=actors[0];
     let tx=clamp(x/w,b.left,b.right),ty=clamp(y/h,b.far,b.near);
     for(const other of actors.slice(1))if(other&&Math.abs(tx-other.x)<a.size*.53/w)tx=other.x+(other.x<.5?1:-1)*a.size*.53/w;
+    tx=clamp(tx,b.left,b.right);
     a.request=true;aim(a,tx,ty);fly={x:w*tx,y:h*ty,t:time};
   }
   document.addEventListener('visibilitychange',wake);motion.addEventListener?.('change',wake);canvas.addEventListener('click',hit);
-  return {cast,run(active){if(live===active)return;live=active;if(live)box();wake();},
+  return {cast,run(active){
+      if(live===active||disposed)return;
+      live=active;
+      if(live)box();else wake();
+    },
     dispose(){disposed=true;live=false;cancelAnimationFrame(raf);observer.disconnect();actors.forEach(retire);actors=[];members=[];
       document.removeEventListener('visibilitychange',wake);motion.removeEventListener?.('change',wake);canvas.removeEventListener('click',hit);
       canvas.width=canvas.height=1;}};

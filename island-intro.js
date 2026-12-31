@@ -45,6 +45,7 @@ export async function arrive({signed,login,replay=false}){
       go.textContent='進入首頁 ›';go.hidden=false;return;
     }
     if(ended){
+      clearTimeout(grace);
       go.textContent='選擇座號';go.hidden=isOpen();
       stage.run(false);
       if(!isOpen())go.focus({preventScroll:true});
