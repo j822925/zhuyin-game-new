@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {nextFriend,walkFile,frameBounds,meadow} from '../island-lobby-scene.js';
+import {nextFriend,walkFile,frameBounds,meadow,routeToEdge,welcomeParty} from '../island-lobby-scene.js';
 import {groupFor,offerPlazaLook} from '../island-lobby.js';
 import {PROFILE_CHARACTERS} from '../student-profile.js';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
@@ -55,10 +55,43 @@ test('visitors come only from the roster, skip the current cast and rotate witho
   assert.equal(nextFriend(['rabbit'],cast,recent),undefined);
   assert.equal(nextFriend([],[],recent),undefined);
 });
-test('every selectable player has walking art or a portrait for cloud travel',()=>{
-  for(const c of PROFILE_CHARACTERS)assert(walkFile(c.id)||c.image,c.id);
+test('only existing walk sheets are eligible and a profile image cannot stand in',()=>{
+  const supported=PROFILE_CHARACTERS.filter(c=>walkFile(c.id));
+  assert.ok(supported.length>=48);
+  assert.doesNotMatch(read('island-lobby-scene.js'),/optimizedImage|person\.image|art\.still|rider\(/);
   assert.match(walkFile('rabbit'),/rabbit\/base\.webp/);
   assert.equal(walkFile('not-a-character'),'');
+});
+test('the opening uses a fixed public cast and one complete nine-row walk atlas',()=>{
+  const ids=welcomeParty.map(a=>a.id);
+  assert.equal(new Set(ids).size,9);
+  for(const person of welcomeParty){
+    assert.ok(walkFile(person.id));
+    assert.ok([0,1,3].includes(person.dir));
+    assert.ok(person.y-person.size>.35&&person.y<.81);
+  }
+  const bytes=readFileSync(new URL('../assets/island-lobby-v1/welcome-walk-1.webp',import.meta.url));
+  assert.equal(bytes.toString('ascii',8,16),'WEBPVP8X');
+  assert.equal(bytes.readUIntLE(24,3)+1,9*240);
+  assert.equal(bytes.readUIntLE(27,3)+1,9*312);
+});
+test('walkers cross the actual bridge and lane and go completely off both edges',()=>{
+  const left=routeToEdge(1536,1024,true,.32,.605),right=routeToEdge(1536,1024,false,.75,.603);
+  assert(left.some(p=>p.x===285&&p.y===511));
+  assert(right.some(p=>p.x===1293&&p.y===541));
+  for(const [w,h] of [[1024,590],[1024,768],[1366,1024],[768,1024],[390,844],[320,568],[844,390]]){
+    for(const toLeft of [true,false]){
+      const path=routeToEdge(w,h,toLeft,toLeft ? .3 : .74,.605);
+      assert.equal(path[0].d,0);
+      for(let j=1;j<path.length;j++){
+        assert(path[j].d>path[j-1].d);
+        assert(toLeft?path[j].x<path[j-1].x:path[j].x>path[j-1].x);
+        assert(path[j].y>.40*h&&path[j].y<.8*h);
+      }
+      const pad=Math.min(w*.225,h*.21)*.9;
+      assert(toLeft?path.at(-1).x < -pad:path.at(-1).x>w+pad);
+    }
+  }
 });
 test('characters have room between the horizon and the controls in both orientations',()=>{
   for(const [w,h] of [[1024,590],[1024,768],[1366,1024],[768,1024],[390,844],[320,568],[844,390]]){
@@ -102,8 +135,8 @@ test('a meadow first shown at zero size resumes on resize and can lose a visitor
   watch();tick(90);
   assert.equal(pending.size,1);
   assert.ok(frames>1);
-  const lead={id:'test-lead'};
-  stage.cast(lead,[lead,{id:'test-friend'}]);
+  const lead={id:'rabbit'};
+  stage.cast(lead,[lead,{id:'fox'}]);
   stage.cast(lead,[lead]);
   assert.doesNotThrow(()=>watch());
   stage.run(false);assert.equal(pending.size,0);

@@ -109,7 +109,7 @@ async function postJSON(payload){
   // Load the optional layout only for the verified pilot, after a live profile
   // check. The original controls stay mounted throughout the preview.
   if(payload.seat==='115015'&&out.seat===payload.seat&&!out.error){
-   void import('./island-lobby.js?v=20261231-lobby1').then(({offerPlazaLook})=>{
+   void import('./island-lobby.js?v=20261231-paths1').then(({offerPlazaLook})=>{
     if(sameOwner()){
      const owned=Array.isArray(out.owned)?out.owned.slice():[];
      const seat=out.seat;
@@ -525,7 +525,7 @@ document.querySelector('.brand').onclick=e=>{e.preventDefault();if(!$('game').hi
 const changeStudent=document.createElement('button');changeStudent.id='change-student';changeStudent.type='button';changeStudent.textContent='🔄 換人登入';changeStudent.hidden=true;$('seat').parentElement.after(changeStudent);
 loginGate=setupStudentLoginGate({auth,getSeat:()=>$('seat').value,getSeats:()=>config?.seats||[],selectSeat:async seat=>{$('seat').value=seat;await $('seat').onchange();},onRetry:load,onHome:home});
 if(!demo&&currentClass==='main'&&document.documentElement.hasAttribute('data-arrival')){
- void import('./island-intro.js?v=20261231-lobby1')
+ void import('./island-intro.js?v=20261231-paths1')
   .then(({arrive})=>arrive({signed:()=>!!auth.currentSeat(),login:()=>loginGate.open()}))
   .catch(()=>document.documentElement.removeAttribute('data-arrival'));
 }

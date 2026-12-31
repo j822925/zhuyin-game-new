@@ -1,5 +1,5 @@
 import {el,wordmark,tool,css} from './island-lobby-icons.js?v=20261231-lobby1';
-import {meadow} from './island-lobby-scene.js?v=20261231-lobby1';
+import {meadow} from './island-lobby-scene.js?v=20261231-paths1';
 import {PROFILE_CHARACTERS} from './student-profile.js?v=20261127-defeat1';
 
 let current;
@@ -77,7 +77,7 @@ export function offerPlazaLook(sameOwner,readPeople){
     replay.onclick=async()=>{
       replay.disabled=true;
       try{
-        const {arrive}=await import('./island-intro.js?v=20261231-lobby1');
+        const {arrive}=await import('./island-intro.js?v=20261231-paths1');
         if(disposed||!shown||!sameOwner()||!replay.isConnected||overlay.hidden)return;
         shut();
         await arrive({signed:()=>!disposed&&shown&&sameOwner()&&overlay.hidden,replay:true});

@@ -1,5 +1,4 @@
-import {CHARACTERS} from './characters.js?v=20261123-starenvoys1';
-import {meadow} from './island-lobby-scene.js?v=20261231-lobby1';
+import {meadow} from './island-lobby-scene.js?v=20261231-paths1';
 import {el,wordmark,css} from './island-lobby-icons.js?v=20261231-lobby1';
 
 // The invitation can show public artwork and the standard login only.
@@ -69,7 +68,14 @@ export async function arrive({signed,login,replay=false}){
   if(replay)root.setAttribute('data-arrival','');
   root.setAttribute('data-boarding','');
   stage.run(true);
-  stage.cast(CHARACTERS.find(c=>c.id==='rabbit'),CHARACTERS.filter(c=>c.id==='fox'));
-  timer=setTimeout(next,reduced?650:4500);
+  // Give the crowd time to arrive on a cold cache. Never wait indefinitely
+  // for the art, and never reopen a login that was already skipped.
+  const deadline=performance.now()+7350;
+  timer=setTimeout(next,reduced?650:7350);
+  if(!reduced)stage.openingReady.then(loaded=>{
+    if(done||ended)return;
+    clearTimeout(timer);
+    timer=setTimeout(next,Math.min(loaded?5650:850,deadline-performance.now()));
+  });
   go.focus({preventScroll:true});
 }
