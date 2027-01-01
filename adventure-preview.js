@@ -238,7 +238,7 @@ function enterExit(id){
 }
 function face(dx,dy){if(Math.abs(dx)>Math.abs(dy))return dx>=0?1:3;return dy>=0?0:2;}
 const chapter=typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__?createChapter({presentation,party:travelParty,
-  islandScene:()=>scene,walkGoal:()=>route.at(-1),
+  islandScene:()=>scene,
   state:()=>state,save,art:()=>art,changed:renderState,stop:stopMoving,toast,
   paintHero:(c,pose)=>scene.drawPlayer(c,art,{outfit:state.outfit,wand:state.wand,...pose}),
   direct:globalThis.ForestStudent?.chapterShortcut===true,
@@ -258,6 +258,10 @@ const chapter=typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__?createChap
 }):null;
 const chapterPost=chapter?createPost(chapter,walkTo):null;
 const bridgeEntry=chapter&&PAINTED_ISLAND?mountBridgeEntry($('map-stage'),()=>scene,()=>!exitsBlocked()&&!chapter.busy,chapter.enterBridge):null;
+if(typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__)bridgeEntry?.directions({
+ visit:()=>exploration.selectDestination('zone-bridge'),
+ cross:target=>{stopMoving();exploration.hideOffer();walkTo(target);}
+});
 function move(dt){
   if(!scene)return;
   if(visitedMap?.busy||backpack?.busy||playerProfile.open||chapter?.busy||studyBattle.busy||mapZoom.active){scene.player.moving=false;return;}
@@ -268,6 +272,7 @@ function move(dt){
     if(safe){stopMoving();Object.assign(p,safe);}
   }
   const before={x:p.x,y:p.y};
+  if(typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__&&scene.area==='island')before.walkGoal=route.at(-1);
   function walkTime(vx,vy){
     if(!PAINTED_ISLAND||scene.area!=='island')return dt;
     const ux=100/ISLAND_WORLD.width,uy=100/ISLAND_WORLD.height;
@@ -369,7 +374,7 @@ function tick(now){
   const walkGoal=(indoors||PAINTED_ISLAND&&scene.area==='island')&&route.at(-1);
   const nearby=exitProximity.poll(scene.area,scene.player,exitsBlocked()||mapZoom.active,walkGoal);
   if(nearby){
-    if(nearby.interaction==='offer')exploration.offerDestination(nearby.id,true);else enterExit(nearby.id);
+    if(nearby.interaction==='offer'||(typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__&&nearby.id==='zone-bridge'))exploration.offerDestination(nearby.id,true);else enterExit(nearby.id);
   }
   if(scene.area==='grove')advanceEncounters(scene.encounters,dt,!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||switching);
   else if(scene.area==='forest')advanceMonster(scene.monster,dt,!!round||wardrobe.open||companions?.busy||expedition?.busy||shop?.busy||visits?.busy||exploration?.busy||trail.open||(life.busy||(kitchen.busy||rest?.busy))||isInterior(scene.area)||scene.area==='farm'||monsterHovered||switching);

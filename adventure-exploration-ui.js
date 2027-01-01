@@ -58,6 +58,10 @@ export function createExplorationUI(api){
   clearGateName();offer={id,nearby};invitation.hidden=false;invitation.dataset.destination=id;invitation.querySelector('strong').textContent=d.icon+' '+d.name;
   const z=d.zone&&zoneById(d.zone),level=api.state().expedition.level;let info=z?`建議 Lv.${z.level}–${z.maxLevel}　你是 Lv.${level}`:d.kind==='shop'?destinationOpen(api.state(),id)?'店門開著，歡迎來逛逛！':`首次開放 ✦ ${d.price} 星幣`:d.kind==='visits'?'搭船拜訪同班同學；島主不在也能參觀。':'沿著小路，回到星光林地。';
   if(z&&level+2<z.level)info+='　⚠ 敵人很強；不點怪就能安心散步。';invitation.querySelector('p').textContent=info;const enter=invitation.querySelector('.invitation-enter');enter.disabled=!d.ready;enter.textContent=d.kind==='route'?'🌲 前往':d.kind==='visits'?'⛵ 搭船':'🚪 進入';enter.setAttribute('aria-label','進入'+d.name);
+  if(typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__&&d.zone==='bridge'){
+   invitation.querySelector('strong').textContent='星翼女帝';
+   enter.textContent='進去找女帝';enter.setAttribute('aria-label','進去找女帝');
+  }
   if(dock){
    invitation.querySelector('strong').textContent='碼頭';
    enter.textContent='⛵ 搭船訪友';enter.setAttribute('aria-label','搭船拜訪同學');
@@ -83,6 +87,9 @@ export function createExplorationUI(api){
   markWaypoint(b,pier?.id===d.id?'碼頭':d.name,'map');
   if(PAINTED_ISLAND){
    b.classList.add('painted-gate');b.title=pier?.id===d.id?'碼頭':d.name;
+   if(typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__&&d.zone==='bridge'){
+    b.title='找星翼女帝';b.dataset.wayName=b.title;b.setAttribute('aria-label',b.title);
+   }
    const step=document.createElement('span');step.className='gate-marker';step.ariaHidden='true';step.textContent='⌃';
    const name=document.createElement('small');name.textContent=b.title;b.append(step,name);
   }return b;

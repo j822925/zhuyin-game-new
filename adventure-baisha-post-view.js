@@ -9,7 +9,7 @@ export function mountPostStyle(){
  renderDialogue.illustrate=illustrateDialogue;
  if(document.getElementById('bs-post-style'))return;
  const link=document.createElement('link');link.id='bs-post-style';link.rel='stylesheet';
- link.href=new URL('./adventure-candidate-baisha-v1-mail.css?v=20270101-wave1',import.meta.url).href;
+ link.href=new URL('./adventure-candidate-baisha-v1-mail.css?v=20270101-bridge2',import.meta.url).href;
  document.head.append(link);
  installConversationPanels();enableDialogueAudio();
 }

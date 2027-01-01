@@ -741,7 +741,7 @@ export function createChapter(base){
   outside:()=>eligible()&&((get().mail.stage==='new'&&get().letterIntro)||get().mail.stage==='search'),
   get busy(){return dialog.open||(eligible()&&!!get().report);},restore,enterBridge,
   step(before,after){
-   if(!dialog.open&&api.available()&&eligible()&&bridgeBlocked(get(),before,after,api.walkGoal?.())){
+   if(!dialog.open&&api.available()&&eligible()&&bridgeBlocked(get(),before,after,before.walkGoal)){
     // Both tap paths and manual steering hand us the live player object.
     // Cancel the remaining path and reject the step that entered the gate.
     after.x=before.x;after.y=before.y;api.stop();

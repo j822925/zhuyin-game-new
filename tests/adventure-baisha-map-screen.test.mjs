@@ -303,3 +303,33 @@ test('the stag blocks the near end before film 3, and only a correct choice unlo
  assert.equal(await page.evaluate(()=>saved().island),'baisha');
  assert.deepEqual(errors,[]);
 });
+
+test('tower and bridge signs remain separate at walking zoom and never start a remote crossing',{skip:!chromium},async t=>{
+ const page=await openGame(t);
+ await page.addStyleTag({url:'./adventure-candidate-baisha-v1-mail.css'});
+ await page.evaluate(async()=>{
+  const {mountBridgeEntry}=await import('./adventure-baisha-bridge-entry.js');
+  const {islandMapPoint:pt}=await import('./data/island-map-space.js');
+  const stage=document.querySelector('main');stage.id='map-stage';
+  const s={area:'island',player:pt(1185,157),camera:{scale:.55},
+   toScreen(x,y){return {x:s.width/2+(x-s.player.x)*s.camera.scale,y:s.height/2+(y-s.player.y)*s.camera.scale};}};
+  window.log=[];
+  const entry=mountBridgeEntry(stage,()=>s,()=>true,()=>log.push('far'));
+  entry.directions({visit:()=>log.push('queen'),cross:p=>log.push(p.x===pt(1220,127).x?'first span':p.x===pt(1185,157).x?'shore':'unexpected')});
+  window.layout=scale=>{s.width=innerWidth;s.height=innerHeight;s.camera.scale=scale;entry.position();};
+  window.taps=()=>{entry.tap(pt(1175,149));entry.tap(pt(1185,157));};
+  window.backToShore=()=>{s.player=pt(1220,127);entry.position();entry.tap(pt(1185,157));return log.at(-1);};
+ });
+ for(const [width,height,scale] of [[320,568,.55],[390,844,.55],[844,390,.66],[1024,768,.8]]){
+  await page.setViewportSize({width,height});await page.evaluate(n=>layout(n),scale);
+  const left=page.getByRole('button',{name:'找星翼女帝'}),right=page.getByRole('button',{name:'過橋',exact:true});
+  const [a,b]=await Promise.all([left.boundingBox(),right.boundingBox()]);
+  assert.ok(a.x>=0&&a.x+a.width+6<=b.x&&b.x+b.width<=width&&a.height>=44&&b.height>=44,JSON.stringify({a,b}));
+  await left.tap();await right.tap();
+ }
+ await page.evaluate(()=>taps());
+ assert.deepEqual(await page.evaluate(()=>window.log),Array(5).fill(['queen','first span']).flat());
+ await page.evaluate(()=>layout(.15));
+ assert.equal(await page.locator('.bs-crossing:visible').count(),0);
+ assert.equal(await page.evaluate(()=>backToShore()),'shore');
+});
