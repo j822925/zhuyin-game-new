@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {nextFriend,walkFile,frameBounds,meadow,routeToEdge,welcomeParty} from '../island-lobby-scene.js';
-import {groupFor,offerPlazaLook} from '../island-lobby.js';
+import {groupFor,cardsFor,offerPlazaLook} from '../island-lobby.js';
 import {PROFILE_CHARACTERS} from '../student-profile.js';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 
@@ -38,13 +38,26 @@ test('the invitation cannot confer access to the signed-in screen',()=>{
 });
 test('navigation presents the original controls, leaving login, lessons and event handlers intact',()=>{
   assert.deepEqual(groupFor('practice'),['.worlds']);
-  assert(groupFor('school').includes('.setup'));
+  assert.deepEqual(groupFor('school'),['.setup']);
   assert(groupFor('friends').includes('#island-challenge'));
   assert(groupFor('options').includes('#change-student'));
-  assert.equal(groupFor('missions').length,1);
+  assert.deepEqual(groupFor('missions'),[]);
   assert.deepEqual(groupFor('bad'),[]);
   const code=read('island-lobby.js');
   for(const name of ['marker.replaceWith(control)','student-session-change','data-np-trial','scene.dispose()','visibilitychange'])assert(code.includes(name));
+});
+test('class gets practice and exam only, missions keeps the notebook, collections and both helpers',()=>{
+  const link=path=>new URL(path,'https://example.test/zhuyin-game-new/');
+  const practice=link('guided-practice.html?v=lesson1&class=main'),exam=link('exam.html?v=lesson1');
+  const daily=link('daily.html'),stars=link('star-cards.html'),collection={tagName:'BUTTON'},book=link('notebook.html');
+  const zhuyin=link('zhuyin-helper.html?class=main'),hanzi=link('hanzi-helper.html?class=main');
+  const cards=[daily,exam,stars,collection,book,practice,zhuyin,hanzi];
+  const school=cardsFor('school',cards),missions=cardsFor('missions',cards);
+  assert.deepEqual(school,[practice,exam]);
+  assert.deepEqual(missions,[daily,stars,collection,book,zhuyin,hanzi]);
+  assert.equal(new Set([...school,...missions]).size,cards.length);
+  assert.deepEqual(cardsFor('school',[book,exam]),[exam]);
+  assert.deepEqual(cardsFor('friends',cards),[]);
 });
 test('visitors come only from the roster, skip the current cast and rotate without repetition',()=>{
   const recent=new Set(),owned=['fox','cat','rabbit','cat','panda','star-01-bo'];

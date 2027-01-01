@@ -11,11 +11,19 @@ function enabled(){
 }
 export function groupFor(key){
   return {
-    practice:['.worlds'],missions:[':scope > .special-destinations'],
+    practice:['.worlds'],
     friends:['#island-challenge','#annual-challenge-entry'],
-    school:['.setup','#helper-home-entry'],
+    school:['.setup'],
     options:['#change-student','.home-foot']
   }[key]??[];
+}
+// The exam, notebook and helpers share a theme. Match only the two classroom routes.
+const schoolPages=['guided-practice.html','exam.html'];
+export function cardsFor(key,cards){
+  const page=card=>card.pathname?.split('/').pop();
+  if(key==='school')return schoolPages.map(name=>cards.find(card=>page(card)===name)).filter(Boolean);
+  if(key==='missions')return cards.filter(card=>!schoolPages.includes(page(card)));
+  return [];
 }
 const groups={practice:'闖關練習',missions:'任務與收藏',friends:'一起挑戰',school:'上課',options:'設定'};
 
@@ -33,6 +41,7 @@ export function offerPlazaLook(sameOwner,readPeople){
   const bar=el('div','ci-bar'),heading=el('h2'),close=tool('ci-close','關閉','close');
   const settings=tool('ci-options','設定','settings'),school=tool('ci-class','上課','class');
   const old=el('button','ct-switch','原版首頁'),extra=el('div','ci-extra');
+  const grid=el('nav','special-destinations');
   const scene=meadow(canvas);
   const sheets=[css('island-intro'),css('island-lobby'),css('plaza-look')];
   let on=enabled(),shown=false,ready=false,disposed=false,source=null,lastHero='',previous='',link,originalLabel;
@@ -55,13 +64,13 @@ export function offerPlazaLook(sameOwner,readPeople){
   function shut(focus=true){
     if(overlay.hidden)return;
     overlay.hidden=true;
-    for(const [marker,control] of moved){
-      if(control.parentElement===content&&marker.isConnected)marker.replaceWith(control);
+    for(const [marker,control,parent] of moved){
+      if(control.parentElement===parent&&marker.isConnected)marker.replaceWith(control);
       else marker.remove();
     }
     moved=[];
     if(old.parentElement===extra)setup.append(old);
-    extra.remove();
+    extra.remove();grid.remove();
     for(const node of [header,dock,link,settings,school])if(node)node.inert=false;
     if(focus&&source?.isConnected)source.focus({preventScroll:true});
     source=null;syncMotion();
@@ -86,15 +95,25 @@ export function offerPlazaLook(sameOwner,readPeople){
     };
     extra.append(replay,old);content.append(extra);
   }
+  function move(control,parent){
+    const marker=document.createComment('island return');control.before(marker);
+    moved.push([marker,control,parent]);parent.append(control);
+  }
   function open(key,target){
     if(disposed||!shown||!sameOwner())return;
     shut(false);source=target;heading.textContent=groups[key];panel.dataset.kind=key;
     // Temporarily present the live controls. No parallel routes, copied listeners,
     // synthetic lesson clicks or duplicate IDs. Restore the exact origin on close.
     for(const selector of groupFor(key)){
-      const control=home.querySelector(selector);if(!control)continue;
-      const marker=document.createComment('island return');control.before(marker);
-      moved.push([marker,control]);content.append(control);
+      const control=home.querySelector(selector);if(control)move(control,content);
+    }
+    if(key==='school'||key==='missions'){
+      const cards=[...home.querySelectorAll(':scope > .special-destinations:not(#helper-home-entry) > .destination-card')];
+      if(key==='missions')cards.push(...home.querySelectorAll('#helper-home-entry > .destination-card'));
+      grid.setAttribute('aria-label',groups[key]);
+      grid.classList.toggle('ci-extra',key==='school');
+      for(const card of cardsFor(key,cards))move(card,grid);
+      if(grid.childElementCount)content.append(grid);
     }
     if(key==='options')more();
     for(const node of [header,dock,link,settings,school])if(node)node.inert=true;

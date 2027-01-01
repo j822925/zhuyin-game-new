@@ -45,7 +45,7 @@ async function openPlaza(){
  }
  const slow=setTimeout(()=>offerRetry('連線較慢'),15000);
  try{
-  const main=import('./app.js?v=20261231-paths1');
+  const main=import('./app.js?v=20270101-menu1');
   void import('./preparation.js?v=20261220-health1').then(m=>m.bootPreparation()).catch(()=>{});
   if(document.createElement('link').relList?.supports?.('modulepreload')){
    for(const file of entrances){

@@ -109,7 +109,7 @@ async function postJSON(payload){
   // Load the optional layout only for the verified pilot, after a live profile
   // check. The original controls stay mounted throughout the preview.
   if(payload.seat==='115015'&&out.seat===payload.seat&&!out.error){
-   void import('./island-lobby.js?v=20261231-paths1').then(({offerPlazaLook})=>{
+   void import('./island-lobby.js?v=20270101-menu1').then(({offerPlazaLook})=>{
     if(sameOwner()){
      const owned=Array.isArray(out.owned)?out.owned.slice():[];
      const seat=out.seat;
