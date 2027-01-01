@@ -238,6 +238,7 @@ function enterExit(id){
 }
 function face(dx,dy){if(Math.abs(dx)>Math.abs(dy))return dx>=0?1:3;return dy>=0?0:2;}
 const chapter=typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__?createChapter({presentation,party:travelParty,
+  islandScene:()=>scene,walkGoal:()=>route.at(-1),
   state:()=>state,save,art:()=>art,changed:renderState,stop:stopMoving,toast,
   paintHero:(c,pose)=>scene.drawPlayer(c,art,{outfit:state.outfit,wand:state.wand,...pose}),
   direct:globalThis.ForestStudent?.chapterShortcut===true,

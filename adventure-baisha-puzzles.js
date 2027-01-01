@@ -338,7 +338,7 @@ function bpEdgeFlowers(n){
 function bpHits(choices){
  return choices.map(([id,title,x,y,w,h])=>'<g role="button" data-choice="'+id+'" class="target" tabindex="0" aria-label="'+title+'">'+bpRect(x,y,w,h,28,'transparent','none',1,'class="touch"')+'</g>').join('');
 }
-export function mountPuzzle(host,number,onWin,{start=0,until=null,success=null}={}){
+export function mountPuzzle(host,number,onWin,{start=0,until=null,success=null,onMiss=null}={}){
  const n=Number(number),level=until?[...bpLevels[n-1].slice(0,until),success]:bpLevels[n-1];
  if(!level||typeof onWin!=='function')throw new TypeError('需要有效的任務和完成動作');
  const wrap=document.createElement('div');
@@ -388,6 +388,7 @@ export function mountPuzzle(host,number,onWin,{start=0,until=null,success=null}=
    if(!active()||won||target&&!art.contains(target))return;
    const choice=choices.find(c=>c[0]===target?.dataset.choice);
    if(!choice?.[6]){
+     if(choice&&onMiss){silence();onMiss();return;}
      miss++;
      footer.className='footer help';
      note.textContent=(choice&&found.has(choice[0])?'這邊完成了。':'再找找。')+level[step][1];

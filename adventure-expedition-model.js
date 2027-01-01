@@ -65,7 +65,7 @@ export function currentEnemy(state){
  const e=state.expedition,z=expeditionZone(e),r=e.runs[e.active],b=r?.battle;if(!z||!b)return null;const boss=b.slot===r.monsters.length,m=r.monsters[b.slot],stats=enemyStats(z,boss);
  return {...stats,stars:z.local?battleRewardLimit({mode:enemySpec(r.encounter).mode,chief:enemySpec(r.encounter).level===2}):battleRewardLimit({mode:boss?z.mode:m.mode,level:z.level,boss}),boss,name:z.local?enemySpec(r.encounter).name:boss?z.boss:MINIONS[m.art].name,mode:boss?z.mode:m.mode,art:boss?(b.transformed?z.beast:z.human):`assets/expedition/minions-${m.art}.webp`,attack:b.transformed?Math.ceil(stats.attack*1.15):stats.attack,defense:b.transformed?Math.max(0,stats.defense-2):stats.defense};
 }
-function gainXP(e,amount){
+export function gainXP(e,amount){
  if(e.level>=MAX_HERO_LEVEL)return 0;
  e.xp+=amount;
  while(e.level<MAX_HERO_LEVEL&&e.xp>=nextXP(e.level)){

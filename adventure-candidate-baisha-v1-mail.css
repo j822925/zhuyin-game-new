@@ -278,3 +278,54 @@ body dialog[open]:is(#expedition:not([data-view=field],[data-view=community]),#i
 @media(max-width:620px),(max-height:470px){
  body dialog[open]>button.post-field-book{font-size:14px!important;white-space:normal;width:54px!important;padding:6px 8px!important}
 }
+/* Encounter slots use the bow of open ground left by the answer panel. */
+#baisha-adventure .bs-body[data-wave] > .bs-wave-mob {
+ position:absolute;object-fit:contain;object-position:center bottom;pointer-events:none;margin:0;
+ max-width:none;max-height:none;filter:drop-shadow(0 4px 4px #46352255);
+}
+#baisha-adventure .bs-mob-life {
+ position:absolute;transform:translate(-50%,-15%);z-index:2;pointer-events:none;
+ border-radius:14px;border:1.5px solid #fff0ca;background:#422f3bea;color:#fff3db;
+ padding:1px 7px;font:700 clamp(12px,1.55vh,18px)/1.3 system-ui;white-space:nowrap;
+}
+#baisha-adventure .bs-mob-life[data-current]{color:#35260e;background:#ffd36b;border-color:#fff5c5;box-shadow:0 0 0 2px #84512b}
+#baisha-adventure [data-summoning] :is(.bs-wave-mob,.bs-mob-life,.mixed-question),
+#baisha-adventure [data-appearing] .mixed-question{visibility:hidden}
+#baisha-adventure [data-wave] > .bs-portrait[hidden]{display:none!important}
+#baisha-adventure [data-wave] > .bs-portrait{z-index:1}
+#baisha-adventure [data-appearing] .bs-mob-life{animation:bs-mob-in .48s ease-out}
+@keyframes bs-mob-in{from{box-shadow:0 0 26px 22px #ffedac;opacity:.2} to{box-shadow:0 0 2px #ffedac;opacity:1}}
+@media (prefers-reduced-motion:reduce){#baisha-adventure [data-appearing] .bs-mob-life{animation:none}}
+
+/* The world remains visible behind the animal on the actual bridge. */
+#baisha-adventure[open][data-page=guard]{
+ position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;
+ padding:0;margin:0;border:0;box-shadow:none;background:transparent;overflow:hidden;
+}
+#baisha-adventure[open][data-page=guard]::backdrop{background:#14292b21;backdrop-filter:none}
+#baisha-adventure[data-page=guard] header{display:none}
+#baisha-adventure[data-page=guard] .bs-body{position:absolute;inset:0;display:block;background:none;padding:0}
+#baisha-adventure .post-bridge-stag{
+ position:fixed;transform:translate(-50%,-100%);object-position:center bottom;object-fit:contain;
+ max-width:none;max-height:none;filter:drop-shadow(0 5px 4px #19372c80);opacity:0;pointer-events:none;
+}
+#baisha-adventure .post-bridge-stag[data-ready]{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+ #baisha-adventure .post-bridge-stag[data-ready]{animation:post-stag-mist .65s ease-out}
+ @keyframes post-stag-mist{from{opacity:.3;filter:brightness(2.5) drop-shadow(0 0 26px white)}}
+}
+#baisha-adventure .post-bridge-warning{
+ position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;
+ width:max-content;max-width:calc(100% - 28px);box-sizing:border-box;
+ padding:12px 18px;background:#153c3cf5;color:#fff9e8;border:2px solid #ead08f;
+ border-radius:18px;box-shadow:0 4px 18px #10282160;text-align:center;
+}
+#baisha-adventure .post-bridge-warning p{margin:0;color:inherit;font:700 clamp(17px,2.4vw,24px)/1.5 system-ui}
+#baisha-adventure .post-bridge-warning button{min-height:44px;margin:0;padding:6px 12px;font-size:17px}
+@media(orientation:portrait){
+ #baisha-adventure[open][data-page=battle]>.bs-body[data-wave][data-top-stage]::before{background-size:auto 143%;background-position:center bottom}
+}
+body:has(#baisha-adventure[open][data-page=guard]) :is(#map-stage > :not(#world),.topbar,.world-top,.island-zoom-controls,#adventure-test-release){opacity:0!important;pointer-events:none!important}
+.vn-stage .vn-sky.post-bridge::before{background-size:max(335%,400dvh) auto;background-position:96% 1%}
+@media (orientation:portrait){.vn-stage .vn-sky.post-bridge::before{background-position:86% 0}}

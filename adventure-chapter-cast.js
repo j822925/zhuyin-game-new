@@ -17,11 +17,17 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state, entr
  body.append(canvas);
  const ctx=canvas.getContext('2d'), reduced=matchMedia('(prefers-reduced-motion:reduce)');
  const actor=(node,spec)=>({node,spec,action:'idle',since:0,target:null,painter:null,anchor:null,hitUntil:0});
- const foe=actor(portrait,opponent.actor?{kind:'plaza',id:opponent.actor}:{kind:'shore',id:opponent.id});
+ const boss=actor(portrait,opponent.actor?{kind:'plaza',id:opponent.actor}:{kind:'shore',id:opponent.id});
+ const mobs=Array.from(body.querySelectorAll('.bs-wave-mob'),node=>actor(node,{kind:'mob',id:Number(node.dataset.mob)}));
+ const foe=mobs.find(p=>p.node.dataset.slot===body.dataset.target)||boss;
+ const enemies=mobs.length?mobs:[boss];
+ const arriving=mobs.length&&!portrait.hidden;
  const hero=actor(heroNode,{kind:'hero',id:state.companions.active,outfit:equippedOutfit(state)});
  const allies=Array.from(body.querySelectorAll('.party-chapter-line [data-ally]'),node=>actor(node,{kind:'ally',id:node.dataset.ally}));
  const party=[hero,...allies],front=allies.find(p=>p.spec.id===active)||hero;
- const reserves=party.filter(p=>p!==front),actors=[foe,front,...reserves],paintOrder=[foe,...reserves,front];
+ const reserves=party.filter(p=>p!==front),actors=[...enemies,...party];
+ if(arriving)actors.push(boss);
+ const paintOrder=[...(arriving?[boss]:[]),...enemies.filter(p=>p!==foe),foe,...reserves,front];
  const dense=heroDetailEnabled(hero.spec);
  const dragon=foe.spec.kind==='shore'&&foe.spec.id==='deep';
  let arrivalTime=null,shot=null;
@@ -48,15 +54,16 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state, entr
    ctx.clearRect(0,0,canvas.width/ratio,canvas.height/ratio);
    if(shot&&!reduced.matches)focusDragon(actors,canvas.width/ratio,canvas.height/ratio,now-shot.start,shot.end-now);
    for(const p of paintOrder){
-    if(!p.painter||!p.anchor)continue;
-    const other=p.target||(p===foe?front:foe);
+    if(!p.painter||!p.anchor||p.node.hidden)continue;
+     if(mobs.length&&body.hasAttribute('data-summoning')&&p.spec.kind==='mob')continue;
+    const other=p.target||(party.includes(p)?foe:front);
     const dest=other.focus||other.anchor;
     const target=dest&&{x:dest.x,y:dest.y-dest.height*.53};
     ctx.save();
     try{
      if(p.hitUntil>now)ctx.filter='brightness(1.3)';
      const frame={action:p.action,elapsed:Math.max(0,now-p.since),clock:now,reduced:reduced.matches,anchor:p.focus||p.anchor,target};
-     if(p===foe&&opponent.actor==='mist-stag')hoofShadow(ctx,frame.anchor);
+     if(p===boss&&opponent.actor==='mist-stag')hoofShadow(ctx,frame.anchor);
      if(dragon&&p===foe){
       arrivalTime??=now;
       const progress=entrance&&!frame.reduced?Math.min(1,(now-arrivalTime)/1550):1;
@@ -92,6 +99,20 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state, entr
   if(dead)return;
   p.action=action;p.since=performance.now();p.target=target;p.node.dataset.castAction=action;
  }
+ async function summon(){
+  if(!arriving)return;
+  body.setAttribute('data-summoning','');article.inert=true;
+  await Promise.race([ready,wait(700)]);
+  if(dead)return;
+  play(boss,'skill',hero);
+  await wait(1050);
+  if(dead)return;
+  portrait.hidden=true;body.removeAttribute('data-summoning');
+  body.setAttribute('data-appearing','');
+  await wait(580);
+  if(dead)return;
+  body.removeAttribute('data-appearing');article.inert=false;
+ }
  async function exchange({turn,active,correct,result,skillReady}){
   const striker=allies.find(p=>p.spec.id===active)||hero;
   article.inert=true;article.style.visibility='hidden';
@@ -111,12 +132,17 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state, entr
     await wait(impact);
     if(correct)play(foe,'hurt',striker);
    }else if(result!=='retry'){
-    play(foe,dragon||opponent.actor==='mirror-countess'||!correct?'skill':'attack',hero);
+    const target=mobs.length?party[Number(foe.node.dataset.slot)%party.length]:hero;
+    play(foe,dragon||!mobs.length&&opponent.actor==='mirror-countess'||!correct?'skill':'attack',target);
     if(correct)for(const p of party)play(p,p===hero&&skillReady==='bear'?'skill':'defend',foe);
     await wait(impact);
-    if(!dead&&!correct)hero.hitUntil=performance.now()+170;
+    if(!dead&&!correct)target.hitUntil=performance.now()+170;
    }
    await wait(hold);
+   if(result==='down'||result==='boss'){
+    play(foe,'defeated',hero);
+    await wait(750);
+   }
    if(finished){
     const won=result==='won';
     play(foe,won?'defeated':'victory',hero);
@@ -128,7 +154,7 @@ export function mountChapterCast(body, portrait, heroNode, opponent, state, entr
    if(!dead){article.inert=false;article.style.visibility='';}
   }
  }
- return {exchange,measure,dispose(){
+ return {exchange,summon,measure,dispose(){
   if(dead)return;dead=true;cancelAnimationFrame(raf);observer.disconnect();
   for(const [timer,resolve] of waits){clearTimeout(timer);resolve();}waits.clear();
   for(const p of actors){p.node.style.opacity='';delete p.node.dataset.castReady;delete p.node.dataset.castAction;}

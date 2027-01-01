@@ -35,7 +35,14 @@ export function mountMission(host,id,api){
    const p=site('foe',api.opponent?.name??shoreEnemies[id].name,m.foe,'✦');
    p.enter=true;p.sprite=api.opponent?.image??'assets/baisha-minions/'+id+'.webp';pins.push(p);
   }
-  if(sealed)pins.push({...site('goal',m.object,m.goal,'✧'),enter:true});
+  if(sealed){
+   pins.push({...site('goal',m.object,m.goal,'✧'),enter:true});
+   // Keep the cleared path and its drink stall open during a rematch.
+   if(api.opponent&&(!c.battle||c.battle.id===id)){
+    const label=c.battle?'繼續挑戰':'再戰'+api.opponent.name;
+    pins.push({...site('rematch',label,drinksOpen?[331,323]:m.foe,'⚔'),enter:true});
+   }
+  }
  }
  for(const p of pins)p.waypoint=p.id==='exit'||p.id==='counter'||p.id==='cooler'||p.id==='goal'||p.id==='foe'&&active;
  const ok=(x,y)=>missionGround(id,x,y,!shop&&!sealed)&&(!drinksOpen||clearOfCounter(x,y));

@@ -89,3 +89,112 @@ test('the three souvenirs remain local, even when replaying the adventure',()=>{
  assert.equal(session('test-b').state().chapter.keeps.earned,false);
  assert.deepEqual(base,initial);
 });
+
+import {reward,challengeView,startEncounter,answerWave,inWave,waveHP} from '../adventure-baisha-encounter.js';
+import {answerChallenge} from '../adventure-chapter-model.js';
+import {battleSnapshot,earnedBetween} from '../adventure-battle-presentation.js';
+import {bridgeBlocked} from '../adventure-baisha-bridge-guard.js';
+import {islandMapPoint} from '../data/island-map-space.js';
+
+test('the near bridge stops walkers and long tap paths, without blocking the Empress or the way home',()=>{
+ const trial={...freshMail(),phase:'star'},pt=islandMapPoint;
+ assert.ok(bridgeBlocked(trial,pt(1183,160),pt(1185,158)));
+ assert.ok(bridgeBlocked(trial,pt(1183,160),pt(1325,112)));
+ assert.ok(!bridgeBlocked(trial,pt(1183,160),pt(1182,158),pt(1181,154)));
+ assert.ok(!bridgeBlocked(trial,pt(1183,157),pt(1184,159)));
+ assert.ok(!bridgeBlocked({...trial,bridgeReady:true},pt(1183,160),pt(1185,158)));
+ assert.ok(!bridgeBlocked({...trial,phase:'clear'},pt(1183,160),pt(1185,158)));
+});
+test('the ten zones have independent fixed amounts, halving only after a victory',()=>{
+ for(const [i,id] of postRoute.entries()){
+  assert.deepEqual(reward(id,false),{xp:60+5*i,stars:5});
+  assert.deepEqual(reward(id,true),{xp:500+50*i,stars:100+50*i});
+  assert.deepEqual(reward(id,true,1),{xp:250+25*i,stars:50+25*i});
+  assert.deepEqual(reward(id,true,9),{xp:120,stars:9});
+ }
+ assert.deepEqual([0,1,2,3,4,5].map(n=>reward('fog',true,n)),[
+  {xp:500,stars:100},{xp:250,stars:50},{xp:125,stars:25},{xp:120,stars:12},{xp:120,stars:9},{xp:120,stars:9}
+ ]);
+});
+
+function offlineRun(){
+ const source=freshState(),db=new Map(),key=slotName('offline');
+ Object.assign(source.expedition,{level:29,hp:208,xp:0});source.stars=0;
+ const local={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+ const open=()=>createMailTrial({state:()=>source,toast(){},save:()=>assert.fail('cloud write')},local,key);
+ return {source,open,local};
+}
+test('a solo attempt never adds friends, stays paid after losing and cannot farm the first creature',()=>{
+ const {open,source}=offlineRun(),game=open(),s=game.state();
+ const c=Object.assign(s.chapter,{phase:'star',stars:3,held:'fog',lamps:['fog'],bridgeReady:true,island:'baisha'});
+ assert.ok(startEncounter(s,c,'fog'));
+ const b=c.battle;
+ b.question={};answerWave(s,c,true,[]);
+ assert.equal(b.turn,'defend');assert.equal(b.support,undefined);
+ const turns=[];
+ while(b.turn==='defend'){turns.push(b.counter);b.question={};answerWave(s,c,true,[]);}
+ assert.deepEqual(turns,[0,1,2]);
+ b.question={};assert.equal(answerWave(s,c,true,[]),'down');
+ assert.ok(game.save());assert.equal(s.stars,5);assert.equal(s.expedition.xp,60);
+ b.heroHP=1;b.question={};assert.equal(answerWave(s,s.chapter,false,[]),'lost');
+ assert.ok(game.save());
+ const next=open(),copy=next.state();
+ assert.ok(startEncounter(copy,copy.chapter,'fog'));
+ assert.deepEqual(copy.chapter.battle.wave,[0,90,90]);
+ assert.ok(next.save());assert.equal(copy.stars,5);assert.equal(copy.expedition.xp,60);
+ assert.equal(source.stars,0);assert.equal(source.expedition.xp,0);
+});
+test('a sealed old save receives one local first victory, transactionally, with no XP top-up',()=>{
+ const {open,local}=offlineRun(),game=open(),s=game.state();
+ Object.assign(s.chapter,{phase:'clear',bridgeReady:true,lamps:['fog'],held:'fog'});alignRun(s.chapter);
+ assert.ok(game.save());
+ const set=local.setItem;local.setItem=()=>{throw Error('quota');};
+ assert.equal(game.creditEarlierVictory(),false);assert.equal(s.stars,0);assert.equal(s.expedition.xp,0);
+ local.setItem=set;
+ assert.deepEqual(game.creditEarlierVictory().paid,['fog']);
+ assert.equal(game.creditEarlierVictory(),null);
+ const next=open();assert.equal(next.creditEarlierVictory(),null);
+ const copy=next.state();
+ assert.deepEqual([copy.expedition.level,copy.expedition.xp,copy.stars],[29,500,100]);
+});
+test('first victory, reloads and five full rematches per area never replay story or repay a receipt',()=>{
+ for(const [i,id] of postRoute.entries()){
+  const {open,source}=offlineRun();
+  let game=open(),s=game.state();
+  const quests=Object.fromEntries(postRoute.slice(1).map(key=>[key,key===id?'active':'done']));
+  Object.assign(s.chapter,{phase:i?'clear':'star',island:'baisha',stars:3,bridgeReady:true,lamps:[id],held:id,quests:i?quests:{}});
+  s.chapter=restoreMail(s.chapter);
+  const ids=['bud','sand'];
+  assert.ok(game.save());game.creditEarlierVictory();
+  for(let round=0;round<6;round++){
+   const before=battleSnapshot(s);
+   assert.ok(startEncounter(s,s.chapter,id));
+   assert.deepEqual(s.chapter.battle.wave,Array(3).fill(waveHP(id)));
+   assert.ok(game.save());
+   game=open();s=game.state();
+   assert.equal(game.creditEarlierVictory(),null);
+   assert.equal(!!s.chapter.battle?.rematch,round>0);
+   for(let n=0;n<65&&s.chapter.battle;n++){
+    const c=s.chapter,b=c.battle,duel=challengeView(c,id,b.rematch);
+    b.question={};
+    const res=inWave(b)?answerWave(s,duel,true,ids):answerChallenge(s,duel,true,ids);
+    c.battle=duel.battle;
+    assert.notEqual(res,'lost',id);
+    if(res==='won')c.report={id,won:true,roundId:b.roundId,rematch:!!b.rematch,remainingHP:b.heroHP};
+    assert.ok(game.save());
+   }
+   const mob=reward(id,false),boss=reward(id,true,round);
+   const r=s.chapter.report;
+   assert.equal(r?.won,true,id);assert.deepEqual(earnedBetween(r.snapshot,r.after),boss);
+   assert.deepEqual(earnedBetween(before,battleSnapshot(s)),{xp:3*mob.xp+boss.xp,stars:15+boss.stars});
+   const seen=battleSnapshot(s);
+   assert.ok(game.save());game=open();s=game.state();
+   assert.ok(game.save());assert.deepEqual(battleSnapshot(s),seen);
+   assert.equal(!!s.chapter.report.rematch,round>0);
+   assert.equal(s.chapter.bossWins[id],round+1);
+   delete s.chapter.report;
+   if(i){assert.equal(s.chapter.quests[id],round?'done':'item');s.chapter.quests[id]='done';}
+  }
+  assert.equal(source.stars,0);assert.equal(source.expedition.xp,0);
+ }
+});

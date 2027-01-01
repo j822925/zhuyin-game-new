@@ -9,7 +9,7 @@ export function mountPostStyle(){
  renderDialogue.illustrate=illustrateDialogue;
  if(document.getElementById('bs-post-style'))return;
  const link=document.createElement('link');link.id='bs-post-style';link.rel='stylesheet';
- link.href=new URL('./adventure-candidate-baisha-v1-mail.css?v=20270101-scene2',import.meta.url).href;
+ link.href=new URL('./adventure-candidate-baisha-v1-mail.css?v=20270101-wave1',import.meta.url).href;
  document.head.append(link);
  installConversationPanels();enableDialogueAudio();
 }
@@ -21,11 +21,12 @@ export function action(parent,label,doIt,primary=false){
  const b=el(parent,'button',primary?'post-primary':'',label);
  b.type='button';b.onclick=()=>{if(b.isConnected&&!b.disabled)doIt();};return b;
 }
-export function sceneCopy(host,lines,choices,{picture,enemy,badge,side,player,room=false,pickup=false}={}){
+export function sceneCopy(host,lines,choices,{picture,enemy,badge,side,player,room=false,pickup=false,bridge=false}={}){
  const stage=el(host,'div','post-scene vn-stage');
  const art=el(stage,'div','post-art vn-sky'),cast=el(art,'div','vn-cast');
  cast.setAttribute('aria-hidden','true');
  if(picture)art.style.backgroundImage='url("'+picture+'")';
+ if(bridge)art.classList.add('post-bridge');
  if(room)art.classList.add('post-room');
  if(pickup)art.classList.add('post-pickup');
  if(badge){const sign=el(art,'div','post-crest');sign.append(lampBadge(badge));}

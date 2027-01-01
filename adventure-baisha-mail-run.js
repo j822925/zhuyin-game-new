@@ -4,6 +4,10 @@
 import {freshChapter,cleanChapter,QUESTS} from './adventure-chapter-model.js';
 import {postRoute} from './data/baisha-mail-story.js';
 import {shoreEnemies} from './data/baisha-enemies.js';
+import {gainXP} from './adventure-expedition-model.js';
+import {battleSnapshot} from './adventure-battle-presentation.js';
+
+import {reward,restorePrizes,challengeView,bossBit,restoreEncounter} from './adventure-baisha-encounter.js';
 export const issue='post1';
 export const slotName=owner=>owner?'zhuyin.baisha.mail.'+issue+':'+owner:null;
 // A completed keepsake survives a story restart on this browser. No new
@@ -47,7 +51,7 @@ export function restoreMail(raw){
  if(raw?.version!==1||!raw.mail||!raw.quests)return freshMail();
  const c=cleanChapter({...raw,battle:null});
  const ids=xs=>Array.isArray(xs)?postRoute.filter(id=>xs.includes(id)):[];
- c.bridgeReady=raw.bridgeReady===true;
+ c.bridgeReady=c.phase==='clear'||(c.phase==='star'&&raw.bridgeReady===true);
  c.letterIntro=raw.letterIntro===true;
  c.lamps=ids(raw.lamps).filter(id=>unlocked(c,id));
  c.held=c.lamps.includes(raw.held)?raw.held:null;
@@ -60,18 +64,28 @@ export function restoreMail(raw){
    const id=raw.pending.id,expected=raw.pending.step==='seal'&&id!=='fog'?'item':'done';
    if(stageFor(c,id)===expected)c.pending={id,step:raw.pending.step};
  }
+ if(raw.prizes)c.prizes=restorePrizes(raw.prizes);
+ if(raw.bossWins)c.bossWins=restorePrizes(raw.bossWins,Number.MAX_SAFE_INTEGER);
+ if(Number.isSafeInteger(raw.bonusXP)&&raw.bonusXP>0)c.bonusXP=raw.bonusXP;
  const b=raw.battle;
  if(b&&postRoute.includes(b.id)&&b.balanceVersion===2&&Number.isSafeInteger(b.hp)&&b.hp>0){
    // Clean ordinary battle fields without truncating an enchanted opponent.
    const max=shoreEnemies[b.id].hp;
-   const checked=cleanChapter({...raw,battle:{...b,hp:Math.min(b.hp,max),question:null}}).battle;
+   const repeat=b.rematch===true&&!!c.seals[b.id];
+   const checked=cleanChapter({...challengeView(raw,b.id,repeat),battle:{...b,hp:Math.min(b.hp,max),question:null}}).battle;
    if(checked&&unlocked(c,b.id)){
      if(c.held!==b.id&&b.lampMax===b.hp&&b.hp>max){checked.hp=b.hp;checked.lampMax=b.hp;}
+     if(repeat)checked.rematch=true;
+     restoreEncounter(checked,b,c.prizes);
      c.battle=checked;
    }
  }
  if(c.report?.id==='empress')delete c.report;
- if(c.report)c.report.wrong=raw.report.wrong===true;
+ if(c.report){
+  c.report.wrong=raw.report.wrong===true;
+  if(raw.report.rematch===true&&c.seals[c.report.id])c.report.rematch=true;
+  if(raw.report.wave===true&&!c.report.won)c.report.wave=true;
+ }
  if(raw.baishaDrinks)c.baishaDrinks=Object.fromEntries(['cactus','kumquat'].map(k=>[k,Math.min(9999,Math.max(0,Number(raw.baishaDrinks[k])|0))]));
  return alignRun(c);
 }
@@ -83,8 +97,7 @@ export function createMailTrial(api,storage,slot){
   if(source.chapter?.baishaDrinks)chapter.baishaDrinks=structuredClone(source.chapter.baishaDrinks);
   s={...source,expedition:{...source.expedition},life:structuredClone(source.life),chapter};
  }
- function save(){
-  const {chapter,life,stars,expedition}=s;
+ function persist({chapter,life,stars,expedition}){
   // No text of questions, handwriting, names or credentials in this slot.
   const c=chapter.battle?{...chapter,battle:{...chapter.battle,question:null}}:chapter;
   try{
@@ -97,6 +110,47 @@ export function createMailTrial(api,storage,slot){
   if(local){api.toast('儲存空間不足，這一步還沒存好。請稍後重試。');return false;}
   if(!s.notified){api.toast('這台裝置無法儲存，進度只保留到關閉分頁。');s.notified=true;}
   return true;
+ }
+ // Record each defeat, its round and its balance in the same local write.
+ // No payment takes place when a report or a film is opened again.
+ function award(entries){
+  const c=s.chapter,prizes={...c.prizes},bossWins={...c.bossWins},paid=[];
+  let coins=0,xp=0;
+  for(const [id,bit] of entries){
+   if((prizes[id]||0)&bit)continue;
+   const wins=bossWins[id]||0;
+   const prize=reward(id,bit===bossBit,wins);
+   if(bit===bossBit)bossWins[id]=wins+1;
+   prizes[id]=(prizes[id]||0)|bit;
+   coins+=prize.stars;xp+=prize.xp;paid.push(id);
+  }
+  if(!paid.length)return null;
+  const before=battleSnapshot(s);
+  const next={...s,stars:s.stars+coins,expedition:{...s.expedition},chapter:{...c,prizes,bossWins}};
+  const hp=next.expedition.hp;
+  next.chapter.bonusXP=(c.bonusXP||0)+gainXP(next.expedition,xp);
+  if(c.battle&&next.expedition.hp>hp){
+   next.chapter.battle={...c.battle,heroHP:c.battle.heroHP+next.expedition.hp-hp};
+  }
+  const after=battleSnapshot(next);
+  if(c.report?.won&&paid.includes(c.report.id))next.chapter.report={...c.report,snapshot:before,after};
+  if(!persist(next))return false;
+  Object.assign(s,next);
+  return {before,after,paid};
+ }
+ function save(){
+  const c=s.chapter,entries=[];
+  if(c.report?.won&&postRoute.includes(c.report.id)&&c.seals[c.report.id])entries.push([c.report.id,bossBit]);
+  const b=c.battle;
+  if(b?.wave)b.wave.forEach((hp,i)=>{if(hp===0)entries.push([b.id,1<<i]);});
+  const receipt=entries.length?award(entries):null;
+  return receipt===null?persist(s):!!receipt;
+ }
+ function creditEarlierVictory(){
+  state();
+  if(!local)return null;
+  // Old trials had seals but no monster awards. Never infer a minion kill.
+  return award(postRoute.filter(id=>s.chapter.seals[id]&&!s.chapter.bossWins?.[id]).map(id=>[id,bossBit]));
  }
  function state(){
    if(!s){
@@ -115,8 +169,14 @@ export function createMailTrial(api,storage,slot){
    }
    const src=api.state();
    for(const k of ['outfit','wand','companions'])s[k]=src[k];
-   for(const k of ['level','xp','cards'])s.expedition[k]=src.expedition[k];
+   // Keep following progress in the main game without ever writing to it.
+   // Rebuild from that base, not the previous projection. A repeated read
+   // must not heal the hero or count an earlier level-up a second time.
+   const hero=src.expedition;
+   const projected={level:hero.level,xp:hero.xp,hp:0};
+   if(s.chapter.bonusXP)gainXP(projected,s.chapter.bonusXP);
+   s.expedition.level=projected.level;s.expedition.xp=projected.xp;s.expedition.cards=hero.cards;
    return s;
  }
- return {...api,state,save,changed:()=>{},restart(){const old=state();reset();s.chapter.keeps={...old.chapter.keeps};if(save())return true;s=old;return false;}};
+ return {...api,state,save,creditEarlierVictory,changed:()=>{},restart(){const old=state();reset();s.chapter.keeps={...old.chapter.keeps};if(save())return true;s=old;return false;}};
 }

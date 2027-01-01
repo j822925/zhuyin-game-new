@@ -82,14 +82,15 @@ test('handbook is local in island and shop rooms, the empress never starts a cro
  await page.setViewportSize({width:844,height:390});
  const errors=[];page.on('pageerror',err=>errors.push(err.message));
  await page.evaluate(async()=>{
-  const [{createChapter},{freshState},{slotName,freshMail},{BRIDGE_END}]=await Promise.all([
-    import('./adventure-chapter-ui.js'),import('./adventure-model.js'),import('./adventure-baisha-mail-run.js'),import('./adventure-chapter-model.js')]);
+  const [{createChapter},{freshState},{slotName,freshMail}]=await Promise.all([
+    import('./adventure-chapter-ui.js'),import('./adventure-model.js'),import('./adventure-baisha-mail-run.js')]);
   window.ForestStudent={key:'offline-empress'};
   const state=freshState(),key=slotName(ForestStudent.key);
   const chapter={...freshMail(),phase:'star',lamps:['fog'],held:null,films:[0,1],mail:{stage:'sent',letters:3,partner:false}};
   localStorage.setItem(key,JSON.stringify({chapter}));
   window.saved=()=>JSON.parse(localStorage.getItem(key)).chapter;
-  window.cross=()=>ui.step({x:BRIDGE_END.x-80,y:BRIDGE_END.y},BRIDGE_END);
+  const {bridgeFoot}=await import('./adventure-baisha-bridge-guard.js');
+  window.cross=()=>ui.step({...bridgeFoot,y:bridgeFoot.y+13},{...bridgeFoot});
   window.ui=createChapter({direct:true,state:()=>state,save(){throw new Error('base save');},stop(){},paintHero(){},toast(){},returnToBridge(){},available:()=>true});
   const panel=document.createElement('aside');panel.id='adventure-test-release';
   panel.innerHTML='<button>任務手冊</button><button>回正式版</button>';document.body.append(panel);
@@ -127,7 +128,9 @@ test('handbook is local in island and shop rooms, the empress never starts a cro
  await book.getByRole('button',{name:'知道了'}).click();
  assert.deepEqual(await page.evaluate(()=>saved()),{...initial,held:'fog'});
  await page.evaluate(()=>{document.querySelector('#expedition').close();cross();});
- assert.match(await book.locator('h2').innerText(),/第二座橋/);
+ assert.match(await book.locator('h2').innerText(),/鹿王擋住了橋頭/);
+ assert.deepEqual(await page.evaluate(()=>saved().films),[0,1]);
+ await book.locator('video[aria-label="霧裡的第二座橋"]').waitFor({timeout:6000});
  assert.deepEqual(await page.evaluate(()=>saved().films),[0,1,2]);
  assert.deepEqual(errors,[]);
 });
@@ -155,4 +158,148 @@ test('losing with a different lamp offers clues, never a remote lamp exchange', 
  await modal.getByRole('button',{name:'返回'}).click();
  assert.equal(await modal.getByRole('button',{name:'星燈',exact:true}).count(),0);
  assert.equal(await page.evaluate(()=>lamp()),'fog');
+});
+
+test('summoned opponents fall one by one, only actual party members attack, then the stag and one reward receipt',{skip:!chromium},async t=>{
+ const page=await openGame(t);
+ page.setDefaultTimeout(10000);
+ await page.setViewportSize({width:1024,height:768});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.evaluate(async()=>{
+  const [{createChapter},{freshState},{slotName,freshMail},{createBattlePresentation}]=await Promise.all([
+   import('./adventure-chapter-ui.js'),import('./adventure-model.js'),import('./adventure-baisha-mail-run.js'),import('./adventure-battle-presentation.js')]);
+  const state=freshState(),key=slotName('offline-wave');
+  window.ForestStudent={key:'offline-wave'};
+  Object.assign(state.expedition,{level:30,hp:214,xp:0});
+  window.base=state;
+  const chapter={...freshMail(),phase:'star',stars:3,bridgeReady:true,island:'baisha',held:'fog',lamps:['fog'],mail:{stage:'sent',letters:3,partner:false}};
+  localStorage.setItem(key,JSON.stringify({chapter,stars:0}));
+  window.data=()=>JSON.parse(localStorage.getItem(key));
+  const ui=createChapter({direct:true,state:()=>state,party:{members:['bud','sand']},
+   questionSource:()=>({current:()=>true,next:async()=>({mode:'single',prompt:'選出注音',audio:'test.wav',choices:['ㄅ','ㄆ','ㄇ','ㄈ'],answer:'ㄅ'})}),
+   save(){throw Error('cloud write');},stop(){},paintHero(){},toast(){},returnToBridge(){},available:()=>true,presentation:createBattlePresentation()});
+  ui.restore();
+ });
+ const game=page.locator('#baisha-adventure[open]');
+ const out=async()=>{
+  const minus=game.getByRole('button',{name:'縮小地圖'});
+  for(let i=0;i<6&&await minus.isEnabled();i++)await minus.click();
+ };
+ await out();await game.getByRole('button',{name:'星鹿霧原',exact:true}).click();
+ await game.getByRole('heading',{name:'星鹿霧原'}).waitFor({timeout:15000});
+ await out();await game.getByRole('button',{name:'霧森鹿王',exact:true}).click();
+ await game.getByRole('button',{name:'下一句 →'}).click();
+ await game.getByRole('button',{name:'開始封印'}).click();
+ const ready=game.locator('[data-wave]:not([data-summoning],[data-appearing]) article:not([inert]) .study-keys');
+ await ready.waitFor();
+ assert.equal(await game.locator('.bs-wave-mob').count(),3);
+ assert.equal(await game.locator('.party-fighter').count(),2);
+ for(const [width,height] of [[1024,768],[844,390],[390,844]]){
+  await page.setViewportSize({width,height});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const rects=await game.locator('.bs-wave-mob,.party-fighter,.bs-fighter').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+  const panel=await game.locator('article').evaluate(el=>el.getBoundingClientRect().toJSON());
+  for(const r of rects){
+    assert.ok(r.width>0&&r.height>0&&r.left>=-1&&r.right<=width+1&&r.bottom<=height+1&&r.top>=0,JSON.stringify(r));
+    assert.ok(r.right<=panel.left+1||r.left>=panel.right-1||r.bottom<=panel.top+1,JSON.stringify({r,panel}));
+  }
+ }
+ await page.setViewportSize({width:1024,height:768});
+ const input=game.locator('article:not([inert]) .study-keys button').first();
+ const play=async()=>{
+ for(let i=0;i<45;i++){
+  if(await page.evaluate(()=>!!data().chapter.report))break;
+  await input.click();
+  await page.waitForFunction(()=>document.querySelector('#baisha-adventure article[inert]')||data().chapter.report);
+  await page.waitForFunction(()=>!document.querySelector('#baisha-adventure article[inert]')||data().chapter.report);
+ }
+ };
+ await play();
+ const report=page.locator('.spar-report[open]');
+ await report.waitFor();
+ assert.match(await report.innerText(),/封印成功/);
+ assert.match(await report.innerText(),/星幣 \+100/);
+ assert.match(await report.innerText(),/經驗 \+500/);
+ assert.deepEqual(await page.evaluate(()=>[data().chapter.bonusXP,data().stars]),[680,115]);
+ const next=async()=>{
+  const level=report.getByRole('button',{name:/看升級/});
+  if(await level.isVisible())await level.click();
+  await report.getByRole('button',{name:'繼續 →'}).click();
+ };
+ const act=name=>game.getByRole('button',{name,exact:true}).click();
+ await next();
+ for(const name of ['略過動畫','下一句 →','下一句 →','等阿橘過橋','略過動畫'])await act(name);
+ await out();await act('再戰霧森鹿王');
+ await act('開始再戰');await ready.waitFor();await play();
+ await report.waitFor();
+ assert.match(await report.innerText(),/再戰成功/);
+ assert.match(await report.innerText(),/星幣 \+50/);
+ assert.match(await report.innerText(),/經驗 \+250/);
+ await next();
+ await game.getByRole('heading',{name:'星鹿霧原'}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>[data().chapter.bonusXP,data().stars,data().chapter.bossWins.fog,data().chapter.pending]),[1110,180,2,null]);
+ assert.deepEqual(errors,[]);
+ assert.deepEqual(await page.evaluate(()=>[base.expedition.level,base.expedition.xp]),[30,0]);
+});
+
+test('the stag blocks the near end before film 3, and only a correct choice unlocks a walk to the far shore',{skip:!chromium},async t=>{
+ const page=await openGame(t);
+ page.setDefaultTimeout(6500);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const start=async()=>page.evaluate(async()=>{
+  const [{createChapter},{freshState},{slotName,freshMail},{islandMapPoint},{BRIDGE_END}]=await Promise.all([
+   import('./adventure-chapter-ui.js'),import('./adventure-model.js'),import('./adventure-baisha-mail-run.js'),import('./data/island-map-space.js'),import('./adventure-chapter-model.js')]);
+  const state=freshState(),key=slotName('offline-bridge');
+  window.ForestStudent={key:'offline-bridge'};
+  const chapter={...freshMail(),phase:'star',held:'fog',lamps:['fog'],mail:{stage:'sent',letters:3,partner:false}};
+  if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({chapter,stars:0}));
+  window.saved=()=>JSON.parse(localStorage.getItem(key)).chapter;
+  const canvas=document.createElement('canvas');
+  canvas.width=innerWidth;canvas.height=innerHeight;canvas.style='position:fixed;inset:0';
+  document.body.append(canvas);
+  const player=islandMapPoint(1185,160),view={player,canvas,camera:{scale:.78},toScreen:(x,y)=>({x:innerWidth*.42+(x-player.x)*.78,y:innerHeight*.6+(y-player.y)*.78})};
+  const art=new Image();art.src='assets/exploration/island-xiyu-open-v5.webp';await art.decode();
+  const ctx=canvas.getContext('2d'),origin=view.toScreen(0,0),size=islandMapPoint(1536,1024);
+  ctx.drawImage(art,origin.x,origin.y,size.x*.78,size.y*.78);
+  const ui=createChapter({direct:true,state:()=>state,islandScene:()=>view,
+   save(){throw Error('cloud write');},stop(){},paintHero(){},toast(){},returnToBridge(){},available:()=>true});
+  ui.restore();
+  window.step=()=>{const before={...player};player.y-=7;ui.step(before,player);return before.y===player.y;};
+  window.cross=()=>ui.step({x:BRIDGE_END.x-68,y:BRIDGE_END.y+15},{...BRIDGE_END});
+ });
+ await page.setViewportSize({width:960,height:620});
+ await start();
+ const game=page.locator('#baisha-adventure[open]');
+ const click=label=>game.getByRole('button',{name:label,exact:true}).click();
+ const stag=game.locator('.post-bridge-stag[data-ready]');
+ assert.equal(await page.evaluate(()=>step()),true);
+ await stag.waitFor();
+ assert.equal(await stag.evaluate(e=>e.naturalWidth>0),true);
+ assert.equal(await game.locator('video').count(),0);
+ assert.equal(await page.evaluate(()=>saved().films.includes(2)),false);
+ await game.locator('video[aria-label="霧裡的第二座橋"]').waitFor();
+ await click('略過動畫');
+ const choose=async()=>{
+  await click('下一句 →');await click('下一句 →');await click('看明信片');
+ };
+ await choose();
+ await game.locator('[data-choice=old]').click();
+ await stag.waitFor();
+ assert.match(await game.innerText(),/不讓你過去/);
+ assert.deepEqual(await page.evaluate(()=>[saved().bridgeReady,saved().island,saved().stars]),[false,'xiyu',0]);
+ await click('稍後再來');
+ await page.reload();await start();
+ assert.equal(await page.evaluate(()=>step()),true);
+ await stag.waitFor();
+ await choose();
+ await game.locator('[data-choice=old]').click();
+ await click('再選一次');
+ await game.locator('[data-choice=new]').click();
+ await game.waitFor({state:'hidden'});
+ assert.deepEqual(await page.evaluate(()=>[saved().bridgeReady,saved().island,saved().stars,saved().films]),[true,'xiyu',3,[2]]);
+ assert.equal(await page.evaluate(()=>step()),false);
+ await page.evaluate(()=>cross());
+ await game.getByRole('heading',{name:'月沙島'}).waitFor();
+ assert.equal(await page.evaluate(()=>saved().island),'baisha');
+ assert.deepEqual(errors,[]);
 });

@@ -21,7 +21,7 @@ export function itinerary(c,eligible,area){
  ][c.mail.letters];
  if(c.ended)return '信都送到了。下次散步時，可以到送信小屋找阿橘。';
  if(c.phase==='promise')return '到星風島的星門長橋找星翼女帝，向她借晨星燈。';
- if(!c.bridgeReady)return '沿著星門長橋走到橋的另一頭，和阿橘一起看明信片。';
+ if(!c.bridgeReady)return '提著晨星燈，到星門長橋的橋頭看看。';
  const abroad=c.island==='baisha';
  const home=abroad?(area==='shore'?'走到星門長橋，回星風島。':'從入口走回月沙島大地圖，再過星門長橋，回星風島。'):'';
  const outward=abroad?'':'走過星門長橋，到月沙島。';
