@@ -243,6 +243,7 @@ const chapter=typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__?createChap
   direct:globalThis.ForestStudent?.chapterShortcut===true,
   trialGrant:typeof __BAISHA_JOURNEY_BUILD__==='undefined'||__BAISHA_JOURNEY_BUILD__?globalThis.ForestStudent?.trialGrant:null,
   available:()=>!!scene&&!exitsBlocked()&&!mapZoom.active,
+  pauseFields:()=>{expedition?.pauseTravel?.();shop?.pauseTravel?.();visits?.pauseTravel?.();},
   returnToBridge:()=>{
     const land=()=>{
       Object.assign(scene.player,BRIDGE_RETURN,{moving:false});
@@ -597,7 +598,9 @@ const guardianCardsButton=document.createElement('button');guardianCardsButton.i
 shop=createShop({needFood,travel,openBag:openEmbeddedBag,state:()=>state,scene:()=>scene,art:()=>art,save,changed:renderState,stop:stopMoving,toast,blocked:()=>!scene||!!round||switching||wardrobe.open||companions?.busy||trail.open||life.busy||(kitchen.busy||rest?.busy)||visits?.busy||exploration?.busy});
 visits=createIslandVisits({travel,openBag:openEmbeddedBag,state:()=>state,art:()=>art,save,stop:stopMoving,toast,apply:next=>{state=sanitizeState(next);renderState();}});
 exploration=createExplorationUI({travel,study:approachStudyBeast,visits:()=>visits.open(),state:()=>state,scene:()=>scene,enter:enterExit,switchArea,shop:id=>shop.open(id),expedition:(id,options)=>expedition.open(id,options),battle:m=>startBattle(m),stop:stopMoving,walkTo,toast,blocked:()=>exitsBlocked()||chapter?.busy});
-visitedMap=createVisitedMap({state:()=>state,scene:()=>scene,save,stop:stopMoving,blocked:()=>exitsBlocked()||chapter?.busy,
+visitedMap=createVisitedMap({
+  ...(typeof __BAISHA_BUILD__!=='undefined'&&__BAISHA_BUILD__?{walkingStory:chapter.walkingStory}:{}),
+  state:()=>state,scene:()=>scene,save,stop:stopMoving,blocked:()=>exitsBlocked()||chapter?.busy,
   switchArea,life:()=>life,shop:()=>shop,expedition:()=>expedition,exploration:()=>exploration,visits:()=>visits,land:()=>exitProximity.reset(scene.area,scene.player),toast});
 function openDecor(){decor.open();}
 function closeDecor(){decor.close();decorPointer=null;}

@@ -1,14 +1,17 @@
 import {forestMusic} from './adventure-music.js';
 import {reelFor,reelSource} from './data/baisha-flow-films.js';
 import {speakDialogue,stopDialogueVoice,enableDialogueAudio} from './adventure-dialogue-voice.js';
-import {lampBadge,glowEnemy} from './adventure-baisha-lamps.js';
+import {renderDialogue} from './adventure-dialogue.js';
+import {installConversationPanels,pauseSceneMusic,dialogueScene,paintSpeaker,illustrateDialogue} from './adventure-dialogue-stage.js';
+import {lampBadge} from './adventure-baisha-lamps.js';
 export const asset='assets/baisha-post/';
 export function mountPostStyle(){
+ renderDialogue.illustrate=illustrateDialogue;
  if(document.getElementById('bs-post-style'))return;
  const link=document.createElement('link');link.id='bs-post-style';link.rel='stylesheet';
- link.href=new URL('./adventure-candidate-baisha-v1-mail.css?v=20261229-flow1',import.meta.url).href;
+ link.href=new URL('./adventure-candidate-baisha-v1-mail.css?v=20270101-scene2',import.meta.url).href;
  document.head.append(link);
- enableDialogueAudio();
+ installConversationPanels();enableDialogueAudio();
 }
 export function el(parent,tag,cls='',text=''){
  const node=document.createElement(tag);
@@ -18,32 +21,34 @@ export function action(parent,label,doIt,primary=false){
  const b=el(parent,'button',primary?'post-primary':'',label);
  b.type='button';b.onclick=()=>{if(b.isConnected&&!b.disabled)doIt();};return b;
 }
-export function sceneCopy(host,lines,choices,{picture,enemy,badge,side,room=false}={}){
- const stage=el(host,'div','post-scene');
- if(picture)stage.style.backgroundImage='url("'+picture+'")';
- const art=el(stage,'div','post-art');
- if(room)stage.classList.add('post-room');
- if(side){
-  const figure=el(art,'img','post-artwork');figure.alt=enemy??'';figure.src=side;
-  if(enemy)glowEnemy(figure,enemy);
- }
+export function sceneCopy(host,lines,choices,{picture,enemy,badge,side,player,room=false,pickup=false}={}){
+ const stage=el(host,'div','post-scene vn-stage');
+ const art=el(stage,'div','post-art vn-sky'),cast=el(art,'div','vn-cast');
+ cast.setAttribute('aria-hidden','true');
+ if(picture)art.style.backgroundImage='url("'+picture+'")';
+ if(room)art.classList.add('post-room');
+ if(pickup)art.classList.add('post-pickup');
  if(badge){const sign=el(art,'div','post-crest');sign.append(lampBadge(badge));}
- const dialog=el(stage,'div','post-talk'),head=el(dialog,'div','post-speech-line'),title=el(head,'strong');
+ const dialog=el(stage,'div','post-talk vn-panel'),head=el(dialog,'div','post-speech-line'),title=el(head,'strong');
  const count=el(head,'span','post-no');
- const say=action(head,'聽對話',()=>speakDialogue(text,title.textContent,text.textContent,{replay:true}));
+ pauseSceneMusic(dialog);
+ const voice=()=>title.textContent==='阿橘'?'郵差阿橘':title.textContent;
+ action(head,'聽對話',()=>speakDialogue(text,voice(),text.textContent,{replay:true}));
  const text=el(dialog,'div','post-words');text.setAttribute('aria-live','polite');
  const controls=el(dialog,'div','post-actions');
  let index=0;
  function show(){
   stopDialogueVoice();
   title.textContent=lines[index][0];text.textContent=lines[index][1];
+  const scene=dialogueScene(title.textContent,{player,side,enemy});
+  paintSpeaker(stage,cast,title.textContent,scene);
   count.textContent=(index+1)+' / '+lines.length;controls.replaceChildren();
   if(index>0)action(controls,'上一句',()=>{index--;show()});
   if(index<lines.length-1)action(controls,'下一句 →',()=>{index++;show()},true);
   else choices.forEach(([label,run],i)=>action(controls,label,run,i===0));
   dialog.scrollTop=0;
   controls.querySelector('.post-primary')?.focus({preventScroll:true});
-  speakDialogue(text,title.textContent,text.textContent);
+  speakDialogue(text,voice(),text.textContent);
  }
  show();
 }

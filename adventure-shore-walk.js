@@ -65,50 +65,12 @@ export function mountWalk(host,scene,api){
    e.preventDefault();handled=performance.now();choose(p);
   };
   const label=document.createElement('small');label.textContent=p.name;b.append(label);world.append(b);
-  let picture;if(p.sprite){b.dataset.postFoe=scene.id;b.style.setProperty("--post-light",LAMPS[scene.id].hue);picture=new Image();picture.src=p.sprite;}return {...p,button:b,picture};
+  let picture;if(p.sprite){b.dataset.postFoe=scene.id;b.style.setProperty("--post-light",LAMPS[scene.id].hue);picture=new Image();picture.src=p.sprite;}return Object.assign(p,{button:b,picture});
  });
  const counter=scene.keeper&&pins.find(p=>p.id==='counter');
  const waypoints=pins.filter(p=>p.waypoint);
  const foe=pins.find(p=>p.picture);
- let listed=[],hideRoads;
- if(scene.id==='shore'){
-  const nav=document.createElement('nav'),list=document.createElement('div');
-  nav.className='bs-road-list';nav.setAttribute('aria-label','已開放的月沙島路口');list.hidden=true;
-  const roads=pins.filter(p=>p.enter&&!p.star&&(!scene.visibility||scene.visibility(...p.xy)>.46));
-  const expand=open=>{list.hidden=!open;toggle.setAttribute('aria-expanded',String(open));};
-  listed=roads.map(p=>p.id);hideRoads=()=>expand(false);
-  const toggle=button('路口 ▾','',()=>expand(list.hidden));
-  toggle.setAttribute('aria-expanded','false');nav.append(toggle);world.append(nav);
-  if(api.resume||api.guide){
-   const next=button(api.resume?'繼續挑戰':'下一步','bs-next',()=>{
-    expand(false);clear();
-    if(api.resume)api.resume.start();else api.guide(listed);
-   });
-   if(api.resume)next.setAttribute('aria-label','繼續挑戰'+api.resume.name);
-   nav.append(next);
-  }
-  nav.append(list);
-  for(const p of roads){
-   const link=button(p.name,'',()=>{expand(false);choose(p);});
-   if(p.status){
-    const badge=document.createElement('small');badge.textContent=p.status;
-    badge.classList.toggle('pending',['接著打','找妖怪','幫忙'].includes(p.status));link.append(badge);
-   }
-   link.setAttribute('aria-label','路口：'+p.name);list.append(link);
-  }
-  nav.addEventListener('keydown',e=>{
-   if(e.key==='Escape'&&!list.hidden){e.preventDefault();e.stopPropagation();expand(false);toggle.focus();return;}
-   if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key)||(!list.contains(e.target)&&e.target!==toggle))return;
-   e.preventDefault();e.stopPropagation();expand(true);
-   const items=Array.from(list.children),at=items.indexOf(e.target);
-   const index=e.key==='Home'?0:e.key==='End'?items.length-1:e.key==='ArrowDown'?at+1:at<0?items.length-1:at-1;
-   items[clamp(index,0,items.length-1)]?.focus();
-  });
-  // Scroll the list independently, including while the pointer is over a route button.
-  nav.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});
-  world.addEventListener('pointerdown',e=>{if(!nav.contains(e.target))expand(false);},true);
- }
- api.setupBook?.(listed,()=>{clear();held.clear();tap=null;hideRoads?.();});
+ api.setupBook?.([],()=>{clear();held.clear();tap=null;});
  const placeKeeper=counter?mountShopkeeper(world,()=>go(counter.xy,counter)):null;
  function say(message){toast.textContent=message;quietUntil=performance.now()+2400;}
  function setZoom(n){zoom=clamp(n,1,4);meters.value=Math.round(zoom*100)+'%';out.disabled=zoom<=1;closer.disabled=zoom>=4;}
@@ -119,7 +81,15 @@ export function mountWalk(host,scene,api){
  }
  setZoom(zoom);
  function clear(){path=[];target=null;}
- function choose(p){if(dead)return;if(p.enter){clear();api.onArrive(p.id);}else go(p.xy,p);}
+ function choose(p){
+  if(dead)return;
+  // An off-screen arrow indicates a direction only. All visible landmarks
+  // share the ordinary walkable route and the same arrival distance.
+  if(!p.onMap&&xyDistance(foot,p.xy)>scene.reach){
+   say('沿著箭頭的方向走近一點。');return;
+  }
+  go(p.xy,p);
+ }
  function go(dest,pin){
   if(dead)return;
   world.focus({preventScroll:true});
@@ -128,7 +98,11 @@ export function mountWalk(host,scene,api){
   if(!route.length){clear();say(scene.blockedHint||'這裡走不過去，沿旁邊的空地找找看。');return;}
   path=route;target=pin||null;
  }
- function finish(){if(target){const current=target;clear();api.onArrive(current.id);}}
+ function finish(){
+  if(!target)return;
+  const current=target;clear();
+  if(xyDistance(foot,current.xy)<=scene.reach)api.onArrive(current.id);else blocked();
+ }
  const allowed=(x,y)=>scene.ok(x,y);
  function blocked(){clear();say(scene.blockedHint||'前面有東西，點旁邊的空地試試。');}
  function tick(t){
@@ -174,6 +148,7 @@ export function mountWalk(host,scene,api){
    const [x,y]=pin.xy,dist=xyDistance(foot,pin.xy),px=(x-left)*scale,py=(y-top)*scale;
    const charted=pin.enter&&!pin.star&&scene.id==='shore'&&(!scene.visibility||scene.visibility(x,y)>.46);
    const onMap=px>=10&&py>=18&&px<=boxW-10&&py<=boxH-5;
+   pin.onMap=onMap;
    const pinTop=py-(pin.picture?actor*1.62*scale:4);
    const headroom=px>boxW-190?156:px<185?100:57;
    const guide=pin.waypoint&&(!onMap||pinTop<headroom||px<58||px>boxW-64||py>boxH-38);
@@ -188,7 +163,7 @@ export function mountWalk(host,scene,api){
     if(guide){
      const dx=px-boxW/2,dy=py-boxH/2;
      pin.button.dataset.arrow=Math.abs(dx/boxW)>Math.abs(dy/boxH)?(dx<0?'←':'→'):(dy<0?'↑':'↓');
-     pin.button.style.left=clamp(waypoints.length>1?boxW*(.32+.36*waypoints.indexOf(pin)):px,70,boxW-70)+'px';
+     pin.button.style.left=clamp(waypoints.length>1?boxW*(1+waypoints.indexOf(pin))/(waypoints.length+1):px,70,boxW-70)+'px';
      pin.button.style.top=(dy>0?boxH-46:Math.min(boxH*.5,148))+'px';
     }else{
      delete pin.button.dataset.arrow;

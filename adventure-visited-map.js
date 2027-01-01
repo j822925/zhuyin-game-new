@@ -64,7 +64,10 @@ export function createVisitedMap(api){
       const b=element('button');b.type='button';b.dataset.place=p.id;
       const icon=element('span',p.icon);icon.ariaHidden='true';b.append(icon,element('span',p.name));
       if(p.id===current){b.disabled=true;b.append(element('small','目前位置'));}
-      b.onclick=()=>void travel(p.id);list.append(b);
+      if((typeof __BAISHA_BUILD__==='undefined'||__BAISHA_BUILD__)&&api.walkingStory?.()){
+       const label=element('div');label.dataset.place=p.id;
+       label.textContent=p.icon+' '+p.name+(p.id===current?'（目前位置）':'');list.append(label);
+      }else{b.onclick=()=>void travel(p.id);list.append(b);}
     }
   }
   function render(places,checkingPeers=false){
@@ -89,6 +92,9 @@ export function createVisitedMap(api){
       pin.setAttribute('aria-label',place.name+(id===currentPin?'，目前所在區域':''));
       pin.title=place.name;
       pin.onclick=()=>{
+        if((typeof __BAISHA_BUILD__==='undefined'||__BAISHA_BUILD__)&&api.walkingStory?.()){
+         showGroup(id,destinations);return;
+        }
         if(destinations.length===1&&destinations[0].id!==current&&!(id==='harbor'&&checkingPeers)){void travel(destinations[0].id);return;}
         showGroup(id,destinations);
       };
@@ -115,6 +121,7 @@ export function createVisitedMap(api){
     api.land?.();
   }
   async function travel(id){
+    if((typeof __BAISHA_BUILD__==='undefined'||__BAISHA_BUILD__)&&api.walkingStory?.())return;
     const p=known().find(p=>p.id===id);
     if(!p||journey||!dialog.open||id===current)return;
     journey=true;dialog.close();++version;api.stop();

@@ -28,6 +28,7 @@ export function stopDialogueVoice(owner){
  active=null;
  clearTimeout(prior.timer);
  prior.observer.disconnect();
+ if((typeof __BAISHA_BUILD__==='undefined'||__BAISHA_BUILD__)&&player)player.onpause=null;
  if(player){player.onended=player.onerror=null;player.pause();}
  if(prior.utterance){
   prior.utterance.onend=prior.utterance.onerror=null;
@@ -49,6 +50,17 @@ function nativeVoice(role){
 export function speakDialogue(line,speaker,text,{replay=false}={}){
  enableDialogueAudio();
  const owner=line.parentElement?.closest('.scene-speech')||line.parentElement;
+ // A gesture used to unlock audio can also be the click on the listen button.
+ // Keep the single current request until it ends or the child changes lines.
+ if((typeof __BAISHA_BUILD__==='undefined'||__BAISHA_BUILD__)&&active?.line===line&&active.text===text){
+  if(active.retry)active.retry();
+  else if(active.utterance){
+   const synth=globalThis.speechSynthesis;
+   if(synth?.paused)synth.resume?.();
+   else if(replay&&synth?.speaking===false)active.wake?.();
+  }
+  return;
+ }
  if(!replay&&active?.line===line&&active.text===text)return;
  stopDialogueVoice();
  if(!text||!visible(line))return;
@@ -72,6 +84,9 @@ export function speakDialogue(line,speaker,text,{replay=false}={}){
   const synth=globalThis.speechSynthesis;
   if(!synth||!globalThis.SpeechSynthesisUtterance){finish();return;}
   try{
+   if((typeof __BAISHA_BUILD__==='undefined'||__BAISHA_BUILD__)&&line.closest?.('.vn-stage,.post-thought,.post-next,#island-hunger')){
+    readInOrder({session,synth,voice,guard,finish});return;
+   }
    const utterance=new SpeechSynthesisUtterance(text);
    const selected=nativeVoice(voice);
    if(selected)utterance.voice=selected;
@@ -91,6 +106,14 @@ export function speakDialogue(line,speaker,text,{replay=false}={}){
   if(failed||active!==session)return;
   failed=true;audio.onended=audio.onerror=null;audio.pause();synthesize();
  };
+ if((typeof __BAISHA_BUILD__==='undefined'||__BAISHA_BUILD__)&&line.closest?.('.vn-stage,#island-hunger')){
+  audio.onpause=()=>{
+   if(active!==session||failed||audio.ended||!audio.paused||!visible(line))return;
+   // Resume a suspended recording at its current time. Never restart the file.
+   if(!session.resumed){session.resumed=true;play();}
+   else{session.retry=play;guard(10000);}
+  };
+ }
  audio.onerror=fallback;
  audio.src=new URL('./assets/island-voices-v1/'+id+'.mp3',import.meta.url).href;
  function play(){
@@ -112,4 +135,90 @@ export function speakDialogue(line,speaker,text,{replay=false}={}){
   }catch{fallback();}
  }
  play();
+}
+
+// Keep ownership of one line across its phrases. Old callbacks cannot
+// advance a new sentence after a rapid tap, a shop exit or a change of view.
+function readInOrder({session,synth,voice,guard,finish}){
+ const {text,line}=session;
+ const parts=[];
+ let piece='';
+ for(const ch of text){
+  piece+=ch;
+  if(/[。！？；]/.test(ch)||piece.length>=13&&/[，、]/.test(ch)||piece.length>=32){
+   parts.push(piece);piece='';
+  }
+ }
+ if(piece)parts.push(piece);
+ const preferred=nativeVoice(voice);
+ const local=synth.getVoices().find(v=>v.localService&&/^zh[-_]TW/i.test(v.lang));
+ const selected=preferred?.localService?preferred:local||preferred;
+ let index=0,remaining=parts[0],retried=false;
+ function read(){
+  if(active!==session||!visible(line)){finish();return;}
+  const u=new SpeechSynthesisUtterance(remaining);
+  if(selected&&!retried)u.voice=selected;
+  u.lang=selected?.lang||'zh-TW';u.rate=.88;
+  session.utterance=u;
+  let started=false,boundary=0;
+  const current=()=>active===session&&session.utterance===u&&visible(line);
+  function detach(){
+   u.onboundary=u.onstart=u.onend=u.onerror=null;
+   session.utterance=null;session.wake=null;
+  }
+  function next(){
+   if(!current())return;
+   detach();
+   if(++index===parts.length){finish();return;}
+   remaining=parts[index];retried=false;
+   guard(45,read);
+  }
+  function recover(offset=0){
+   if(!current())return;
+   const at=Math.max(boundary,offset||0);
+   if(at>=remaining.length){next();return;}
+   if(retried){finish();return;}
+   // Resume only the unread part when the device supplies a character index.
+   remaining=remaining.slice(at);retried=true;
+   detach();try{synth.cancel();}catch{}
+   guard(100,read);
+  }
+  const requested=Date.now();
+  session.wake=()=>{
+   if(synth.pending&&Date.now()-requested<1800)return;
+   if(started&&Date.now()-requested<250)return;
+   recover();
+  };
+  u.onboundary=e=>{if(current())boundary=Math.max(boundary,e.charIndex||0);};
+  // Some devices go idle without an end or error event. Require two idle
+  // checks before attempting recovery. No duplicate speech while playing.
+  let idle=0;
+  function check(){
+   if(!current())return;
+   if(synth.paused)synth.resume?.();
+   idle=synth.speaking===false&&synth.pending===false?idle+1:0;
+   if(idle>=2){recover();return;}
+   if(Date.now()-requested>9000+remaining.length*750){finish();return;}
+   guard(600,check);
+  }
+  u.onstart=()=>{if(current())started=true;};
+  u.onend=e=>{
+   if(!current())return;
+   // Some engines report 0 even on success. Punctuation at the end can
+   // be silent and must not cause a second reading.
+   if(e?.charIndex>0&&/[一-鿿a-z0-9]/i.test(remaining.slice(e.charIndex)))recover(e.charIndex);
+   else next();
+  };
+  u.onerror=e=>{
+   if(!current())return;
+   if(e.error==='not-allowed'){finish();return;}
+   recover(e.charIndex);
+  };
+  try{
+   if(synth.paused)synth.resume?.();
+   guard(600,check);
+   synth.speak(u);
+  }catch{finish();}
+ }
+ read();
 }

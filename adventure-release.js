@@ -20,7 +20,8 @@ async function eligibleRelease({student,policy,cryptoImpl=globalThis.crypto,stor
     const preferred=storage.getItem(returnKey)==='1'?'1':'0';
     storage.setItem(returnKey,preferred);
     if(storage.getItem(returnKey)!==preferred)return null;
-    return Object.freeze({stable:preferred==='1',id:candidate.id,bundle:candidate.bundle,styles:Object.freeze([...candidate.styles]),chapterShortcut:candidate.id==='baisha-v1'&&direct,returnKey});
+    const teacherScreening=candidate.id==='baisha-v1'&&policy.screeningAudience?.includes(identity)===true;
+    return Object.freeze({teacherScreening,stable:preferred==='1',id:candidate.id,bundle:candidate.bundle,styles:Object.freeze([...candidate.styles]),chapterShortcut:candidate.id==='baisha-v1'&&direct,returnKey});
   }catch{return null;}
 }
 
@@ -60,6 +61,7 @@ export async function startAdventureRelease({student,policy,loadStable,loadCandi
     try{
       await Promise.all(release.styles.map(href=>loadStyle(href,doc)));
       student.chapterShortcut=release.chapterShortcut;
+      student.teacherScreening=release.teacherScreening;
       await loadCandidate(release.bundle);
     }catch(error){
       // A failed module may already have installed handlers. Never initialize a
@@ -83,7 +85,7 @@ export async function startAdventureRelease({student,policy,loadStable,loadCandi
     }catch{button.disabled=false;label.textContent='請先完成保存';}
   };
   panel.append(label);
-  if(!stable&&release.chapterShortcut){const start=doc.createElement('button');start.type='button';start.textContent='找星翼女帝';start.style.cssText=button.style.cssText;start.onclick=()=>doc.dispatchEvent(new Event('baisha-shortcut'));panel.append(start);}
+  if(!stable&&release.chapterShortcut){const start=doc.createElement('button');start.type='button';start.textContent='任務手冊';start.style.cssText=button.style.cssText;start.onclick=()=>doc.dispatchEvent(new Event('baisha-shortcut'));panel.append(start);}
   panel.append(button);
   const locationHud=doc.querySelector?.('.world-top');
   if(locationHud){

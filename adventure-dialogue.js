@@ -27,6 +27,7 @@ export function renderDialogue(host,{name,text,actions,speakerName=name,details=
  for(const action of actions)action.addEventListener('click',()=>stopDialogueVoice(host),{capture:true});
  host.classList.add('scene-speech');host.setAttribute('aria-label',name+'的對話');host.setAttribute('aria-live','polite');
  host.replaceChildren(...(portrait?[portrait]:[]),copy,buttons);host.hidden=false;
+ if(typeof __BAISHA_BUILD__==='undefined'||__BAISHA_BUILD__)renderDialogue.illustrate?.(host,{name,speakerName,copy,buttons,portrait});
  (primary||audio).focus({preventScroll:true});
  speakDialogue(line,speakerName,text);
 }
@@ -37,6 +38,7 @@ export function openDialogueDock(label,onCancel,className=''){
  loadDialogueStyle();const dock=document.createElement('dialog');dock.className=('scene-dialogue-modal '+className).trim();
  dock.setAttribute('aria-label',label);document.body.append(dock);
  function measure(){
+  if((typeof __BAISHA_BUILD__==='undefined'||__BAISHA_BUILD__)&&dock.classList.contains('vn-stage'))return;
   if(dock.open)document.documentElement.style.setProperty('--island-speech-space',Math.ceil(dock.getBoundingClientRect().height)+'px');
  }
  const observer=new ResizeObserver(measure);

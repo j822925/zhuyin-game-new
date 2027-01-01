@@ -6,6 +6,7 @@ import {mountActivity} from './adventure-baisha-storyplay.js';
 import {zoneById} from './data/adventure-zones.js';
 import {loadIslandSheet,drawIslandSheet} from './adventure-island-walk-sheet.js';
 import {outfitAsset} from './data/island-wardrobe.js';
+import {finalStop} from './adventure-mail-itinerary.js';
 
 const guard=id=>zoneById(lampGuide(id));
 const photo=asset+'sunset.webp';
@@ -49,7 +50,7 @@ export function attachAlbum(get,showFriend){
   const list=d.querySelector('.guardian-album');
   if(c.keeps.earned&&list&&!list.querySelector('.letter-friend')){
    const b=action(list,'',showFriend);b.className='guardian-tile letter-friend';
-   el(b,'img').src=asset+'ajyu.jpg';el(b,'strong','','郵差阿橘');el(b,'small','','同行好友');
+   el(b,'img').src='assets/dialogue/ajyu.webp';el(b,'strong','','郵差阿橘');el(b,'small','','同行好友');
   }
  }
  function watch(d){new MutationObserver(decorate).observe(d,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});decorate();}
@@ -60,10 +61,10 @@ export function attachAlbum(get,showFriend){
 }
 function stamp(tile,id){const wrap=el(tile,'span','letter-lamp');wrap.append(lampBadge(id,false));wrap.title=LAMPS[id].color+LAMPS[id].icon;}
 export function letterScenes(ui){
- const {get,write,page,backButton,dispose,film,tell,room,storyArt,logbook,close,sheet,guardian,openMap,mark,shore,sendHome,island,speak}=ui;
+ const {get,write,page,backButton,dispose,film,tell,room,storyArt,logbook,close,sheet,openMap,mark,shore,speak}=ui;
  const image=(p,url,name)=>{const i=el(p,'img');i.alt=name;i.src=url;return i;};
  function friend(back=close){
-  tell('同行好友 · 郵差阿橘',[['阿橘','你幫我找回了兩封信，又陪我走遍月沙島。還記得最後一封信要送給誰嗎？'],['阿橘','從前我一送完信，總想著下一家還在等。現在我知道了，有時候，大家等的是我呀！']],[['收好好友卡',back]],{picture:photo,side:asset+'ajyu.jpg'},back);
+  tell('同行好友 · 郵差阿橘',[['阿橘','你幫我找回了兩封信，又陪我走遍月沙島。還記得最後一封信要送給誰嗎？'],['阿橘','從前我一送完信，總想著下一家還在等。現在我知道了，有時候，大家等的是我呀！']],[['收好好友卡',back]],{picture:storyArt('port')},back);
  }
  function gallery(back){
   const box=sheet('送信小屋 · 展示室',back),k=get().keeps,again=()=>gallery(back);
@@ -78,7 +79,7 @@ export function letterScenes(ui){
   action(grid,k.worn?'卸下星光郵差包':'穿上星光郵差包',()=>toggle('worn'));
   const bag=el(box,'canvas');bag.width=120;bag.height=90;satchel(bag.getContext('2d'),{x:97,y:110,height:210});
   el(box,'p','','阿橘照著你縫的補丁做了這只郵差包。穿上後，到月沙島地圖走走看！');
-  action(box,'到月沙島',shore);
+
  }
  function zoom(back){const b=page('月沙島大合照');backButton(back);image(b,photo,'夕陽下，踮腳的阿橘和月沙島的大家').className='letter-zoom';}
  function album(target,back){
@@ -92,11 +93,7 @@ export function letterScenes(ui){
     const detail=sheet(z.boss+'的好友卡',again),art=el(detail,'div','letter-detail');
     image(art,face,z.boss);stamp(art,id);
     el(detail,'h3','',z.name+' · '+l.lamp+'（'+l.color+l.icon+'）');
-    const visit=()=>{
-     if((target&&target!==id)||(!get().met.includes(id)&&id!=='fog'))return tell(z.name,[[z.boss,'我的'+l.lamp+'上有'+l.color+'的'+l.icon+'。你看見妖怪身上一樣的光了嗎？']],[['再找找看',again],['回去觀察',back]],{picture:storyArt(id),side:z.human,badge:id},again);
-     guardian(id,again);
-    };
-    action(detail,'回星風島・去'+z.name+'找'+z.boss,visit,true);
+    el(detail,'p','','到星風島的'+z.name+'，找'+z.boss+'借燈。');
     action(detail,'再看其他卡片',again);
    };
    const b=action(grid,'',view);image(b,face,z.boss);stamp(b,id);
@@ -107,10 +104,11 @@ export function letterScenes(ui){
  // Commit the cursor after each interaction. Backing out, a refresh or a film
  // replay cannot consume a letter or skip a puzzle.
  function sequence(key,id,list,finish,back){
-  const steps=list.filter(Boolean),s=postScenes[id],art=id?{picture:storyArt(id)}:room;
+  const startAt=finalStop(get()),steps=list.filter(Boolean),s=postScenes[id],art=id?{picture:storyArt(id)}:room;
   const run=()=>{
    const i=get().steps[key]||0;
    if(i>=steps.length)return finish();
+   if(key==='ending'&&finalStop(get())!==startAt)return logbook(back);
    const item=steps[i];
    function advance(points){
     if(write(c=>{
@@ -151,7 +149,7 @@ export function letterScenes(ui){
    whale:[receive,47,gift,'chairs'],watch:[receive,gift,mini(8,{start:1})],
    port:['harbour',48,receive],deep:['arrow',41,'route',receive]
   }[id];
-  sequence('item-'+id,id,list,()=>mark(id),()=>logbook());
+  sequence('item-'+id,id,list,()=>mark(id),()=>openMap(id));
  }
  function delivery(id,done){
   const s=postScenes[id],end=say(s.end),tail=say(s.tail);
@@ -164,18 +162,20 @@ export function letterScenes(ui){
   sequence('end-'+id,id,list,done);
  }
  function ending(){
+  const place=finalStop(get());
+  const back=place==='home'?close:()=>openMap(place);
   const invitation=[['月沙島的大家','親愛的阿橘，你送來的信，我們都收到了。'],['月沙島的大家','每次你來，只說了聲「有你的信！」就跑去下一家。我們想請你喝杯茶，和你說說話。'],['月沙島的大家','今天傍晚，請來暖燈碼頭和我們一起吃飯！木匠阿公做好了椅子，最甜的那片瓜幫你留好了。'],['月沙島的大家','以後，就算沒有信要送，也可以來找我們玩喔！'],['阿橘','你看！他們還畫了一張桌子。可是，哪裡才是我的位子呢？']];
   sequence('ending',null,[
-   say([['我','隔天一早，我帶著厚厚的信，到了星風島的送信小屋。']],'敲敲門'),
+   say([['我','隔天一早，我帶著厚厚的信，到了星風島的送信小屋。']],'敲敲門',{picture:'assets/dialogue/door.webp'}),
    'knock',say(returnMail,'一起展開信紙'),'unfold',say(invitation),'seat',31,
-   say([['阿橘','我在那張空椅子上畫了自己。走吧，我要親手把回信送給大家！']],'去暖燈碼頭'),
+   say([['阿橘','我在那張空椅子上畫了自己。走吧，我要親手把回信送給大家！']],'收好回信'),
    44,say([['妹妹','阿橘，最甜的那一片西瓜，我替你留著呢！'],['阿橘','這次我有空啦！我坐下來陪大家一起吃。'],['阿橘','大家靠近一點，我幫你們拍張照！'],['妹妹','等一等，還少了一個人！'],['阿橘','咦？我數數看……'],['妹妹','少了你呀！']],'阿橘，快來！我來拍！',{picture:storyArt('port')}),
-   45,'shutter',say([['妹妹','阿橘！不可以偷偷踮腳尖喔！'],['阿橘','哈哈！被妳發現了！']],'收好月沙島大合照',{picture:photo}),
+   45,'shutter',say([['妹妹','阿橘！不可以偷偷踮腳尖喔！'],['阿橘','哈哈！被妳發現了！']],'收好月沙島大合照',{picture:storyArt('port')}),
    46,say([['我','過了幾天，瓜田的貝鈴又響了。阿橘空著手走了過來。'],['妹妹','阿橘！今天有誰的信呀？'],['阿橘','今天，我是來找你們玩的！']],'打開通關禮物',{picture:storyArt('shell')})
   ],()=>{
    if(!write(c=>{c.ended=true;c.mail.stage='friend';c.mail.partner=false;c.keeps.earned=true;c.keeps.placed=true;return true;}))return;
-   tell('收到三份禮物',[['阿橘','這是我的好友卡！大合照已經掛進展示室了。'],['阿橘','還有一只星光郵差包。你替我縫的那塊補丁，我也替你縫了一塊！']],[['到展示室看看',()=>gallery(sendHome)],['回送信小屋',sendHome]],room);
-  },close);
+   tell('收到三份禮物',[['阿橘','這是我的好友卡！大合照已經掛進展示室了。'],['阿橘','還有一只星光郵差包。你替我縫的那塊補丁，我也替你縫了一塊！']],[['收好禮物',back]],{picture:storyArt('shell')},back);
+  },back);
  }
  return {friend,gallery,album,meet,lens,item,delivery,ending};
 }

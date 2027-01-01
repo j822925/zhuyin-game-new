@@ -1,4 +1,5 @@
-import {drinks,drinkShopName,drinkCount,buyDrink,drinkAtShop} from './adventure-baisha-drinks.js';
+import {pauseSceneMusic} from './adventure-dialogue-stage.js';
+import {drinks,stallArt,drinkShopName,drinkCount,buyDrink,drinkAtShop} from './adventure-baisha-drinks.js';
 import {foodVitals,foodIsFull} from './adventure-food-details.js';
 import {decayEnergy} from './adventure-food-model.js';
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt)n.textContent=txt;return n;};
@@ -21,7 +22,12 @@ export function showDrinkShop(api,onClose){
   head.append(title,btn('回到星鹿霧原',close));dock.append(head);
   const balance=el('p','drink-balance','✦ 試玩餘額 '+state.stars+' 星幣');dock.append(balance);
   const status=el('p','drink-status',message||'老闆娘說：「走海邊的路口渴了吧？我今天調了兩款果飲！」');
-  status.setAttribute('role','status');dock.append(status);
+  if(!message){
+   const owner=el('img','drink-owner');owner.alt='';owner.src='assets/dialogue/drinks.webp';
+   const speech=el('span');speech.textContent=status.textContent;status.replaceChildren(owner,speech);
+   status.classList.add('drink-welcome');status.style.backgroundImage='linear-gradient(90deg,#132f3c35,#132f3cd9 28%,#132f3cec),url("'+stallArt+'")';
+  }
+  status.setAttribute('role','status');dock.append(status);if(!message)pauseSceneMusic(status);
   const handle=(id,how)=>{
    if(!active||committing)return;committing=true;
    const result=how==='buy'?buyDrink(api.state(),id,api.save):drinkAtShop(api.state(),id,api.save);
