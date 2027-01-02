@@ -1,3 +1,4 @@
+import {journalButton,installJournal} from './adventure-baisha-journal.js';
 import {bridgeBlocked,guardScene} from './adventure-baisha-bridge-guard.js';
 import {homeThought,letterAtFeet} from './adventure-chapter-post.js';
 import {reels,reelFor,unlockedReels} from './data/baisha-flow-films.js';
@@ -71,7 +72,7 @@ export function createChapter(base){
  const doorstep={picture:'assets/dialogue/door.webp'};
  const teacherScreening=globalThis.ForestStudent?.teacherScreening===true;
  let foodBag=null,area='shore',lastDragonRound=null,drinkCounter=null,fieldReturn=null;
- let arrival=null,escape=null,menu=null;
+ let arrival=null,escape=null,refreshBooks=null;
  const mapMemory={};
  const letters=letterScenes({get,write,page,backButton,dispose:fn=>{disposeMap=fn;},film,tell,room,storyArt,logbook,close,sheet,openMap,shore,speak,
   mark:id=>{if(write(c=>markDelivered(c,id)))continueScene();}});
@@ -83,6 +84,7 @@ export function createChapter(base){
   const result=change(c);if(!result)return false;
   s.chapter=alignRun(c);
   if(!api.save()){s.chapter=before;return false;}
+  if(before.mail.stage!==c.mail.stage)refreshBooks?.();
   return result;
  }
  function closeFood(){
@@ -156,7 +158,7 @@ export function createChapter(base){
     const again=()=>openReels(back,true);
     const tools=el(wrap,'div','post-tools');
     action(tools,'挑戰紀錄',()=>showStats(sheet('本機挑戰紀錄',again)));
-    if(!get().battle&&get().island==='xiyu')action(tools,'重新體驗故事',()=>tell('從頭試玩',[['送信小屋','重新開始這台裝置上的阿橘故事嗎？這次的找信、借燈和闖關進度會清除。原本的冒險存檔和挑戰統計會保留。']],[['繼續原進度',again],['確定從頭開始',()=>{if(api.restart()){Object.keys(mapMemory).forEach(k=>delete mapMemory[k]);mixed.reset();area='shore';close();}}]],room,again));
+    action(tools,'重置白沙線',()=>askRestart(again));
    }
    const grid=el(wrap,'div','post-grid post-clips');
    for(const r of rows){
@@ -193,6 +195,7 @@ export function createChapter(base){
  }
  function logbook(back=close){
    const c=get();
+   if(c.mail.stage==='new')return api.toast(mailTip());
    const wrap=sheet('阿橘的任務手冊',back);
    const banner=el(wrap,'div','post-next'),tip=itinerary(c,eligible(),area);
    el(banner,'h3','','下一步');
@@ -283,7 +286,8 @@ export function createChapter(base){
    const body=page(title,'map');
    const options={chapter:get,opponent:story(id),party:api.party,paintHero:walkWithPostman(api,get,id),memory:mapMemory,onArrive:main?enter:target=>interact(id,target)};
    options.setupBook=(roads,pause)=>{
-     mapButton('任務手冊',()=>{pause();logbook(()=>openMap(id));});
+     if(c.mail.stage!=='new')body.append(journalButton(()=>{pause();logbook(()=>openMap(id));}));
+     if(teacherScreening)mapButton('重置白沙線',()=>{pause();askRestart(()=>openMap(id));});
      if(!c.battle&&c.lamps.length)mapButton('好友卡',()=>{pause();letters.album(!main&&!shop&&stage(id)==='active'?id:null,()=>openMap(id));});
    };
    disposeMap=main?mountShore(body,options):mountMission(body,id,options);
@@ -674,43 +678,30 @@ export function createChapter(base){
    if(!get().bridgeReady)return logbook();
    shore();
  }
- // Native modal rooms cover the main HUD. Keep a local button in each
- // walkable scene, so opening the journal never closes or moves that scene.
- function installBooks(){
-   const hosts='dialog:is(#expedition,#island-shop,#island-visits,.gallery-room,#island-harbor,#life-dialog,#visited-map)';
-   const watched=new WeakSet();
-   function attach(host){
-    if(watched.has(host))return;
-    watched.add(host);
-    const place=()=>{
-     if(!host.open||host.querySelector(':scope > .post-field-book'))return;
-     const button=action(host,'任務手冊',()=>{
-      if(dialog.open||!host.open)return;
-      base.pauseFields?.();logbook();
-     });
-     button.className='post-field-book';
-     button.setAttribute('aria-haspopup','dialog');
-    };
-    new MutationObserver(place).observe(host,{childList:true,attributes:true,attributeFilter:['open']});
-    place();
-   }
-   function refresh(){
-    document.querySelectorAll(hosts).forEach(attach);
-    const panel=document.getElementById('adventure-test-release');
-    if(!panel||menu?.isConnected)return;
-    const reference=panel.querySelector('button');
-    if(!reference)return;
-    menu=api.direct&&reference.textContent==='任務手冊'?reference:action(panel,'任務手冊',()=>{});
-    menu.id='bs-post-start';menu.style.cssText=reference.style.cssText;
-    menu.setAttribute('aria-haspopup','dialog');
-    menu.onclick=()=>{if(!dialog.open&&api.available())logbook();};
-    if(menu!==reference)panel.insertBefore(menu,reference);
-   }
-   new MutationObserver(refresh).observe(document.body,{childList:true});
-   refresh();
+ // The teacher has to explicitly confirm. The local mail slot keeps its
+ // existing keepsakes, and neither the regular save nor the practice log is reset.
+ function askRestart(back=close){
+   if(!teacherScreening)return;
+   const wrap=sheet('重置白沙線',back);
+   el(wrap,'h3','','要從阿橘的第一個任務重新開始嗎？');
+   line(wrap,'只會重置這台裝置上目前帳號的白沙試玩進度，包括找信、借燈、戰鬥獎勵和看過的動畫。正式冒險存檔、挑戰統計和紀念品都會保留。');
+   const tools=el(wrap,'div','post-tools');
+   const cancel=action(tools,'保留進度',back,true);
+   const status=el(wrap,'p');status.setAttribute('role','alert');
+   action(tools,'確定重置白沙線',()=>{
+    if(!api.restart()){status.textContent='重置沒有存好，已保留原本的進度。';return;}
+    Object.keys(mapMemory).forEach(k=>delete mapMemory[k]);
+    area='shore';lastDragonRound=null;remind=homeThought();
+    refreshBooks?.();close();api.toast('白沙線已重置。到送信小屋找阿橘吧！');
+   });
+   cancel.focus({preventScroll:true});
  }
  function restore(){
-   installBooks();
+   refreshBooks??=installJournal({
+    unlocked:()=>eligible()&&get().mail.stage!=='new',
+    openWorld:()=>{if(!dialog.open&&api.available())logbook();},
+    openField:()=>{if(!dialog.open){base.pauseFields?.();logbook();}}
+   });
    if(!eligible())return;
    const prize=api.creditEarlierVictory();
    const c=get();
@@ -735,7 +726,11 @@ export function createChapter(base){
   (escape??close)();
  });
  dialog.addEventListener('keydown',e=>e.stopPropagation());
- if(api.direct)document.addEventListener('baisha-shortcut',()=>{if(!dialog.open&&api.available())logbook();});
+ if(teacherScreening)document.addEventListener('baisha-restart',()=>{
+  if(dialog.open)return;
+  if(!api.available())return api.toast('請先回到地圖，再重置白沙線。');
+  askRestart();
+ });
  const closedMail={stage:'new',letters:0,partner:false};
  return {audience,fieldAudience,visit,visitMail,walkingStory:()=>eligible()&&!get().ended,mail:()=>eligible()?get().mail:closedMail,free:()=>!dialog.open&&api.available(),
   outside:()=>eligible()&&((get().mail.stage==='new'&&get().letterIntro)||get().mail.stage==='search'),

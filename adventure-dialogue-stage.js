@@ -41,9 +41,10 @@ export function playerPortrait(state){
  const outfit=worn&&outfitCharacter(worn)===role?worn:defaultOutfit(role);
  return {...costume(outfit),role};
 }
-export function dialogueScene(name,{player,shop,side,enemy}={}){
+export function dialogueScene(name,{player,shop,side,enemy,expression}={}){
  const who=clean(name);
  if(who==='我')return {left:true,figures:[playerPortrait(player?.())]};
+ if(who==='小朋友'&&expression==='worried')return {figures:[figure(art('seedling-worried'),{bust:true})]};
  if(shop){
   const room=getShopRoomArt(shop),role=islandWardrobe.find(r=>r.name===who);
   return {place:room.src,figures:[role?costume(defaultOutfit(role.id)):figure(room.ownerSrc)]};
@@ -62,7 +63,9 @@ export function dialogueScene(name,{player,shop,side,enemy}={}){
 }
 export function paintSpeaker(stage,cast,who,scene){
  stage.dataset.side=scene.left?'left':'right';
- if(cast.dataset.speaker===who&&cast.dataset.outfit===(scene.figures[0]?.outfit||''))return;
+ const portrait=scene.figures[0]?.src||'';
+ if(cast.dataset.speaker===who&&cast.dataset.outfit===(scene.figures[0]?.outfit||'')&&cast.dataset.portrait===portrait)return;
+ cast.dataset.portrait=portrait;
  cast.dataset.speaker=who;
  cast.dataset.outfit=scene.figures[0]?.outfit||'';
  cast.replaceChildren();cast.classList.toggle('vn-group',scene.figures.length>1);

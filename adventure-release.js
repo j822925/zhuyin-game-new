@@ -85,7 +85,13 @@ export async function startAdventureRelease({student,policy,loadStable,loadCandi
     }catch{button.disabled=false;label.textContent='請先完成保存';}
   };
   panel.append(label);
-  if(!stable&&release.chapterShortcut){const start=doc.createElement('button');start.type='button';start.textContent='任務手冊';start.style.cssText=button.style.cssText;start.onclick=()=>doc.dispatchEvent(new Event('baisha-shortcut'));panel.append(start);}
+  if(!stable&&release.teacherScreening){
+    const restart=doc.createElement('button');
+    restart.type='button';restart.textContent='重置白沙線';restart.style.cssText=button.style.cssText;
+    restart.setAttribute('aria-haspopup','dialog');
+    restart.onclick=()=>doc.dispatchEvent(new Event('baisha-restart'));
+    panel.append(restart);
+  }
   panel.append(button);
   const locationHud=doc.querySelector?.('.world-top');
   if(locationHud){

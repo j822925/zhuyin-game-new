@@ -9,7 +9,7 @@ export function mountPostStyle(){
  renderDialogue.illustrate=illustrateDialogue;
  if(document.getElementById('bs-post-style'))return;
  const link=document.createElement('link');link.id='bs-post-style';link.rel='stylesheet';
- link.href=new URL('./adventure-candidate-baisha-v1-mail.css?v=20270101-bridge2',import.meta.url).href;
+ link.href=new URL('./adventure-candidate-baisha-v1-mail.css?v=20270102-journal1',import.meta.url).href;
  document.head.append(link);
  installConversationPanels();enableDialogueAudio();
 }
@@ -41,7 +41,7 @@ export function sceneCopy(host,lines,choices,{picture,enemy,badge,side,player,ro
  function show(){
   stopDialogueVoice();
   title.textContent=lines[index][0];text.textContent=lines[index][1];
-  const scene=dialogueScene(title.textContent,{player,side,enemy});
+  const scene=dialogueScene(title.textContent,{player,side,enemy,expression:lines[index][2]});
   paintSpeaker(stage,cast,title.textContent,scene);
   count.textContent=(index+1)+' / '+lines.length;controls.replaceChildren();
   if(index>0)action(controls,'上一句',()=>{index--;show()});

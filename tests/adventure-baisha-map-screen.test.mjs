@@ -8,7 +8,7 @@ import {ADVENTURE_RELEASE_POLICY} from '../adventure-release-policy.js';
 const root=path.resolve(import.meta.dirname,'..'),origin='http://localhost:31937',require=createRequire(import.meta.url);
 let chromium;try{({chromium}=require('playwright'));}catch{}
 async function openGame(t){
- const browser=await chromium.launch({headless:true,...(process.platform==='win32'?{executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'}:{})});
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:process.platform==='win32'?{executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'}:{})});
  t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:1915,height:862},hasTouch:true,reducedMotion:'reduce'});
  const styles=ADVENTURE_RELEASE_POLICY.candidate.styles.map(s=>'<link rel="stylesheet" href="'+s+'">').join('');
@@ -93,7 +93,9 @@ test('handbook is local in island and shop rooms, the empress never starts a cro
   window.cross=()=>ui.step({...bridgeFoot,y:bridgeFoot.y+13},{...bridgeFoot});
   window.ui=createChapter({direct:true,state:()=>state,save(){throw new Error('base save');},stop(){},paintHero(){},toast(){},returnToBridge(){},available:()=>true});
   const panel=document.createElement('aside');panel.id='adventure-test-release';
-  panel.innerHTML='<button>任務手冊</button><button>回正式版</button>';document.body.append(panel);
+  panel.innerHTML='<button>回正式版</button>';document.body.append(panel);
+  const dock=document.createElement('nav');dock.className='world-actions';
+  dock.innerHTML='<button id="island-bag-open">背包</button>';document.body.append(dock);
   ui.restore();
  });
  const book=page.locator('#baisha-adventure[open]');
@@ -105,7 +107,9 @@ test('handbook is local in island and shop rooms, the empress never starts a cro
    await book.getByRole('button',{name:'返回'}).click();
    assert.equal(await host.isVisible(),true);
  };
- await checkBook(page.locator('#adventure-test-release'));
+ assert.equal(await page.locator('#adventure-test-release .post-journal').count(),0);
+ assert.equal(await page.locator('#bs-post-start + #island-bag-open').count(),1);
+ await checkBook(page.locator('.world-actions'));
  for(const [id,view] of [['island-shop','room'],['expedition','community'],['expedition','field']]){
    await page.evaluate(([id,view])=>{
     const field=document.getElementById(id)||document.createElement('dialog');field.id=id;
@@ -332,4 +336,105 @@ test('tower and bridge signs remain separate at walking zoom and never start a r
  await page.evaluate(()=>layout(.15));
  assert.equal(await page.locator('.bs-crossing:visible').count(),0);
  assert.equal(await page.evaluate(()=>backToShore()),'shore');
+});
+
+async function journalFixture(page,{teacher=true,stage='new',baisha=false}={}){
+ await page.evaluate(async({teacher,stage,baisha})=>{
+  const [{createChapter},{freshState},{slotName,freshMail},{startAdventureRelease},{ADVENTURE_RELEASE_POLICY}]=await Promise.all([
+   import('./adventure-chapter-ui.js'),import('./adventure-model.js'),import('./adventure-baisha-mail-run.js'),
+   import('./adventure-release.js'),import('./adventure-release-policy.js')]);
+  document.body.className='immersive island-profile-ready adventure-polished on-painted-island island-wayfinding';
+  document.body.innerHTML='<main class="app-shell"><div class="world-card"><div class="map-stage" id="map-stage"></div>'+
+   '<div class="island-map-dock"><button class="joystick"></button><nav class="island-zoom-controls"><button>−</button><button>全島</button><button>◎</button><button>＋</button></nav>'+
+   '<div class="world-actions"><button class="adventure-control" id="island-bag-open" data-ui-icon="🎒" data-ui-label="背包">背包</button>'+
+   '<button class="adventure-control" id="trail-open" data-ui-icon="🗺️" data-ui-label="地圖">地圖</button><button class="adventure-control" id="guardian-cards-open" data-ui-icon="🃏" data-ui-label="好友卡">好友卡</button></div></div></div></main>';
+  const html=await(await fetch('/adventure-preview.html')).text();
+  const shell=new DOMParser().parseFromString(html,'text/html');
+  document.head.append(shell.querySelector('style'));
+  await Promise.all([...shell.querySelectorAll('link[rel=stylesheet]'),Object.assign(document.createElement('link'),{rel:'stylesheet',href:'./adventure-island-wayfinding.css'})].map(l=>new Promise((done,fail)=>{
+   const node=document.createElement('link');node.rel='stylesheet';node.onload=done;node.onerror=()=>fail(Error(l.href));node.href=l.href;document.head.append(node);
+  })));
+  const student=window.ForestStudent={key:'mock-journal',classId:'fixture',seat:'000000',trialGrant:'baisha-v1:direct'};
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('fixture:000000'));
+  const policy={...ADVENTURE_RELEASE_POLICY,screeningAudience:teacher?[Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')]:[]};
+  const state=freshState(),key=slotName(student.key),chapter=freshMail();
+  chapter.letterIntro=true;chapter.mail.stage=stage;
+  chapter.keeps.earned=true;
+  if(baisha)Object.assign(chapter,{island:'baisha',phase:'clear',bridgeReady:true,lamps:['fog'],held:'fog',films:[0,1,2],quests:{bud:'active'}});
+  localStorage.setItem(key,JSON.stringify({chapter}));
+  localStorage.setItem('other-slot','unchanged');
+  window.saved=()=>JSON.parse(localStorage.getItem(key)).chapter;
+  const release=await startAdventureRelease({student,policy,loadStable(){throw Error('unexpected fallback');},loadCandidate(){
+   window.ui=createChapter({state:()=>state,direct:student.chapterShortcut,available:()=>true,save(){throw Error('base save');},toast(){},stop(){},paintHero(){},returnToBridge(){}});
+   ui.restore();
+  }});
+  if(release!=='candidate'||teacher!==student.teacherScreening)throw Error('trial gate changed');
+  await new Promise(resolve=>{const css=document.querySelector('#bs-post-style');if(css.sheet)resolve();else css.addEventListener('load',resolve,{once:true})});
+ },{teacher,stage,baisha});
+}
+
+test('accepting the search reveals a single book next to the bag, restarting is teacher-confirmed and local',{skip:!chromium},async t=>{
+ const page=await openGame(t);page.setDefaultTimeout(6500);
+ await journalFixture(page);
+ const modal=page.locator('#baisha-adventure[open]'),journal=page.locator('#bs-post-start'),panel=page.locator('#adventure-test-release');
+ const act=label=>modal.getByRole('button',{name:label,exact:true}).click();
+ assert.equal(await journal.count(),0);
+ assert.equal(await panel.getByText('任務手冊').count(),0);
+ for(const decision of ['等等再來','一起找信']){
+  await page.evaluate(()=>ui.visitMail('home'));await act('下一句 →');
+  assert.equal(await journal.count(),0);await act(decision);
+ }
+ assert.equal(await page.evaluate(()=>saved().mail.stage),'search');
+ for(const [width,height] of [[1024,768],[844,390],[390,844],[320,568],[500,792]]){
+  await page.setViewportSize({width,height});
+  const [book,bag,zoom]=await Promise.all([journal,page.locator('#island-bag-open'),page.locator('.island-zoom-controls')].map(x=>x.boundingBox()));
+  assert.ok(book.width>=44&&book.height>=44&&book.x>=0&&book.y+book.height<=height+1&&bag.x+bag.width<=width+1);
+  assert.ok(Math.abs(book.y-bag.y)<2&&book.x+book.width<=bag.x+1&&book.x>width/2-102,JSON.stringify({book,bag,width}));
+  assert.ok(zoom.x+zoom.width<=book.x+1||zoom.y+zoom.height<=book.y+1,JSON.stringify({book,bag,zoom,width}));
+  await journal.tap();assert.match(await modal.locator('.post-next').innerText(),/遺失的兩封信/);
+  await act('返回');
+ }
+ const restart=panel.getByRole('button',{name:'重置白沙線'});
+ const before=await page.evaluate(()=>saved());
+ await restart.click();await act('保留進度');
+ assert.deepEqual(await page.evaluate(()=>saved()),before);
+ await restart.click();await act('確定重置白沙線');
+ assert.equal(await journal.count(),0);
+ assert.deepEqual(await page.evaluate(()=>[saved().mail.stage,saved().letterIntro,saved().keeps.earned,localStorage.getItem('other-slot')]),['new',false,true,'unchanged']);
+});
+test('existing quest reload, Baisha map cancel, real reset and no rehearsal controls for other players',{skip:!chromium},async t=>{
+ const page=await openGame(t);page.setDefaultTimeout(7000);
+ for(const teacher of [false,true]){
+  await page.reload();await page.setViewportSize({width:390,height:844});
+  await journalFixture(page,{teacher,stage:'sent',baisha:true});
+  const modal=page.locator('#baisha-adventure[open]'),act=label=>modal.getByRole('button',{name:label,exact:true}).click();
+  assert.equal(await page.locator('#bs-post-start + #island-bag-open').count(),1);
+  await act('任務手冊');await act('返回');
+  const before=await page.evaluate(()=>saved());
+  assert.equal(await modal.getByRole('button',{name:'重置白沙線'}).count(),Number(teacher));
+  assert.equal(await page.locator('#adventure-test-release button').count(),teacher?2:1);
+  if(!teacher)continue;
+  await act('重置白沙線');await page.keyboard.press('Escape');
+  assert.equal(await modal.getAttribute('data-page'),'map');
+  assert.deepEqual(await page.evaluate(()=>saved()),before);
+  await act('重置白沙線');await act('確定重置白沙線');
+  assert.deepEqual(await page.evaluate(()=>[saved().island,saved().held,saved().films,saved().mail.stage]),['xiyu',null,[],'new']);
+  assert.equal(await modal.count(),0);assert.equal(await page.locator('#bs-post-start').count(),0);
+ }
+});
+test('seedling portrait follows the current line in both directions and smiles again for the new leaves',{skip:!chromium},async t=>{
+ const page=await openGame(t);page.setDefaultTimeout(5000);
+ await page.evaluate(async()=>{
+  const [{sceneCopy,mountPostStyle},{postScenes}]=await Promise.all([import('./adventure-baisha-post-view.js'),import('./data/baisha-mail-story.js')]);
+  mountPostStyle();const host=document.querySelector('main');
+  const show=lines=>{host.replaceChildren();sceneCopy(host,lines,[],{picture:'assets/baisha-battles-v1/bud.webp'});};
+  window.afterLeaves=()=>show(postScenes.bud.after);show(postScenes.bud.start);
+ });
+ const src=()=>page.locator('.vn-cast img').evaluate(async img=>{await img.decode();return img.getAttribute('src');});
+ assert.equal(await src(),'assets/dialogue/seedling.webp');
+ await page.getByText('下一句 →').click();
+ assert.match(await page.locator('.post-words').innerText(),/長不出來/);
+ assert.equal(await src(),'assets/dialogue/seedling-worried.webp');
+ await page.getByText('上一句').click();assert.equal(await src(),'assets/dialogue/seedling.webp');
+ await page.evaluate(()=>afterLeaves());assert.equal(await src(),'assets/dialogue/seedling.webp');
 });
